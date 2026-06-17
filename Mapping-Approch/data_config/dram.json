@@ -1,0 +1,19 @@
+{
+    "dataWidth" : 16,
+    "numRow" : 240,
+    "numRowMag" : "496,488,454,442,454,203",
+    "numRowMaj" : "494,420,0,440,0,194",
+    "numCol"  : 256,
+    "PEBandWidth" : 256,
+    "SysBandWidth": 256,
+    "mulLat" : 48411,
+    "addLat" : 2187,
+    "BandwidthEnergy" : 0.000005,
+    "mulEnergy_magic" : 3013.34,
+    "addEnergy_magic" : 188.33,
+    "mulEnergy_maj" : 3013.34,
+    "addEnergy_maj" : 188.33,
+    "rowAct" : 27,
+    "interColTransLat" : 5,
+    "interPETransLat" : 15
+}

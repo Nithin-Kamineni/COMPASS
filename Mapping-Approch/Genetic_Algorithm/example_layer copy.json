@@ -1,0 +1,8 @@
+{
+  "kernel": "conv2d",
+  "problem": [1, 64, 55, 55, 3, 11, 11],
+  "num_banks": 9,
+  "dilation": [1, 1],
+  "stride": [1, 1],
+  "arch": "../../data/dram.json"
+}

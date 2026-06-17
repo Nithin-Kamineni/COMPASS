@@ -1,0 +1,40 @@
+Inputs  2  3  4  5  6  7  8  9
+Outputs  10  11  12  13  14
+NOT  2  15
+NOT  6  16
+MAJ3  5  9  constant0  17
+NOT  17  18
+MAJ3  4  8  constant0  19
+NOT  19  20
+MAJ3  4  8  constant1  21
+NOT  21  22
+MAJ3  20  21  constant0  23
+MAJ3  19  22  constant1  24
+MAJ3  3  7  constant0  25
+NOT  25  26
+MAJ3  2  6  constant0  27
+MAJ3  15  16  constant1  28
+MAJ3  3  7  constant1  29
+NOT  29  30
+MAJ3  26  29  constant0  31
+MAJ3  25  30  constant1  32
+MAJ3  28  32  constant1  33
+MAJ3  3  7  27  34
+NOT  34  35
+MAJ3  24  35  constant1  36
+MAJ3  4  8  34  37
+NOT  37  38
+MAJ3  5  9  constant1  39
+NOT  39  40
+MAJ3  18  39  constant0  41
+MAJ3  17  40  constant1  42
+MAJ3  38  42  constant1  43
+MAJ3  5  9  37  14
+MAJ3  27  31  constant1  44
+MAJ3  33  44  constant0  11
+MAJ3  23  34  constant1  45
+MAJ3  36  45  constant0  12
+MAJ3  37  41  constant1  46
+MAJ3  43  46  constant0  13
+MAJ3  2  6  constant1  47
+MAJ3  28  47  constant0  10

@@ -1,0 +1,258 @@
+Inputs  2  3  4  5  6  7  8  9  10  11  12  13  14  15  16  17  18  19  20  21  22  23  24  25  26  27  28  29  30  31  32  33  34  35  36  37  38  39  40  41  42  43  44  45  46  47  48  49
+Outputs  50  51  52  53  54  55  56  57  58  59  60  61  62  63  64  65  66  67  68  69  70  71  72  73  74
+NOT  2  75
+NOT  26  76
+MAJ3  14  38  constant0  77
+NOT  77  78
+MAJ3  13  37  constant0  79
+NOT  79  80
+MAJ3  13  37  constant1  81
+NOT  81  82
+MAJ3  12  36  constant0  83
+NOT  83  84
+MAJ3  12  36  constant1  85
+NOT  85  86
+MAJ3  84  85  constant0  87
+MAJ3  83  86  constant1  88
+MAJ3  11  35  constant0  89
+NOT  89  90
+MAJ3  11  35  constant1  91
+NOT  91  92
+MAJ3  10  34  constant0  93
+NOT  93  94
+MAJ3  9  33  constant0  95
+NOT  95  96
+MAJ3  9  33  constant1  97
+NOT  97  98
+MAJ3  8  32  constant0  99
+NOT  99  100
+MAJ3  8  32  constant1  101
+MAJ3  100  101  constant0  102
+MAJ3  7  31  constant0  103
+NOT  103  104
+MAJ3  6  30  constant0  105
+NOT  105  106
+MAJ3  6  30  constant1  107
+NOT  107  108
+MAJ3  106  107  constant0  109
+MAJ3  105  108  constant1  110
+MAJ3  5  29  constant0  111
+NOT  111  112
+MAJ3  4  28  constant0  113
+NOT  113  114
+MAJ3  4  28  constant1  115
+NOT  115  116
+MAJ3  114  115  constant0  117
+MAJ3  113  116  constant1  118
+MAJ3  3  27  constant0  119
+NOT  119  120
+MAJ3  2  26  constant0  121
+MAJ3  75  76  constant1  122
+MAJ3  3  27  constant1  123
+NOT  123  124
+MAJ3  120  123  constant0  125
+MAJ3  119  124  constant1  126
+MAJ3  122  126  constant1  127
+MAJ3  3  27  121  128
+NOT  128  129
+MAJ3  118  129  constant1  130
+MAJ3  4  28  128  131
+NOT  131  132
+MAJ3  5  29  constant1  133
+NOT  133  134
+MAJ3  112  133  constant0  135
+MAJ3  111  134  constant1  136
+MAJ3  132  136  constant1  137
+MAJ3  5  29  131  138
+NOT  138  139
+MAJ3  110  139  constant1  140
+MAJ3  6  30  138  141
+NOT  141  142
+MAJ3  7  31  constant1  143
+NOT  143  144
+MAJ3  104  143  constant0  145
+MAJ3  103  144  constant1  146
+MAJ3  142  146  constant1  147
+MAJ3  7  31  141  148
+MAJ3  102  148  constant0  149
+NOT  149  150
+MAJ3  8  32  148  151
+NOT  151  152
+MAJ3  9  33  151  153
+NOT  153  154
+MAJ3  10  34  constant1  155
+NOT  155  156
+MAJ3  94  155  constant0  157
+MAJ3  93  156  constant1  158
+MAJ3  154  158  constant1  159
+MAJ3  10  34  153  160
+NOT  160  161
+MAJ3  11  35  160  162
+NOT  162  163
+MAJ3  88  163  constant1  164
+MAJ3  12  36  162  165
+NOT  165  166
+MAJ3  13  37  165  167
+NOT  167  168
+MAJ3  14  38  constant1  169
+NOT  169  170
+MAJ3  78  169  constant0  171
+MAJ3  77  170  constant1  172
+MAJ3  168  172  constant1  173
+MAJ3  14  38  167  174
+NOT  174  175
+MAJ3  15  39  constant1  176
+NOT  176  177
+MAJ3  15  39  constant0  178
+NOT  178  179
+MAJ3  176  179  constant0  180
+MAJ3  177  178  constant1  181
+MAJ3  174  181  constant0  182
+MAJ3  175  180  constant0  183
+MAJ3  182  183  constant1  63
+MAJ3  15  39  174  184
+NOT  184  185
+MAJ3  16  40  constant1  186
+NOT  186  187
+MAJ3  16  40  constant0  188
+NOT  188  189
+MAJ3  186  189  constant0  190
+MAJ3  187  188  constant1  191
+MAJ3  185  191  constant1  192
+MAJ3  184  190  constant1  193
+MAJ3  192  193  constant0  64
+MAJ3  16  40  184  194
+NOT  194  195
+MAJ3  17  41  constant1  196
+NOT  196  197
+MAJ3  17  41  constant0  198
+NOT  198  199
+MAJ3  196  199  constant0  200
+MAJ3  197  198  constant1  201
+MAJ3  194  201  constant0  202
+MAJ3  195  200  constant0  203
+MAJ3  202  203  constant1  65
+MAJ3  17  41  194  204
+NOT  204  205
+MAJ3  18  42  constant1  206
+NOT  206  207
+MAJ3  18  42  constant0  208
+NOT  208  209
+MAJ3  206  209  constant0  210
+MAJ3  207  208  constant1  211
+MAJ3  205  211  constant1  212
+MAJ3  204  210  constant1  213
+MAJ3  212  213  constant0  66
+MAJ3  18  42  204  214
+NOT  214  215
+MAJ3  19  43  constant1  216
+NOT  216  217
+MAJ3  19  43  constant0  218
+NOT  218  219
+MAJ3  216  219  constant0  220
+MAJ3  217  218  constant1  221
+MAJ3  214  221  constant0  222
+MAJ3  215  220  constant0  223
+MAJ3  222  223  constant1  67
+MAJ3  19  43  214  224
+NOT  224  225
+MAJ3  20  44  constant1  226
+NOT  226  227
+MAJ3  20  44  constant0  228
+NOT  228  229
+MAJ3  226  229  constant0  230
+MAJ3  227  228  constant1  231
+MAJ3  225  231  constant1  232
+MAJ3  224  230  constant1  233
+MAJ3  232  233  constant0  68
+MAJ3  20  44  224  234
+NOT  234  235
+MAJ3  21  45  constant1  236
+NOT  236  237
+MAJ3  21  45  constant0  238
+NOT  238  239
+MAJ3  236  239  constant0  240
+MAJ3  237  238  constant1  241
+MAJ3  234  241  constant0  242
+MAJ3  235  240  constant0  243
+MAJ3  242  243  constant1  69
+MAJ3  21  45  234  244
+NOT  244  245
+MAJ3  22  46  constant1  246
+NOT  246  247
+MAJ3  22  46  constant0  248
+NOT  248  249
+MAJ3  246  249  constant0  250
+MAJ3  247  248  constant1  251
+MAJ3  245  251  constant1  252
+MAJ3  244  250  constant1  253
+MAJ3  252  253  constant0  70
+MAJ3  22  46  244  254
+NOT  254  255
+MAJ3  23  47  constant1  256
+NOT  256  257
+MAJ3  23  47  constant0  258
+NOT  258  259
+MAJ3  256  259  constant0  260
+MAJ3  257  258  constant1  261
+MAJ3  254  261  constant0  262
+MAJ3  255  260  constant0  263
+MAJ3  262  263  constant1  71
+MAJ3  23  47  254  264
+NOT  264  265
+MAJ3  24  48  constant1  266
+NOT  266  267
+MAJ3  24  48  constant0  268
+NOT  268  269
+MAJ3  266  269  constant0  270
+MAJ3  267  268  constant1  271
+MAJ3  265  271  constant1  272
+MAJ3  264  270  constant1  273
+MAJ3  272  273  constant0  72
+MAJ3  24  48  264  274
+NOT  274  275
+MAJ3  25  49  constant1  276
+NOT  276  277
+MAJ3  25  49  constant0  278
+NOT  278  279
+MAJ3  276  279  constant0  280
+MAJ3  277  278  constant1  281
+MAJ3  274  281  constant0  282
+MAJ3  275  280  constant0  283
+MAJ3  282  283  constant1  73
+MAJ3  2  26  constant1  284
+MAJ3  122  284  constant0  50
+MAJ3  25  49  274  74
+MAJ3  121  125  constant1  285
+MAJ3  127  285  constant0  51
+MAJ3  117  128  constant1  286
+MAJ3  130  286  constant0  52
+MAJ3  131  135  constant1  287
+MAJ3  137  287  constant0  53
+MAJ3  109  138  constant1  288
+MAJ3  140  288  constant0  54
+MAJ3  141  145  constant1  289
+MAJ3  147  289  constant0  55
+MAJ3  102  148  constant1  290
+MAJ3  150  290  constant0  56
+MAJ3  96  97  constant0  291
+MAJ3  95  98  constant1  292
+MAJ3  151  292  constant0  293
+MAJ3  152  291  constant0  294
+MAJ3  293  294  constant1  57
+MAJ3  153  157  constant1  295
+MAJ3  159  295  constant0  58
+MAJ3  90  91  constant0  296
+MAJ3  89  92  constant1  297
+MAJ3  160  297  constant0  298
+MAJ3  161  296  constant0  299
+MAJ3  298  299  constant1  59
+MAJ3  87  162  constant1  300
+MAJ3  164  300  constant0  60
+MAJ3  80  81  constant0  301
+MAJ3  79  82  constant1  302
+MAJ3  165  302  constant0  303
+MAJ3  166  301  constant0  304
+MAJ3  303  304  constant1  61
+MAJ3  167  171  constant1  305
+MAJ3  173  305  constant0  62

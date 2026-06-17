@@ -1,0 +1,18 @@
+Inputs  2  3  4  5
+Outputs  6  7  8
+NOT  2  9
+NOT  4  10
+MAJ3  3  5  constant0  11
+NOT  11  12
+MAJ3  2  4  constant0  13
+MAJ3  9  10  constant1  14
+MAJ3  3  5  constant1  15
+NOT  15  16
+MAJ3  12  15  constant0  17
+MAJ3  11  16  constant1  18
+MAJ3  14  18  constant1  19
+MAJ3  3  5  13  8
+MAJ3  13  17  constant1  20
+MAJ3  19  20  constant0  7
+MAJ3  2  4  constant1  21
+MAJ3  14  21  constant0  6

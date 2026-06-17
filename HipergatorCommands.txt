@@ -1,0 +1,76 @@
+## Dr.Ewetz's storage is at blue/rewetz
+
+## Copying or pulling image from one location to another
+# cp /blue/linzhoumeng/vkamineni/monaicore0.9.1 /blue/rewetz/vkamineni/
+
+## Copy a executable file from local pc to hipergator
+# scp cplex_studio2211.linux_x86_64.bin vkamineni@login.rc.ufl.edu:/blue/rewetz/vkamineni/cplex
+
+cd /blue/rewetz/vkamineni/cplex
+
+## Make the installer executable
+chmod +x cplex_studio2211.linux_x86_64.bin
+
+
+## Run the installer in silent mode, specifying the installation directory
+# ./cplex_studio2211.linux_x86_64.bin -f . -i silent -DUSER_INSTALL_DIR=/blue/rewetz/vkamineni/cplex
+
+-------------------------------------
+Build image
+singularity build /blue/rewetz/vkamineni/milpimage3.sif milp.def
+
+Bind the CPLEX Directory at Runtime
+singularity exec --bind /home/vkamineni/MILP_graph_CPLEX/CPLEX:/cplex /blue/rewetz/vkamineni/milpimage3.sif python3 /path/to/your_script.py
+
+--------------------------------------
+
+
+
+
+## Pull a Pre-existing Image from an External Repository
+# singularity pull --name /blue/rewetz/vkamineni/monaicore0.9.1 docker://your_docker_image_path
+
+## Build a custom Image in the rewetz lab directory
+# singularity build /blue/rewetz/vkamineni/milpimage3 milp.def
+
+# Running a job in the sheduler
+# sbatch test.sh
+
+## All your jobs in the sheduler 
+# squeue -u vkamineni
+
+## Display details of a single job
+# scontrol show job 48890533
+
+## cancel a job
+# scancel 48890533
+
+## cancel all jobs from the user
+# scancel -u vkamineni
+
+## watch to see live updates of the command
+# watch squeue -u vkamineni
+
+
+
+# cplex installation
+
+1. Download cplex_studio2211.linux_x86_64.bin
+
+2. scp cplex_studio2211.linux_x86_64.bin vkamineni@hpg.rc.ufl.edu:/blue/rewetz/vkamineni/
+(Copy bin file to this directory of blue space)
+
+3. Install it in your blue space
+# SSH into HiperGator first, then:
+cd /blue/rewetz/vkamineni/
+
+# Make it executable
+chmod +x cplex_studio2211.linux_x86_64.bin
+
+# Run silent install into your blue directory
+./cplex_studio2211.linux_x86_64.bin -i silent \
+  -DLICENSE_ACCEPTED=TRUE \
+  -DUSER_INSTALL_DIR=/blue/rewetz/vkamineni/cplex_local
+
+4. Verify the install
+echo "version" | /blue/rewetz/vkamineni/cplex_local/cplex/bin/x86-64_linux/cplex
