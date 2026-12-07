@@ -32,7 +32,25 @@
       "L_add_ns": 2187.0,
       "E_array_write_pJ_per_bit": 0.0,
       "concurrentPEsPerBank": 32,
-      "E_intra_pJ_per_bit": 1.3733
+      "LISA_copy": {
+        "_doc": "LISA-RISC inter-subarray row copy, [LISA] Table 1 (dram.sources.md D10, section 8)",
+        "row_bits": 65536,
+        "hops": [
+          1,
+          7,
+          15
+        ],
+        "energy_uJ_per_row": [
+          0.09,
+          0.12,
+          0.17
+        ],
+        "latency_ns": [
+          148.5,
+          196.5,
+          260.5
+        ]
+      }
     }
   },
   "numCol": 256,

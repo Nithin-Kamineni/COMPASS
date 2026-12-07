@@ -11,12 +11,19 @@ Bank -> subarray conversion rule (stated in Baseline-Papers/OptiPIM/GUIDE.md):
      to level 2. All mats of one subarray row execute in lockstep (D19), so this
      split moves no data: one bank-level PU becomes prod(b_d) PEs.
   2. Rows. A bank-level column holds H = (in + fil + out) * dataWidth rows, up to
-     8192. Bit-serial compute needs all operand rows in one subarray (R_s usable
-     rows). If H > R_s the column is spread over v = ceil(H / R_s) vertically
-     stacked subarrays; the H - R_s rows outside the compute subarray are moved
-     into it by in-DRAM inter-subarray copies, charged once per inference as
-     intra-subarray moves: intra_bits = (H - R_s) * columns * compute PEs.
-     Capacity used = compute PEs * v.
+     8192. Bit-serial compute needs both operands and the accumulator of every
+     multiply in one subarray (R_s usable rows). If H > R_s the column is spread
+     over v = ceil(H / R_s) vertically stacked subarrays (capacity used = compute
+     PEs * v) and the computation pulls operands in by inter-subarray row copies
+     (``transfer_schedule``): the compute subarray keeps the values with the most
+     uses (2 value slots stay free as copy buffers); every use of any other value
+     copies its dataWidth rows in, and every update of a non-resident output
+     copies it in and back. Values are placed in the stacked subarrays by
+     decreasing use, so the most used ones are the fewest hops away. Each row copy
+     moves one full row of the PE (all columns, lockstep) and costs the published
+     LISA energy/latency for its hop distance (dram.json ``LISA_copy``).
+     The old "each overflow row copied once" count is kept as a lower bound
+     (``e_intra_once``).
   Subarray-level runs need no conversion (their PU is our PE).
 
 Comb (indexing) order: OptiPIM prints Conv2D_P, Conv2D_R, Conv2D_Q, Conv2D_S.
@@ -29,6 +36,7 @@ from __future__ import annotations
 
 import json
 import math
+from dataclasses import replace
 import re
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
@@ -163,7 +171,7 @@ class SubarrayMapping:
     vertical_spread: int                  # v (1 = fits in one subarray)
     capacity_pes: int                     # compute_pes * v
     column_rows: int                      # H = (in + fil + out) * dataWidth
-    intra_bits: int                       # inter-subarray copy bits per inference
+    intra_bits: int                       # lower bound: overflow rows copied once, bits
     indexing_preserved: bool = True       # same level-0 coefficients after the split
 
 
@@ -182,6 +190,50 @@ def counts_for(res: "OptiPIMResult", triples, layer) -> "object":
                            stride=layer.stride, dilation=layer.dilation,
                            data_width=layer.hw.data_width, depthwise=layer.depthwise,
                            operands_are_activations=layer.operands_are_activations)
+
+
+def transfer_schedule(c, sub_rows: int, data_width: int) -> Dict[int, float]:
+    """Row copies per inference per PE, by hop distance, needed to compute one column
+    whose data (``c``: cost_model.LayerCounts) does not fit one subarray.
+
+    Uses per value (exact totals, averaged within a class): a filter value is read
+    n_mult / fil_col times, an input value n_mult / in_col times, an output is updated
+    n_mult / out_col times (copy in + copy back = 2 copies). Returns {hop: row copies}.
+    """
+    cap = sub_rows // data_width                      # values per subarray
+    total = c.in_col + c.fil_col + c.out_col
+    if total <= cap:
+        return {}
+    classes = [  # (copies per value if not resident, number of values)
+        (2.0 * c.n_mult / c.out_col, c.out_col),
+        (1.0 * c.n_mult / c.fil_col, c.fil_col),
+        (1.0 * c.n_mult / c.in_col, c.in_col),
+    ]
+    classes.sort(key=lambda x: -x[0])
+    resident_left = max(0, cap - 2)                   # 2 slots are copy buffers
+    copies: Dict[int, float] = {}
+    placed = 0                                        # non-resident values placed so far
+    for per_value, n in classes:
+        keep = min(n, resident_left)
+        resident_left -= keep
+        for _ in range(n - keep):
+            hop = 1 + placed // cap
+            copies[hop] = copies.get(hop, 0.0) + per_value * data_width
+            placed += 1
+    return copies
+
+
+def lisa_interp(hops: Sequence[float], vals: Sequence[float], h: float) -> float:
+    """Linear interpolation in a published (hops, value) table; linear extrapolation
+    with the last slope beyond its end."""
+    if h <= hops[0]:
+        return vals[0]
+    for i in range(1, len(hops)):
+        if h <= hops[i]:
+            f = (h - hops[i - 1]) / (hops[i] - hops[i - 1])
+            return vals[i - 1] + f * (vals[i] - vals[i - 1])
+    slope = (vals[-1] - vals[-2]) / (hops[-1] - hops[-2])
+    return vals[-1] + slope * (h - hops[-1])
 
 
 def bank_to_subarray(res: OptiPIMResult, layer, sub_rows: int, sub_cols: int) -> SubarrayMapping:
@@ -281,9 +333,30 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, substrate: str = "
     c = counts_for(res, sm.triples, layer)
     v = cm.violations(c, hw, chip_pes)
     row_ok = v.row <= 0 or sm.vertical_spread > 1      # rule 2 makes the overflow legal
-    e_intra = float(json.loads(Path(arch_json).read_text())["substrates"][hw.substrate]
-                    .get("E_intra_pJ_per_bit", float("nan")))
-    b = cm.evaluate(c, hw, intra_bits=sm.intra_bits, e_intra_bit=e_intra)
+    sub_cfg = json.loads(Path(arch_json).read_text())["substrates"][hw.substrate]
+    b = cm.evaluate(c, hw)
+    # Computation-driven inter-subarray copies (rule 2). Counts on the bank-level column.
+    copies = (transfer_schedule(counts_for(res, res.triples, layer), hw.num_row, hw.data_width)
+              if sm.vertical_spread > 1 else {})
+    pe_row_bits = hw.num_col                          # one row of one PE (lockstep columns)
+    lisa = sub_cfg.get("LISA_copy")
+    if lisa:                                          # DRAM: LISA row copy, per hop
+        row_bits = lisa["row_bits"]
+        e_copy = {h: lisa_interp(lisa["hops"], lisa["energy_uJ_per_row"], h) * 1e6 / row_bits
+                  for h in copies}                    # pJ per bit
+        t_copy = {h: lisa_interp(lisa["hops"], lisa["latency_ns"], h) for h in copies}
+    else:                                             # no published copy model (MAGIC)
+        e_copy = {h: float(sub_cfg["E_intra_pJ_per_bit"]) for h in copies}
+        t_copy = {h: float("nan") for h in copies}
+    e_intra = sum(n * pe_row_bits * sm.compute_pes * e_copy[h] for h, n in copies.items())
+    e_once = sm.intra_bits * (e_copy.get(1) if lisa and copies else
+                              float(sub_cfg.get("E_intra_pJ_per_bit", 0.0)))
+    # Copies of one PE run one row at a time; PEs copy concurrently up to the chip's
+    # concurrency (the same waves cost_model uses for compute). Energy per bit is the
+    # LISA row energy divided by its row width (8 KB), applied to our PE rows.
+    waves = math.ceil(sm.compute_pes / hw.concurrent_pes)
+    t_intra = sum(n * t_copy[h] for h, n in copies.items()) * waves
+    b = replace(b, e_intra=e_intra, total=b.total + e_intra)
     rec.update(genome=genome, triples=[list(t) for t in sm.triples],
                compute_pes=sm.compute_pes, vertical_spread=sm.vertical_spread,
                capacity_pes=sm.capacity_pes, column_rows=sm.column_rows,
@@ -291,7 +364,10 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, substrate: str = "
                feasible_in_our_model=bool(v.pe <= 0 and v.col <= 0 and row_ok
                                           and sm.capacity_pes <= (chip_pes or hw.max_pe)),
                fits_one_subarray=sm.vertical_spread == 1,
-               breakdown=b.as_dict(), energy_pj=b.total, latency_ns=b.latency)
+               intra_row_copies_per_pe={str(h): n for h, n in sorted(copies.items())},
+               e_intra_once_lower_bound=e_once, t_intra_ns=t_intra,
+               breakdown=b.as_dict(), energy_pj=b.total, latency_ns=b.latency,
+               latency_with_intra_ns=b.latency + t_intra)
     return rec
 
 

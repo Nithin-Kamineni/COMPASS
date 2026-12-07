@@ -248,5 +248,41 @@ class TestHeurImport(unittest.TestCase):
         self.assertTrue(all(x["status"] == "missing" for x in rows if x["model"] == "mobilenet_v2"))
 
 
+
+class TestTransferSchedule(unittest.TestCase):
+    def test_hand_example_resnet50_conv12(self):
+        """OptiPIM bank-level ResNet-50 conv12 column: in 28, fil 4, out 28 values, 56 MACs.
+        Uses per value: fil 56/4 = 14, out 2*56/28 = 4, in 56/28 = 2. 15 values per
+        subarray, 13 resident (2 copy buffers): all 4 filters + 9 outputs.
+        Hop 1: 15 outputs x 4 x 16 rows = 960; hop 2: 4 outputs x 4 + 11 inputs x 2 -> 608;
+        hop 3: 15 inputs x 2 x 16 = 480; hop 4: 2 inputs x 2 x 16 = 64."""
+        from types import SimpleNamespace
+        c = SimpleNamespace(in_col=28, fil_col=4, out_col=28, n_mult=56)
+        self.assertEqual(imp.transfer_schedule(c, 240, 16), {1: 960.0, 2: 608.0, 3: 480.0, 4: 64.0})
+
+    def test_fits_needs_no_copies(self):
+        from types import SimpleNamespace
+        self.assertEqual(imp.transfer_schedule(SimpleNamespace(in_col=5, fil_col=5, out_col=5, n_mult=25), 240, 16), {})
+
+    def test_lisa_interpolation(self):
+        h, e = [1, 7, 15], [0.09, 0.12, 0.17]
+        self.assertAlmostEqual(imp.lisa_interp(h, e, 1), 0.09)
+        self.assertAlmostEqual(imp.lisa_interp(h, e, 4), 0.105)
+        self.assertAlmostEqual(imp.lisa_interp(h, e, 23), 0.22)
+
+    def test_real_layer_energy_and_latency(self):
+        log = GA_ROOT / "Results_rev1/optipim/bank/resnet50/layerinfo.resnet50.l12.conv12.linalg.log"
+        if not log.exists():
+            self.skipTest("OptiPIM logs not present")
+        r = imp.score(imp.parse_log(log.read_text()), str(CONV), ARCH, "majority")
+        self.assertEqual(r["intra_row_copies_per_pe"], {"1": 960.0, "2": 608.0, "3": 480.0, "4": 64.0})
+        want = 0.0
+        for hop, n in r["intra_row_copies_per_pe"].items():
+            want += n * 256 * r["compute_pes"] * imp.lisa_interp([1, 7, 15], [0.09, 0.12, 0.17], int(hop)) * 1e6 / 65536
+        self.assertAlmostEqual(r["breakdown"]["e_intra"], want, delta=1e-6 * want)
+        self.assertAlmostEqual(r["t_intra_ns"], 960 * 148.5 + 608 * 156.5 + 480 * 164.5 + 64 * 172.5)
+        self.assertGreater(r["breakdown"]["e_intra"], r["e_intra_once_lower_bound"])
+
+
 if __name__ == "__main__":
     unittest.main()

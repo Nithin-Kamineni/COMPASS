@@ -175,11 +175,11 @@ Inconsistency inside dram.json: the SIM-DRAM **latencies** use OptiPIM's 7n^2+1 
 | `E_mul_pJ`, `E_add_pJ` (both substrates) | 3013.34 / 188.33 (MAGIC), 3920.896 / 184.94 (SIM-DRAM) | **Unchanged legacy values.** SIM-DRAM = SIMDRAM Table 5 command counts x 1.4336 (unit unverified); MAGIC not reproduced (open items 1-2). Kept until the authors decide. |
 | `L_mul_ns`, `L_add_ns` | 48411 / 2187 | **Unchanged legacy values** (OptiPIM preset: (7n^2+1) x 27 and (5n+1) x 27 cycles of 1 ns). SIMDRAM Table 5 x 49 ns would give 134015 / 6321 ns (open item 4). |
 
-## 8. Inter-subarray copy energy (session B, 2026-12-07)
+## 8. Inter-subarray copies (session B, 2026-12-07)
 
-Used only to score converted bank-level baseline mappings (OptiPIM, its HEUR traces): the rows of a bank-level column that lie outside the compute subarray are copied into it once per inference (Baseline-Papers/OptiPIM/GUIDE.md, rule 2). Our own mappings have `intra_bits = 0`.
+These values are used only to score converted bank-level baseline mappings (OptiPIM and its HEUR traces). A layer's column that is taller than one subarray pulls each operand use into the compute subarray by a row copy (Baseline-Papers/OptiPIM/GUIDE.md, rule 2). Our own mappings never copy.
 
 | dram.json key | Value | Source / status |
 |---|---|---|
-| `substrates.majority.E_intra_pJ_per_bit` | 1.3733 | Derived from D10: LISA-RISC copy of one 8 KB row between adjacent subarrays (1 hop) = 0.09 uJ ([LISA] Table 1); 0.09e6 pJ / 65,536 bits. |
-| `substrates.magic.E_intra_pJ_per_bit` | 0.0238 | **Lower bound.** Only the write of the destination cell (E_set 23.8 fJ, M4). The read of the source crossbar row and the tile-bus transfer have no published per-bit energy (M7/M8 give power only), so they are not charged. |
+| `substrates.majority.LISA_copy` | 0.09 / 0.12 / 0.17 µJ and 148.5 / 196.5 / 260.5 ns per 8 KB row (65,536 bits) for 1 / 7 / 15 hops | Published: D10, [LISA] Table 1 (LISA-RISC). Linear interpolation between the table points, linear extrapolation beyond 15 hops. Energy is applied per bit to our 256-bit PE rows. |
+| `substrates.magic.E_intra_pJ_per_bit` | 0.0238 | **Lower bound.** Only the write of the destination cell (E_set 23.8 fJ, M4). No published per-bit read or tile-bus energy exists (M7/M8 give power only), and no copy latency. |
