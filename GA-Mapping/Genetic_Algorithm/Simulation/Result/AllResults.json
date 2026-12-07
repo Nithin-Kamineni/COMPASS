@@ -1,0 +1,1429 @@
+{
+  "model_names": [
+    "resnet50",
+    "bert",
+    "efficientnet_b0"
+  ],
+  "resnet50": [
+    {
+      "layersname": "layerinfo.resnet50.l0.conv0.linalg",
+      "total_energy": 6262631308.799999,
+      "input_energy": 3757564231.68,
+      "output_energy": 2505042821.12,
+      "mul_energy": 23520.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l1.conv1.linalg",
+      "total_energy": 613511970.5600001,
+      "input_energy": 204493291.52,
+      "output_energy": 408986583.04,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l10.conv10.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l11.conv11.linalg",
+      "total_energy": 4907871092.4800005,
+      "input_energy": 1635946332.16,
+      "output_energy": 3271892664.32,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l12.conv12.linalg",
+      "total_energy": 4907887508.48,
+      "input_energy": 2453919498.24,
+      "output_energy": 2453919498.24,
+      "mul_energy": 47040.0,
+      "red_energy": 1472.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l13.conv13.linalg",
+      "total_energy": 2453951962.2400002,
+      "input_energy": 1635946332.16,
+      "output_energy": 817973166.08,
+      "mul_energy": 31360.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l14.conv14.linalg",
+      "total_energy": 4907871092.4800005,
+      "input_energy": 1635946332.16,
+      "output_energy": 3271892664.32,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l15.conv15.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l16.conv16.linalg",
+      "total_energy": 4907887508.48,
+      "input_energy": 2453919498.24,
+      "output_energy": 2453919498.24,
+      "mul_energy": 47040.0,
+      "red_energy": 1472.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l17.conv17.linalg",
+      "total_energy": 2453951962.2400002,
+      "input_energy": 1635946332.16,
+      "output_energy": 817973166.08,
+      "mul_energy": 31360.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l18.conv18.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l19.conv19.linalg",
+      "total_energy": 4907887508.48,
+      "input_energy": 2453919498.24,
+      "output_energy": 2453919498.24,
+      "mul_energy": 47040.0,
+      "red_energy": 1472.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l2.conv2.linalg",
+      "total_energy": 5521350967.04,
+      "input_energy": 1840439623.68,
+      "output_energy": 3680879247.36,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l20.conv20.linalg",
+      "total_energy": 2453951962.2400002,
+      "input_energy": 1635946332.16,
+      "output_energy": 817973166.08,
+      "mul_energy": 31360.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l21.conv21.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l22.conv22.linalg",
+      "total_energy": 4907887508.48,
+      "input_energy": 2453919498.24,
+      "output_energy": 2453919498.24,
+      "mul_energy": 47040.0,
+      "red_energy": 1472.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l23.conv23.linalg",
+      "total_energy": 2453951962.2400002,
+      "input_energy": 1635946332.16,
+      "output_energy": 817973166.08,
+      "mul_energy": 31360.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l24.conv24.linalg",
+      "total_energy": 4907871092.4800005,
+      "input_energy": 1635946332.16,
+      "output_energy": 3271892664.32,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l25.conv25.linalg",
+      "total_energy": 4907887508.48,
+      "input_energy": 2453919498.24,
+      "output_energy": 2453919498.24,
+      "mul_energy": 47040.0,
+      "red_energy": 1472.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l26.conv26.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l27.conv27.linalg",
+      "total_energy": 4907871460.4800005,
+      "input_energy": 3271892664.32,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l28.conv28.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l29.conv29.linalg",
+      "total_energy": 4907887508.48,
+      "input_energy": 2453919498.24,
+      "output_energy": 2453919498.24,
+      "mul_energy": 47040.0,
+      "red_energy": 1472.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l3.conv3.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l30.conv30.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l31.conv31.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l32.conv32.linalg",
+      "total_energy": 4907887508.48,
+      "input_energy": 2453919498.24,
+      "output_energy": 2453919498.24,
+      "mul_energy": 47040.0,
+      "red_energy": 1472.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l33.conv33.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l34.conv34.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l35.conv35.linalg",
+      "total_energy": 4907887508.48,
+      "input_energy": 2453919498.24,
+      "output_energy": 2453919498.24,
+      "mul_energy": 47040.0,
+      "red_energy": 1472.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l36.conv36.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l37.conv37.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l38.conv38.linalg",
+      "total_energy": 4907887508.48,
+      "input_energy": 2453919498.24,
+      "output_energy": 2453919498.24,
+      "mul_energy": 47040.0,
+      "red_energy": 1472.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l39.conv39.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l4.conv4.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l40.conv40.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l41.conv41.linalg",
+      "total_energy": 4907887508.48,
+      "input_energy": 2453919498.24,
+      "output_energy": 2453919498.24,
+      "mul_energy": 47040.0,
+      "red_energy": 1472.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l42.conv42.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l43.conv43.linalg",
+      "total_energy": 4907871092.4800005,
+      "input_energy": 1635946332.16,
+      "output_energy": 3271892664.32,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l44.conv44.linalg",
+      "total_energy": 5521350967.04,
+      "input_energy": 1840439623.68,
+      "output_energy": 3680879247.36,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l45.conv45.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l46.conv46.linalg",
+      "total_energy": 4907871092.4800005,
+      "input_energy": 1635946332.16,
+      "output_energy": 3271892664.32,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l47.conv47.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l48.conv48.linalg",
+      "total_energy": 5521350967.04,
+      "input_energy": 1840439623.68,
+      "output_energy": 3680879247.36,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l49.conv49.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l5.conv5.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l50.conv50.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l51.conv51.linalg",
+      "total_energy": 5521350967.04,
+      "input_energy": 1840439623.68,
+      "output_energy": 3680879247.36,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l52.conv52.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l53.fc0.linalg",
+      "total_energy": 97844576.0,
+      "input_energy": 32604160.0,
+      "output_energy": 65208320.0,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l6.conv6.linalg",
+      "total_energy": 5521350967.04,
+      "input_energy": 1840439623.68,
+      "output_energy": 3680879247.36,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l7.conv7.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l8.conv8.linalg",
+      "total_energy": 2453951594.2400002,
+      "input_energy": 817973166.08,
+      "output_energy": 1635946332.16,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.resnet50.l9.conv9.linalg",
+      "total_energy": 5521350967.04,
+      "input_energy": 1840439623.68,
+      "output_energy": 3680879247.36,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    }
+  ],
+  "bert": [
+    {
+      "layersname": "layerinfo.bert.l0.fc0.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l1.fc1.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l10.fc10.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l11.fc11.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l12.fc12.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l13.fc13.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l14.fc14.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l15.fc15.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l16.fc16.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l17.fc17.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l18.fc18.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l19.fc19.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l2.fc2.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l20.fc20.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l21.fc21.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l22.fc22.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l23.fc23.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l24.fc24.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l25.fc25.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l26.fc26.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l27.fc27.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l28.fc28.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l29.fc29.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l3.fc3.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l30.fc30.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l31.fc31.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l32.fc32.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l33.fc33.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l34.fc34.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l35.fc35.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l36.fc36.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l37.fc37.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l38.fc38.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l39.fc39.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l4.fc4.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l40.fc40.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l41.fc41.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l42.fc42.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l43.fc43.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l44.fc44.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l45.fc45.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l46.fc46.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l47.fc47.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l48.fc48.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l49.fc49.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l5.fc5.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l50.fc50.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l51.fc51.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l52.fc52.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l53.fc53.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l54.fc54.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l55.fc55.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l56.fc56.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l57.fc57.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l58.fc58.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l59.fc59.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l6.fc6.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l60.fc60.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l61.fc61.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l62.fc62.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l63.fc63.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l64.fc64.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l65.fc65.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l66.fc66.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l67.fc67.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l68.fc68.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l69.fc69.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l7.fc7.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l70.fc70.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l71.fc71.linalg",
+      "total_energy": 12820513762.56,
+      "input_energy": 6410238689.28,
+      "output_energy": 6410238689.28,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l72.fc72.linalg",
+      "total_energy": 25076378.88,
+      "input_energy": 12519997.44,
+      "output_energy": 12519997.44,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "layerinfo.bert.l8.fc8.linalg",
+      "total_energy": 600991973.12,
+      "input_energy": 200319959.04,
+      "output_energy": 400639918.08,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "layerinfo.bert.l9.fc9.linalg",
+      "total_energy": 3205155728.64,
+      "input_energy": 1602559672.32,
+      "output_energy": 1602559672.32,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    }
+  ],
+  "efficientnet_b0": [
+    {
+      "layersname": "001_efficientnet_b0_features_0_0",
+      "total_energy": 460158417.92,
+      "input_energy": 230054952.96,
+      "output_energy": 230054952.96,
+      "mul_energy": 47040.0,
+      "red_energy": 1472.0
+    },
+    {
+      "layersname": "002_efficientnet_b0_features_1_0_block_0_0",
+      "total_energy": 4907887508.48,
+      "input_energy": 2453919498.24,
+      "output_energy": 2453919498.24,
+      "mul_energy": 47040.0,
+      "red_energy": 1472.0
+    },
+    {
+      "layersname": "003_efficientnet_b0_features_1_0_block_2_0",
+      "total_energy": 306772033.28000003,
+      "input_energy": 102246645.76,
+      "output_energy": 204493291.52,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "004_efficientnet_b0_features_2_0_block_0_0",
+      "total_energy": 920251907.8399999,
+      "input_energy": 306739937.28,
+      "output_energy": 613479874.56,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "005_efficientnet_b0_features_2_0_block_1_0",
+      "total_energy": 11042674126.08,
+      "input_energy": 5521318871.04,
+      "output_energy": 5521318871.04,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "006_efficientnet_b0_features_2_0_block_3_0",
+      "total_energy": 306776321.28,
+      "input_energy": 153369968.64,
+      "output_energy": 153369968.64,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "007_efficientnet_b0_features_2_1_block_0_0",
+      "total_energy": 460146289.92,
+      "input_energy": 230054952.96,
+      "output_energy": 230054952.96,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "008_efficientnet_b0_features_2_1_block_1_0",
+      "total_energy": 24845971303.68,
+      "input_energy": 12422967459.84,
+      "output_energy": 12422967459.84,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "009_efficientnet_b0_features_2_1_block_3_0",
+      "total_energy": 460146289.92,
+      "input_energy": 230054952.96,
+      "output_energy": 230054952.96,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "010_efficientnet_b0_features_3_0_block_0_0",
+      "total_energy": 460146289.92,
+      "input_energy": 230054952.96,
+      "output_energy": 230054952.96,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "011_efficientnet_b0_features_3_0_block_1_0",
+      "total_energy": 17254157856.0,
+      "input_energy": 8627060736.0,
+      "output_energy": 8627060736.0,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "012_efficientnet_b0_features_3_0_block_3_0",
+      "total_energy": 215708614.39999998,
+      "input_energy": 71892172.8,
+      "output_energy": 143784345.6,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "013_efficientnet_b0_features_3_1_block_0_0",
+      "total_energy": 359492960.0,
+      "input_energy": 119820288.0,
+      "output_energy": 239640576.0,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "014_efficientnet_b0_features_3_1_block_1_0",
+      "total_energy": 47928151584.0,
+      "input_energy": 23964057600.0,
+      "output_energy": 23964057600.0,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "015_efficientnet_b0_features_3_1_block_3_0",
+      "total_energy": 359493328.0,
+      "input_energy": 239640576.0,
+      "output_energy": 119820288.0,
+      "mul_energy": 31360.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "016_efficientnet_b0_features_4_0_block_0_0",
+      "total_energy": 359492960.0,
+      "input_energy": 119820288.0,
+      "output_energy": 239640576.0,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "017_efficientnet_b0_features_4_0_block_1_0",
+      "total_energy": 4313566752.0,
+      "input_energy": 2156765184.0,
+      "output_energy": 2156765184.0,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "018_efficientnet_b0_features_4_0_block_3_0",
+      "total_energy": 179762528.0,
+      "input_energy": 59910144.0,
+      "output_energy": 119820288.0,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "019_efficientnet_b0_features_4_1_block_0_0",
+      "total_energy": 359492960.0,
+      "input_energy": 119820288.0,
+      "output_energy": 239640576.0,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "020_efficientnet_b0_features_4_1_block_1_0",
+      "total_energy": 17254157856.0,
+      "input_energy": 8627060736.0,
+      "output_energy": 8627060736.0,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "021_efficientnet_b0_features_4_1_block_3_0",
+      "total_energy": 359492960.0,
+      "input_energy": 119820288.0,
+      "output_energy": 239640576.0,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "022_efficientnet_b0_features_4_2_block_0_0",
+      "total_energy": 359492960.0,
+      "input_energy": 119820288.0,
+      "output_energy": 239640576.0,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "023_efficientnet_b0_features_4_2_block_1_0",
+      "total_energy": 17254157856.0,
+      "input_energy": 8627060736.0,
+      "output_energy": 8627060736.0,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "024_efficientnet_b0_features_4_2_block_3_0",
+      "total_energy": 359492960.0,
+      "input_energy": 119820288.0,
+      "output_energy": 239640576.0,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "025_efficientnet_b0_features_5_0_block_0_0",
+      "total_energy": 359492960.0,
+      "input_energy": 119820288.0,
+      "output_energy": 239640576.0,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "026_efficientnet_b0_features_5_0_block_1_0",
+      "total_energy": 47928151584.0,
+      "input_energy": 23964057600.0,
+      "output_energy": 23964057600.0,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "027_efficientnet_b0_features_5_0_block_3_0",
+      "total_energy": 503277305.59999996,
+      "input_energy": 167748403.2,
+      "output_energy": 335496806.4,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "028_efficientnet_b0_features_5_1_block_0_0",
+      "total_energy": 704575389.4399999,
+      "input_energy": 234847764.48,
+      "output_energy": 469695528.96,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "029_efficientnet_b0_features_5_1_block_1_0",
+      "total_energy": 93939142176.0,
+      "input_energy": 46969552896.0,
+      "output_energy": 46969552896.0,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "030_efficientnet_b0_features_5_1_block_3_0",
+      "total_energy": 704575389.4399999,
+      "input_energy": 234847764.48,
+      "output_energy": 469695528.96,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "031_efficientnet_b0_features_5_2_block_0_0",
+      "total_energy": 704575389.4399999,
+      "input_energy": 234847764.48,
+      "output_energy": 469695528.96,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "032_efficientnet_b0_features_5_2_block_1_0",
+      "total_energy": 93939142176.0,
+      "input_energy": 46969552896.0,
+      "output_energy": 46969552896.0,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "033_efficientnet_b0_features_5_2_block_3_0",
+      "total_energy": 704575389.4399999,
+      "input_energy": 234847764.48,
+      "output_energy": 469695528.96,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "034_efficientnet_b0_features_6_0_block_0_0",
+      "total_energy": 704575389.4399999,
+      "input_energy": 234847764.48,
+      "output_energy": 469695528.96,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "035_efficientnet_b0_features_6_0_block_1_0",
+      "total_energy": 23484812832.0,
+      "input_energy": 11742388224.0,
+      "output_energy": 11742388224.0,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "036_efficientnet_b0_features_6_0_block_3_0",
+      "total_energy": 268433829.12,
+      "input_energy": 134198722.56,
+      "output_energy": 134198722.56,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "037_efficientnet_b0_features_6_1_block_0_0",
+      "total_energy": 460146289.92,
+      "input_energy": 230054952.96,
+      "output_energy": 230054952.96,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "038_efficientnet_b0_features_6_1_block_1_0",
+      "total_energy": 69016522272.0,
+      "input_energy": 34508242944.0,
+      "output_energy": 34508242944.0,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "039_efficientnet_b0_features_6_1_block_3_0",
+      "total_energy": 460146289.92,
+      "input_energy": 230054952.96,
+      "output_energy": 230054952.96,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "040_efficientnet_b0_features_6_2_block_0_0",
+      "total_energy": 460146289.92,
+      "input_energy": 230054952.96,
+      "output_energy": 230054952.96,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "041_efficientnet_b0_features_6_2_block_1_0",
+      "total_energy": 69016522272.0,
+      "input_energy": 34508242944.0,
+      "output_energy": 34508242944.0,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "042_efficientnet_b0_features_6_2_block_3_0",
+      "total_energy": 460146289.92,
+      "input_energy": 230054952.96,
+      "output_energy": 230054952.96,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "043_efficientnet_b0_features_6_3_block_0_0",
+      "total_energy": 460146289.92,
+      "input_energy": 230054952.96,
+      "output_energy": 230054952.96,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "044_efficientnet_b0_features_6_3_block_1_0",
+      "total_energy": 69016522272.0,
+      "input_energy": 34508242944.0,
+      "output_energy": 34508242944.0,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "045_efficientnet_b0_features_6_3_block_3_0",
+      "total_energy": 460146289.92,
+      "input_energy": 230054952.96,
+      "output_energy": 230054952.96,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "046_efficientnet_b0_features_7_0_block_0_0",
+      "total_energy": 460146289.92,
+      "input_energy": 230054952.96,
+      "output_energy": 230054952.96,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "047_efficientnet_b0_features_7_0_block_1_0",
+      "total_energy": 24845971303.68,
+      "input_energy": 12422967459.84,
+      "output_energy": 12422967459.84,
+      "mul_energy": 35280.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "048_efficientnet_b0_features_7_0_block_3_0",
+      "total_energy": 862738537.5999999,
+      "input_energy": 575137382.4,
+      "output_energy": 287568691.2,
+      "mul_energy": 31360.0,
+      "red_energy": 1104.0
+    },
+    {
+      "layersname": "049_efficientnet_b0_features_8_0",
+      "total_energy": 958594400.0,
+      "input_energy": 319520768.0,
+      "output_energy": 639041536.0,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    },
+    {
+      "layersname": "050_efficientnet_b0_classifier_1",
+      "total_energy": 61164896.0,
+      "input_energy": 20377600.0,
+      "output_energy": 40755200.0,
+      "mul_energy": 31360.0,
+      "red_energy": 736.0
+    }
+  ]
+}

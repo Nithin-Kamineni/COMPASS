@@ -17,10 +17,10 @@ chmod +x cplex_studio2211.linux_x86_64.bin
 
 -------------------------------------
 Build image
-singularity build /blue/rewetz/vkamineni/milpimage3.sif milp.def
+singularity build /blue/rewetz/vkamineni/containers/milpimage3.sif milp.def
 
 Bind the CPLEX Directory at Runtime
-singularity exec --bind /home/vkamineni/MILP_graph_CPLEX/CPLEX:/cplex /blue/rewetz/vkamineni/milpimage3.sif python3 /path/to/your_script.py
+singularity exec --bind /home/vkamineni/MILP_graph_CPLEX/CPLEX:/cplex /blue/rewetz/vkamineni/containers/milpimage3.sif python3 /path/to/your_script.py
 
 --------------------------------------
 
@@ -28,10 +28,10 @@ singularity exec --bind /home/vkamineni/MILP_graph_CPLEX/CPLEX:/cplex /blue/rewe
 
 
 ## Pull a Pre-existing Image from an External Repository
-# singularity pull --name /blue/rewetz/vkamineni/monaicore0.9.1 docker://your_docker_image_path
+# singularity pull --name /blue/rewetz/vkamineni/containers/monaicore0.9.1 docker://your_docker_image_path
 
 ## Build a custom Image in the rewetz lab directory
-# singularity build /blue/rewetz/vkamineni/milpimage3 milp.def
+# singularity build /blue/rewetz/vkamineni/containers/milpimage3 milp.def
 
 # Running a job in the sheduler
 # sbatch test.sh

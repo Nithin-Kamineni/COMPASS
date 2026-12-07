@@ -1,0 +1,48 @@
+{
+  "model_name": "efficientnet_b0",
+  "entry": {
+    "layersname": "048_efficientnet_b0_features_7_0_block_3_0",
+    "mlir_path": "/blue/rewetz/vkamineni/Projects/ESO/Mapping-Approch/nn_models/efficientnet_b0/single_layers/65536banks/048_efficientnet_b0_features_7_0_block_3_0.mlir",
+    "result_file": "Group48.txt",
+    "kernel": "conv2d",
+    "fitness": 862738537.5999999,
+    "energy": 862738537.5999999,
+    "latency": 401043.5353535354,
+    "seed": 0,
+    "generations": 200,
+    "population": 64,
+    "restarts": 3,
+    "mapping_framework": "ALL",
+    "pim_framework": "majority",
+    "Problem": [
+      1,
+      320,
+      7,
+      7,
+      1152,
+      1,
+      1
+    ],
+    "DilationStride": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "numBanks": 1,
+    "crossbarRows-total": 240,
+    "crossbarColumns-total": 256,
+    "Mul Operations": 8,
+    "Red Operations": 6,
+    "Output Transmissions": 4515840.0,
+    "Input Loadings": 9031680.0,
+    "finalOutCostVar": 282240.0,
+    "finalInCostVar": 564588.0,
+    "inLoadingWeight": 3.98,
+    "outTransWeight": 3.98,
+    "input_energy": 575137382.4,
+    "output_energy": 287568691.2,
+    "mul_energy": 31360.0,
+    "red_energy": 1104.0
+  }
+}

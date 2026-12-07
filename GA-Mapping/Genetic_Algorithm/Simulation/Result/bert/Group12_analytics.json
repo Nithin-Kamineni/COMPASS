@@ -1,0 +1,46 @@
+{
+  "model_name": "bert",
+  "entry": {
+    "layersname": "layerinfo.bert.l19.fc19.linalg",
+    "mlir_path": "/blue/rewetz/vkamineni/Projects/ESO/Mapping-Approch/nn_models/bert/single_layers/65536banks/layerinfo.bert.l19.fc19.linalg.mlir",
+    "result_file": "Group12.txt",
+    "kernel": "gemm",
+    "fitness": 600991973.12,
+    "energy": 600991973.12,
+    "latency": 396431.12577457714,
+    "seed": 0,
+    "generations": 200,
+    "population": 64,
+    "restarts": 3,
+    "mapping_framework": "ALL",
+    "pim_framework": "majority",
+    "Problem": [
+      12,
+      1,
+      128,
+      64,
+      128
+    ],
+    "DilationStride": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "numBanks": 1,
+    "crossbarRows-total": 240,
+    "crossbarColumns-total": 256,
+    "Mul Operations": 8,
+    "Red Operations": 4,
+    "Output Transmissions": 6291456.0,
+    "Input Loadings": 3145728.0,
+    "finalOutCostVar": 393216.0,
+    "finalInCostVar": 196662.0,
+    "inLoadingWeight": 3.98,
+    "outTransWeight": 3.98,
+    "input_energy": 200319959.04,
+    "output_energy": 400639918.08,
+    "mul_energy": 31360.0,
+    "red_energy": 736.0
+  }
+}

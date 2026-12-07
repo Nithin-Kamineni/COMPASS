@@ -35,3 +35,6 @@ Thumbs.db
 *.mps
 *.sol
 *.clp
+
+# Paper (separate git repo: Nithin-Kamineni/ACM-TODAES-2026-COMPASS)
+Overleaf/

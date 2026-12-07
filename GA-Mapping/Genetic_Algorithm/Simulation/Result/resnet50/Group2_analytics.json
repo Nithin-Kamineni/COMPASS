@@ -1,0 +1,48 @@
+{
+  "model_name": "resnet50",
+  "entry": {
+    "layersname": "layerinfo.resnet50.l1.conv1.linalg",
+    "mlir_path": "/blue/rewetz/vkamineni/Projects/ESO/Mapping-Approch/nn_models/resnet50/single_layers/65536banks/layerinfo.resnet50.l1.conv1.linalg.mlir",
+    "result_file": "Group2.txt",
+    "kernel": "conv2d",
+    "fitness": 613511970.5600001,
+    "energy": 613511970.5600001,
+    "latency": 396075.100720826,
+    "seed": 0,
+    "generations": 200,
+    "population": 64,
+    "restarts": 3,
+    "mapping_framework": "ALL",
+    "pim_framework": "majority",
+    "Problem": [
+      1,
+      64,
+      56,
+      56,
+      64,
+      1,
+      1
+    ],
+    "DilationStride": [
+      1,
+      1,
+      1,
+      1
+    ],
+    "numBanks": 1,
+    "crossbarRows-total": 240,
+    "crossbarColumns-total": 256,
+    "Mul Operations": 8,
+    "Red Operations": 4,
+    "Output Transmissions": 6422528.0,
+    "Input Loadings": 3211264.0,
+    "finalOutCostVar": 401408.0,
+    "finalInCostVar": 200758.0,
+    "inLoadingWeight": 3.98,
+    "outTransWeight": 3.98,
+    "input_energy": 204493291.52,
+    "output_energy": 408986583.04,
+    "mul_energy": 31360.0,
+    "red_energy": 736.0
+  }
+}
