@@ -143,7 +143,20 @@ class TestGenome(unittest.TestCase):
             res = imp.parse_log(fake_conv_log(triples, combs, layer=CONV.name, model="resnet50"))
             rec = imp.score(res, str(CONV), ARCH, "magic")
             self.assertEqual(rec["genome"], g)
-            self.assertEqual(rec["objective"], fit)
+            self.assertTrue(rec["feasible_in_our_model"])
+            # energy_all == the GA's ALL objective on the same mapping (knobs.json weights)
+            from Genetic_Algorithm.milp_analytical import compute_conv2d_analytical, pum_milp_objective
+            from Genetic_Algorithm.ga_optimizer import spec_to_arch_analytical
+            from Genetic_Algorithm.trace_simdram import build_conv2d_trace, parse_trace_to_layout_inputs
+            a = spec_to_arch_analytical(self.spec)
+            cm = parse_trace_to_layout_inputs(build_conv2d_trace(
+                self.spec.problem, self.spec.dilation, self.spec.stride, triples, gc))[4]
+            knobs = json.loads((GA_ROOT / "data_config" / "knobs.json").read_text())
+            want = pum_milp_objective(compute_conv2d_analytical(triples, a, cm), a.mul_energy,
+                                      a.add_energy, data_width=a.data_width,
+                                      out_trans_weight=knobs["outTransWeight"],
+                                      in_loading_weight=knobs["inLoadingWeight"])
+            self.assertEqual(rec["energy_all"], want)
             self.assertTrue(rec["coeffs_match"])
             checked += 1
             if checked == 5:

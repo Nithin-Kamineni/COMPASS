@@ -238,12 +238,14 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, framework: str = "
           chip_pes: Optional[int] = None) -> Dict:
     """Convert one result and score it with our model.
 
-    Returns a JSON-ready record. ``objective`` is our GA's evaluation of the
-    genome (``ga_optimizer.evaluate_genome``), so the baseline is scored by
-    exactly the function that scores our own mappings. For bank-level
-    mappings that spread over v > 1 subarrays, our row check would reject the
-    genome; the record then carries ``objective_rowfree`` (the same terms
-    without the row check) plus ``intra_bits`` for the cost model to charge.
+    ``feasible_in_our_model`` is our GA's own legality + row check
+    (``ga_optimizer.evaluate_genome`` returns the penalty when it fails).
+    ``energy_all`` is the GA's "ALL" energy objective (``pum_milp_objective``)
+    with the I/O weights of ``data_config/knobs.json`` (3.98 = host I/O energy
+    per bit), computed without the row check, so bank-level mappings that spread
+    over v > 1 subarrays also get a value; their ``intra_bits`` is reported
+    for the cost model to charge. Session C re-scores the genomes with
+    ``cost_model.py`` once it exists.
     """
     from ..ga_optimizer import (apply_arch_from_file, evaluate_genome,
                                 load_problem_mlir, spec_to_arch_analytical)
@@ -275,16 +277,21 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, framework: str = "
     rec.update(genome=genome, triples=[list(t) for t in sm.triples],
                compute_pes=sm.compute_pes, vertical_spread=sm.vertical_spread,
                capacity_pes=sm.capacity_pes, column_rows=sm.column_rows,
-               intra_bits=sm.intra_bits, objective=fit,
-               feasible_in_our_model=fit < 1e18)
+               intra_bits=sm.intra_bits, feasible_in_our_model=fit < 1e18)
     if chip_pes is not None:
         rec["fits_chip"] = sm.capacity_pes <= chip_pes
     a = spec_to_arch_analytical(spec)
     cmap = coeff_map_for(sm.triples, res.combs) if res.kernel == "conv2d" else {}
     snap = (compute_conv2d_analytical(sm.triples, a, cmap) if res.kernel == "conv2d"
             else compute_gemm_analytical(sm.triples, a))
-    rec["objective_rowfree"] = pum_milp_objective(
-        snap, a.mul_energy, a.add_energy, data_width=a.data_width, mapping_framework="ALL")
+    knobs = json.loads((Path(arch_json).parent / "knobs.json").read_text())
+    rec["energy_all"] = pum_milp_objective(
+        snap, a.mul_energy, a.add_energy, data_width=a.data_width,
+        col_mul_weight=float(knobs.get("colMulWeight", 1.0)),
+        col_add_weight=float(knobs.get("colAddWeight", 1.0)),
+        out_trans_weight=float(knobs.get("outTransWeight", 1.0)),
+        in_loading_weight=float(knobs.get("inLoadingWeight", 1.0)),
+        mapping_framework="ALL")
     return rec
 
 
@@ -311,7 +318,8 @@ if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser(description="Score OptiPIM logs with our model")
     ap.add_argument("--logs", required=True)
-    ap.add_argument("--level", choices=["bank", "subarray"], required=True)
+    ap.add_argument("--level", required=True,
+                    help="sub-folder of --logs: bank, subarray, asic_bank, asic_subarray")
     ap.add_argument("--arch", required=True, help="our dram.json")
     ap.add_argument("--framework", default="magic", help="magic | majority")
     ap.add_argument("--chip-pes", type=int, default=None)
