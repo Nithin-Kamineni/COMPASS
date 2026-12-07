@@ -56,7 +56,7 @@ class Hardware:
     e_add: float                 # pJ per PE-wide add
     l_mul: float                 # ns per multiply sequence
     l_add: float                 # ns per add sequence
-    e_host_bit: float            # E_data, pJ/bit host <-> memory (A5: 3.98, HBM2 I/O)
+    e_host_bit: float            # E_data, pJ/bit host <-> memory: 3.97, whole HBM2 access [O'Connor et al., MICRO 2017, Sec. 1, https://research.nvidia.com/sites/default/files/pubs/2017-10_Fine-Grained-DRAM%3A-Energy-Efficient/oconnor_and_chatterjee.micro2017.pdf]
     e_local_bit: float           # pJ/bit bank buffer <-> PE (the bank-internal part of E_data)
     e_array_write_bit: float     # pJ/bit to write a value into a PE row (ReRAM SET/RESET, DRAM write)
     ch_bw: float                 # bits/ns per channel
@@ -285,7 +285,7 @@ class Breakdown:
 def _move_energy(bits_replicated: int, bits_unique: int, hw: Hardware) -> float:
     """Host -> PEs. Without the buffer every replicated copy crosses the host link; with the
     bank/tile input buffer (D6) unique bits cross it once and copies are made in the bank."""
-    # E_data (3.98 pJ/bit) is the whole HBM2 access: activation + on-die movement + I/O
+    # E_data (3.97 pJ/bit) is the whole HBM2 access: activation + on-die movement + I/O
     # [OCONNOR17]. With the buffer, a unique bit pays the part up to the bank buffer
     # (E_data - E_local) once and each copy pays the bank-internal part E_local, so with no
     # replication both cases cost the same.

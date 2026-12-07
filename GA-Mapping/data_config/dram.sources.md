@@ -164,7 +164,7 @@ Inconsistency inside dram.json: the SIM-DRAM **latencies** use OptiPIM's 7n^2+1 
 
 | dram.json key | Value | Source / status |
 |---|---|---|
-| `io.E_data_pJ_per_bit` | 3.98 | User decision A5 (the 3.98 of `knobs.json`). [OCONNOR17] Sec. 1 prints **3.97** pJ/bit for an HBM2 access (activation + on-die movement + I/O). Used for every transfer host <-> PE, in fitness, evaluation and every baseline. |
+| `io.E_data_pJ_per_bit` | 3.97 | [OCONNOR17] Sec. 1 prints 3.97 pJ/bit (user decision 2026-12-07: use the cited value instead of the earlier 3.98) for an HBM2 access (activation + on-die movement + I/O). Used for every transfer host <-> PE, in fitness, evaluation and every baseline. |
 | `io.E_local_pJ_per_bit` | 1.62 | Derived: bank-internal movement 1.51 + row activation 0.111 pJ/bit, [OCONNOR17] Table 3 (HBM2). Used only with the input buffer (D6): a unique bit pays E_data - E_local once to reach the bank buffer, each copy pays E_local. With no replication this equals E_data. |
 | `io.chBW_bits_per_ns` | 409.6 | HBM2E 51.2 GB/s per channel ([MICRON-HBM2E]). Latency only. |
 | `geometry` 8 x 32 x 4096 x 256x256 | 8 GiB | Decision D2; capacity consistent with an 8 GB HBM2E stack (Section 2). |

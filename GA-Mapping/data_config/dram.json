@@ -11,7 +11,7 @@
     "pesPerBank": 4096
   },
   "io": {
-    "E_data_pJ_per_bit": 3.98,
+    "E_data_pJ_per_bit": 3.97,
     "E_local_pJ_per_bit": 1.62,
     "chBW_bits_per_ns": 409.6
   },
