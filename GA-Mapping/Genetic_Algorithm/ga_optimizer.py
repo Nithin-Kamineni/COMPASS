@@ -210,7 +210,9 @@ def genome_trace(spec: ProblemSpec, genome: Sequence[int]) -> str:
 # ------------------------------------------------------------------------- #
 
 class Fitness:
-    """Memoized penalized fitness; also keeps the non-dominated archive (energy, PEs, latency)."""
+    """Memoized penalized fitness (F7). With ``archive=True`` it also keeps every feasible
+    mapping that is non-dominated in (energy per inference, energy + one-time weight load,
+    PEs) - the per-layer archive the whole-model allocator chooses from (F13, P3)."""
 
     def __init__(self, spec: ProblemSpec, graded: bool = False, archive: bool = False):
         self.spec = spec
@@ -219,7 +221,8 @@ class Fitness:
         self.evals = 0          # distinct genomes evaluated
         self.calls = 0
         self.keep_archive = archive
-        self.archive: Dict[Tuple[int, ...], Tuple[float, int, float]] = {}
+        # genome -> (e_total, e_total + e_filt_once, n_pe, latency, t_io, t_compute, e_filt, bits_filt)
+        self.archive: Dict[Tuple[int, ...], Tuple[float, ...]] = {}
 
     def __call__(self, g: Sequence[int]) -> float:
         self.calls += 1
@@ -231,18 +234,28 @@ class Fitness:
             self.cache[k] = f
             self.evals += 1
             if self.keep_archive and ev.feasible:
-                self._archive_add(k, ev)
+                archive_add(self.archive, k, ev)
         return f
 
-    def _archive_add(self, k: Tuple[int, ...], ev: Evaluation) -> None:
-        e, pe, lat = ev.breakdown.total, ev.counts.n_pe, ev.breakdown.latency
-        # dominated by an existing point (energy and PEs both no better)?
-        for (e2, pe2, _l2) in self.archive.values():
-            if e2 <= e and pe2 <= pe:
-                return
-        for k2 in [k2 for k2, (e2, pe2, _l) in self.archive.items() if e <= e2 and pe <= pe2]:
-            del self.archive[k2]
-        self.archive[k] = (e, pe, lat)
+
+def archive_point(ev: "Evaluation") -> Tuple[float, ...]:
+    b, c = ev.breakdown, ev.counts
+    return (b.total, b.total + b.e_filt_once, float(c.n_pe), b.latency, b.t_io, b.t_compute,
+            b.e_filt_once, float(c.bits_filt))
+
+
+def archive_add(archive: Dict[Tuple[int, ...], Tuple[float, ...]], k: Tuple[int, ...],
+                ev: "Evaluation") -> bool:
+    p = archive_point(ev)
+    key = p[:3]
+    for q in archive.values():
+        if q[0] <= key[0] and q[1] <= key[1] and q[2] <= key[2]:
+            return False
+    for k2 in [k2 for k2, q in archive.items()
+               if key[0] <= q[0] and key[1] <= q[1] and key[2] <= q[2]]:
+        del archive[k2]
+    archive[k] = p
+    return True
 
 
 # ------------------------------------------------------------------------- #
@@ -490,7 +503,7 @@ class GAStats:
     generations_run: int = 0
     seconds: float = 0.0
     curve: List[float] = field(default_factory=list)
-    archive: Dict[Tuple[int, ...], Tuple[float, int, float]] = field(default_factory=dict)
+    archive: Dict[Tuple[int, ...], Tuple[float, ...]] = field(default_factory=dict)
 
 
 def _initial_population(spec: ProblemSpec, cfg: GAConfig, rng: random.Random,
