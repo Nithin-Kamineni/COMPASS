@@ -38,6 +38,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import csv
 import os
 import random
@@ -92,8 +93,8 @@ def compute_energy_breakdown(
     snap: MilpAnalyticalSnapshot,
     spec: ProblemSpec,
     *,
-    in_loading_weight: float = 1.0,
-    out_trans_weight: float = 1.0,
+    in_loading_weight: float = 3.98,
+    out_trans_weight: float = 3.98,
 ) -> dict:
     """
     Energy using the 'ALL' mapping-framework formula, broken into its four terms.
@@ -123,8 +124,8 @@ def compute_energy(
     spec: ProblemSpec,
     framework: str = "ALL",
     *,
-    in_loading_weight: float = 1.0,
-    out_trans_weight: float = 1.0,
+    in_loading_weight: float = 3.98,
+    out_trans_weight: float = 3.98,
 ) -> float:
     """
     Energy, framework-dependent (trial-and-error knobs — edit freely):
@@ -200,8 +201,8 @@ def evaluate_genome_ablation(
     energy_ref: float = 1.0,
     latency_ref: float = 1.0,
     *,
-    in_loading_weight: float = 1.0,
-    out_trans_weight: float = 1.0,
+    in_loading_weight: float = 3.98,
+    out_trans_weight: float = 3.98,
     mapping_framework: str = "ALL",
 ) -> Tuple[float, Optional[float], Optional[float], Optional[float], Optional[float]]:
     """
@@ -221,47 +222,23 @@ def evaluate_genome_ablation(
     every framework's winning mapping is reported/plotted on the same
     analytical model it was found under a different one.
     """
-    triples, comb_prqs = decode_genome(spec, genome)
+    # rev1: energy and latency come from cost_model (the GA's model), E_data = 3.98 pJ/bit.
+    from Genetic_Algorithm.ga_optimizer import evaluate_full
+    from Genetic_Algorithm.milp_analytical import snapshot_from_counts
 
-    if spec.kernel == "conv2d":
-        assert comb_prqs is not None
-        trace = build_conv2d_trace(
-            spec.problem, spec.dilation, spec.stride, triples, comb_prqs
-        )
-    else:
-        trace = build_gemm_trace(spec.problem, triples)
-
-    _k, _loops, ptags, dims, coeff_map = parse_trace_to_layout_inputs(trace)
-    m = get_spatial_hierarchy(ptags, dims)
-
-    if not m.legal:
+    ev = evaluate_full(replace(spec, mapping_framework="ALL"), genome)
+    if not ev.feasible:
         return PENALTY_FIT, None, None, None, None
-
-    # Hardware constraint: spatial column usage cannot exceed the crossbar's
-    # physical column count. Without this check the GA can "cheat" by collapsing
-    # all L2 tiling factors to 1 (num_banks_used = 1), which trivially minimizes
-    # cost_mul/cost_add in compute_energy() but is not a realizable mapping.
-    if m.spatial_cols > arch.num_col:
-        return PENALTY_FIT, None, None, None, None
-
-    if spec.kernel == "conv2d":
-        snap = compute_conv2d_analytical(triples, arch, coeff_map)
-    else:
-        snap = compute_gemm_analytical(triples, arch)
-
-    total_num_in_col = snap.tmpnum_in_col + snap.tmpnum_fil_col + snap.tmpnum_out_col
-    if total_num_in_col * arch.data_width > snap.crossbar_rows_total:
-        return PENALTY_FIT, None, None, None, None
-
-    energy = compute_energy(snap, spec, framework="ALL",
-                            in_loading_weight=in_loading_weight,
-                            out_trans_weight=out_trans_weight)
-    latency = compute_latency(snap, spec, framework="ALL")
-
-    rank_energy = compute_energy(snap, spec, framework=mapping_framework,
-                                 in_loading_weight=in_loading_weight,
-                                 out_trans_weight=out_trans_weight)
-    rank_latency = compute_latency(snap, spec, framework=mapping_framework)
+    energy = ev.breakdown.total
+    latency = ev.breakdown.latency
+    if mapping_framework == "ALL":
+        rank_energy, rank_latency = energy, latency
+    else:  # legacy re-weighted baselines (replaced by real baselines in P6)
+        snap = snapshot_from_counts(ev.counts, spec.hw)
+        rank_energy = compute_energy(snap, spec, framework=mapping_framework,
+                                     in_loading_weight=in_loading_weight,
+                                     out_trans_weight=out_trans_weight)
+        rank_latency = compute_latency(snap, spec, framework=mapping_framework)
 
     fitness = alpha * (rank_latency / latency_ref) + (1.0 - alpha) * (rank_energy / energy_ref)
     return fitness, latency, energy, rank_energy, rank_latency
@@ -475,12 +452,9 @@ def run_random_points(
         if fit >= PENALTY_FIT:
             continue
 
-        triples, _combs = decode_genome(spec, genome)
-        if spec.kernel == "conv2d":
-            _k, _loops, _ptags, _dims, coeff_map = parse_trace_to_layout_inputs(trace)
-            snap = compute_conv2d_analytical(triples, arch, coeff_map)
-        else:
-            snap = compute_gemm_analytical(triples, arch)
+        from Genetic_Algorithm.ga_optimizer import evaluate_full as _ef
+        from Genetic_Algorithm.milp_analytical import snapshot_from_counts as _sfc
+        snap = _sfc(_ef(spec, genome).counts, spec.hw)
 
         points.append((compute_latency(snap, spec, framework="PIMDL"), compute_energy(snap, spec)))
 

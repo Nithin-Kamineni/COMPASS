@@ -8,7 +8,7 @@ module {
       linalg.yield %in : f32
     } -> tensor<12x64x128xf32>
     %2 = linalg.fill ins(%cst : f32) outs(%0 : tensor<12x128x128xf32>) -> tensor<12x128x128xf32>
-    %3 = linalg.batch_matmul {global_layer_idx = 0 : i32, layer_group = 0 : i32, num_banks = 95536 : i32, type_layer_idx = 0 : i32} ins(%arg0, %1 : tensor<12x128x64xf32>, tensor<12x64x128xf32>) outs(%2 : tensor<12x128x128xf32>) -> tensor<12x128x128xf32>
+    %3 = linalg.batch_matmul {operands_are_activations = true, global_layer_idx = 0 : i32, layer_group = 0 : i32, num_banks = 95536 : i32, type_layer_idx = 0 : i32} ins(%arg0, %1 : tensor<12x128x64xf32>, tensor<12x64x128xf32>) outs(%2 : tensor<12x128x128xf32>) -> tensor<12x128x128xf32>
     return %3 : tensor<12x128x128xf32>
   }
 }

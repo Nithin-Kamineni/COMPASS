@@ -1,28 +1,31 @@
 """
-Genetic algorithm over divisor triples and (Conv2D) comb indices for SimDRAM fitness.
+Genetic search over divisor triples (L2, L1, L0) per loop bound and, for convolutions, one
+loop-order index (0..5) per P, Q, R, S.
 
-Composite objective: log1p(sequential_steps) + balance across (L2,L1,L0) + optional
-spatial column term; optional dram.json limits (coarse vs full MILP).
+Fitness = the objective from ``cost_model`` (energy per inference in pJ by default) of a
+feasible mapping; infeasible mappings (Eq. con1-con3) get a penalty.
 
-Optional MILP PUM-style cost uses finalOutCostVar and finalInCostVar (bandwidth-normalized
-I/O and row activation on input), optionally mul and red terms with knobs.json weights.
-FitnessWeights.w_milp_pum blends this cost; milp_pum_primary minimizes it alone (legal trace
-only). Default composite path still enforces num_banks vs spatial_banks.
+Operators (rev1, P2; each one switchable in ``GAConfig`` and measured in bench/ga_bench.py):
+  F1 immigration rate, F2 factor-move mutation, F3 constraint repair, F4 feasibility-seeded
+  initial population, F5 local search on the best individual, F6 annealed mutation, F7 fitness
+  cache, F9 stall stopping rule, F10 graded penalty, F11 per-dimension uniform crossover,
+  F12 NSGA-II (``run_nsga2``), F13 archive of non-dominated (energy, PEs) mappings.
 """
 
 from __future__ import annotations
 
 import json
+import math
 import random
-from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+import time
+from dataclasses import dataclass, field, replace
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from .divisors import enumerate_triples
 from .mlir_parser import parse_mlir_layer_file
 from .layout_metrics import (
     FitnessWeights,
     LayoutMetrics,
-    composite_fitness,
     get_spatial_hierarchy,
 )
 from .trace_simdram import (
@@ -32,25 +35,38 @@ from .trace_simdram import (
 )
 from .milp_analytical import (
     ArchAnalytical,
-    compute_conv2d_analytical,
-    compute_gemm_analytical,
     pum_milp_objective,
+    snapshot_from_counts,
 )
+from . import cost_model as cm
 
 
 @dataclass
 class GAConfig:
-    population: int = 64
-    generations: int = 1000
+    """Defaults = the rev1 GA chosen by bench/ga_bench.py (P2, 2026-12-07): pre-rev1 settings
+    (population 256, 50 generations, elite 10, tournament 3, crossover 0.85) plus F1
+    immigration 0.1, F3 repair, F4 seeded initial population, F6 mutation 0.3 -> 0.05, F10
+    graded penalty. F2, F5, F9, F11 are available but off: they did not improve on this set."""
+    population: int = 256
+    generations: int = 50
     crossover_rate: float = 0.85
-    # Mutation at last generation (annealing end); use mutation_rate_start for gen 0.
-    mutation_rate: float = 0.12
-    mutation_rate_start: float = 0.12
+    # Mutation at last generation (annealing end); mutation_rate_start applies at gen 0.
+    mutation_rate: float = 0.05
+    mutation_rate_start: float = 0.3
     tournament_k: int = 3
-    elite: int = 2
+    elite: int = 10
     # Replace random non-elite slots with random genomes each generation (exploration).
-    immigration_rate: float = 0.0
+    immigration_rate: float = 0.1
     seed: int = 0
+    factor_move_rate: float = 0.0     # F2: P(extra factor-move mutation) per child
+    repair: bool = True               # F3: constraint-directed factor moves after mutation
+    seeded_init: bool = True          # F4: initial population from feasible (repaired) genomes
+    local_search_evals: int = 0       # F5: eval budget of local search on the best, per call
+    local_search_every: int = 1       # F5: call it every k generations
+    stall_generations: int = 0        # F9: stop after k generations without improvement (0=off)
+    stall_tol: float = 1e-6           # F9: relative improvement that counts
+    graded_penalty: bool = True       # F10
+    uniform_crossover: bool = False   # F11: per-dimension uniform crossover
 
 
 @dataclass
@@ -60,42 +76,52 @@ class ProblemSpec:
     num_banks: int
     dilation: Tuple[int, int] = (1, 1)
     stride: Tuple[int, int] = (1, 1)
+    depthwise: bool = False
+    operands_are_activations: bool = False
     num_row: Optional[int] = None
     num_col: Optional[int] = None
     data_width: Optional[int] = None
-    mul_lat: Optional[int] = None
-    add_lat: Optional[int] = None
-    mul_energy: Optional[int] = None
-    add_energy: Optional[int] = None
+    mul_lat: Optional[float] = None
+    add_lat: Optional[float] = None
+    mul_energy: Optional[float] = None
+    add_energy: Optional[float] = None
     row_act: Optional[int] = None
     sys_bandwidth: Optional[int] = None
     use_row_proxy: bool = False
     """If set, CLI may merge limits from this JSON (see ``load_problem_json`` ``arch`` key)."""
     arch_json_path: Optional[str] = None
     mapping_framework: str = "ALL"  # "ASIC", "HEUR", "PIMDL", "TIME", or "ALL"
+    hw: Optional[cm.Hardware] = None
+    objective: str = "energy"        # "energy" | "latency"
+    pe_budget: Optional[int] = None  # PEs this layer may use (default: whole chip)
     # precomputed
     triple_choices: List[List[Tuple[int, int, int]]] = field(default_factory=list)
+    triple_index: List[Dict[Tuple[int, int, int], int]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not self.triple_choices:
-            self.triple_choices = [
-                enumerate_triples(b) for b in self.problem
-            ]
+            self.triple_choices = [enumerate_triples(b) for b in self.problem]
         for i, opts in enumerate(self.triple_choices):
             if not opts:
                 raise ValueError(f"No valid triples for bound index {i} value {self.problem[i]}")
+        if not self.triple_index:
+            self.triple_index = [{t: j for j, t in enumerate(o)} for o in self.triple_choices]
+
+    @property
+    def n_order_genes(self) -> int:
+        return 4 if self.kernel == "conv2d" else 0
 
 
 def genome_conv2d_length(n_dims: int) -> int:
-    return n_dims + 4  # triple idx per dim + P,R,Q,S comb
+    return n_dims + 4  # triple idx per dim + P,Q,R,S loop order
+
 
 def random_genome(spec: ProblemSpec, rng: random.Random) -> List[int]:
     g: List[int] = []
     for opts in spec.triple_choices:
         g.append(rng.randrange(len(opts)))
-    if spec.kernel == "conv2d":
-        for _ in range(4):
-            g.append(rng.randrange(6))  #priority: why is this 6?
+    for _ in range(spec.n_order_genes):
+        g.append(rng.randrange(6))  # 3! orders of (L2, L1, L0) per spatial loop
     return g
 
 
@@ -115,115 +141,143 @@ def genome_fingerprint(genome: Sequence[int]) -> Tuple[int, ...]:
     return tuple(int(x) for x in genome)
 
 
-
 PENALTY_FIT = 1e18
 
 
-def spec_to_arch_analytical(spec: ProblemSpec) -> ArchAnalytical | None:
-    """Build ArchAnalytical when dram-backed fields are present (after apply_arch_from_file)."""
-    if (
-        spec.num_row is None
-        or spec.num_col is None
-        or spec.data_width is None
-        or spec.sys_bandwidth is None
-        or spec.row_act is None
-        or spec.mul_lat is None
-        or spec.add_lat is None
-        or spec.mul_energy is None
-        or spec.add_energy is None
-    ):
-        return None
-    return ArchAnalytical(
-        num_row=int(spec.num_row),
-        num_col=int(spec.num_col),
-        sys_bandwidth=int(spec.sys_bandwidth),
-        data_width=int(spec.data_width),
-        row_act=int(spec.row_act),
-        mul_lat=int(spec.mul_lat),
-        add_lat=int(spec.add_lat),
-        mul_energy=int(spec.mul_energy),
-        add_energy=int(spec.add_energy),
+def spec_counts(spec: ProblemSpec, genome: Sequence[int]) -> cm.LayerCounts:
+    triples, combs = decode_genome(spec, genome)
+    assert spec.hw is not None, "apply_arch_from_file first"
+    return cm.layer_counts(
+        spec.kernel, spec.problem, triples, combs,
+        stride=spec.stride, dilation=spec.dilation, data_width=spec.hw.data_width,
+        depthwise=spec.depthwise, operands_are_activations=spec.operands_are_activations,
     )
+
+
+@dataclass(frozen=True)
+class Evaluation:
+    fitness: float
+    feasible: bool
+    counts: cm.LayerCounts
+    breakdown: cm.Breakdown
+    viol: cm.Violations
+    hw: Optional[cm.Hardware] = None
+
+
+def evaluate_full(spec: ProblemSpec, genome: Sequence[int]) -> Evaluation:
+    c = spec_counts(spec, genome)
+    hw = spec.hw
+    v = cm.violations(c, hw, spec.pe_budget)
+    b = cm.evaluate(c, hw)
+    if spec.mapping_framework not in ("ALL", "", None):
+        obj = pum_milp_objective(
+            snapshot_from_counts(c, hw), hw.e_mul, hw.e_add,
+            data_width=hw.data_width, mapping_framework=spec.mapping_framework,
+        )
+    elif spec.objective == "latency":
+        obj = b.latency
+    else:
+        obj = b.total
+    return Evaluation(fitness=float(obj), feasible=v.feasible, counts=c, breakdown=b, viol=v, hw=hw)
+
+
+def penalized(ev: Evaluation, graded: bool) -> float:
+    if ev.feasible:
+        return ev.fitness
+    if graded:
+        return PENALTY_FIT * (1.0 + ev.viol.total)
+    return PENALTY_FIT
 
 
 def evaluate_genome(
     spec: ProblemSpec,
     genome: Sequence[int],
-    weights: Optional[FitnessWeights] = None
+    weights: Optional[FitnessWeights] = None,
 ) -> Tuple[float, str, LayoutMetrics, float]:
-    """
-    Returns (fitness, trace, metrics, balance_penalty_raw).
-    """
-    triples, comb_prqs = decode_genome(spec, genome)
+    """Legacy signature: (fitness, trace, metrics, balance=0). Builds the SimDRAM trace text."""
+    ev = evaluate_full(spec, genome)
+    trace = genome_trace(spec, genome)
+    _k, _loops, ptags, dims, _cm = parse_trace_to_layout_inputs(trace)
+    m = get_spatial_hierarchy(ptags, dims)
+    return (ev.fitness if ev.feasible else PENALTY_FIT), trace, m, 0
+
+
+def genome_trace(spec: ProblemSpec, genome: Sequence[int]) -> str:
+    triples, combs = decode_genome(spec, genome)
     if spec.kernel == "conv2d":
-        assert comb_prqs is not None
-        trace = build_conv2d_trace(
-            spec.problem, spec.dilation, spec.stride, triples, comb_prqs
-        )
+        return build_conv2d_trace(spec.problem, spec.dilation, spec.stride, triples, combs)
+    return build_gemm_trace(spec.problem, triples)
+
+
+# ------------------------------------------------------------------------- #
+# Fitness with cache (F7) and archive (F13)                                  #
+# ------------------------------------------------------------------------- #
+
+class Fitness:
+    """Memoized penalized fitness (F7). With ``archive=True`` it also keeps every feasible
+    mapping that is non-dominated in (energy per inference, energy + one-time weight load,
+    PEs) - the per-layer archive the whole-model allocator chooses from (F13, P3)."""
+
+    def __init__(self, spec: ProblemSpec, graded: bool = False, archive: bool = False):
+        self.spec = spec
+        self.graded = graded
+        self.cache: Dict[Tuple[int, ...], float] = {}
+        self.evals = 0          # distinct genomes evaluated
+        self.calls = 0
+        self.keep_archive = archive
+        # genome -> (e_total, e_total + e_filt_once, n_pe, latency, t_io, t_compute, e_filt, bits_filt)
+        self.archive: Dict[Tuple[int, ...], Tuple[float, ...]] = {}
+
+    def __call__(self, g: Sequence[int]) -> float:
+        self.calls += 1
+        k = tuple(g)
+        f = self.cache.get(k)
+        if f is None:
+            ev = evaluate_full(self.spec, g)
+            f = penalized(ev, self.graded)
+            self.cache[k] = f
+            self.evals += 1
+            if self.keep_archive and ev.feasible:
+                archive_add(self.archive, k, ev)
+        return f
+
+
+def archive_point(ev: "Evaluation") -> Tuple[float, ...]:
+    """(energy, energy + weight load, PEs, latency, t_io, t_compute, weight-load energy,
+    weight bits on the host link per reload, weight bits written into the arrays per reload).
+    Attention GEMMs have no resident weights: their second operand is already charged every
+    inference (energy and I/O time), so their reload terms are 0."""
+    b, c = ev.breakdown, ev.counts
+    if c.operands_are_activations:
+        host_bits = array_bits = 0.0
     else:
-        trace = build_gemm_trace(spec.problem, triples)
-
-    _k, loops, ptags, dims, CoeffMap = parse_trace_to_layout_inputs(trace)
-    m = get_spatial_hierarchy(ptags, dims)  #m is LayoutMetrics
-    bal = 0
-    w = weights or FitnessWeights()
-
-    arch = spec_to_arch_analytical(spec) #arch is ArchAnalytical
+        host_bits = float(cm._host_bits(c.bits_filt, c.unique_filt_bits, ev_hw(ev)))
+        array_bits = float(c.bits_filt)
+    return (b.total, b.total + b.e_filt_once, float(c.n_pe), b.latency, b.t_io, b.t_compute,
+            b.e_filt_once, host_bits, array_bits)
 
 
+def ev_hw(ev: "Evaluation") -> cm.Hardware:
+    return ev.hw
 
-    snap_milp = None
-    if arch is not None:
-        if spec.kernel == "conv2d":
-            snap_milp = compute_conv2d_analytical(triples, arch, CoeffMap)   # priority: verify if these values are true or not compute_conv2d_analytical
-        else:
-            snap_milp = compute_gemm_analytical(triples, arch)
 
-    assert arch is not None
-    if not m.legal:
-        return PENALTY_FIT, trace, m, bal
-    if snap_milp is None or arch is None:
-        return PENALTY_FIT, trace, m, bal
+def archive_add(archive: Dict[Tuple[int, ...], Tuple[float, ...]], k: Tuple[int, ...],
+                ev: "Evaluation") -> bool:
+    p = archive_point(ev)
+    key = p[:3]
+    for q in archive.values():
+        if q[0] <= key[0] and q[1] <= key[1] and q[2] <= key[2]:
+            return False
+    for k2 in [k2 for k2, q in archive.items()
+               if key[0] <= q[0] and key[1] <= q[1] and key[2] <= q[2]]:
+        del archive[k2]
+    archive[k] = p
+    return True
 
-    total_num_in_col = snap_milp.tmpnum_in_col + snap_milp.tmpnum_fil_col + snap_milp.tmpnum_out_col
-    # print('arch.data_width',arch.data_width)
-    # print('total_num_in_col',total_num_in_col)
-    # print()
-    if(total_num_in_col*arch.data_width > snap_milp.crossbar_rows_total):
-        return PENALTY_FIT, trace, m, bal
 
-    fit = composite_fitness(
-        m,
-        spec.num_banks,
-        spec.problem,
-        triples,
-        weights=w,
-        num_col=spec.num_col,
-        num_row=spec.num_row,
-        use_row_proxy=spec.use_row_proxy,
-    )
-
-    if(fit > PENALTY_FIT):
-        return PENALTY_FIT, trace, m, bal
-    
-    milp_cost = pum_milp_objective(
-        snap_milp,
-        arch.mul_energy,
-        arch.add_energy,
-        data_width=int(arch.data_width),
-        col_mul_weight=w.col_mul_weight,
-        col_add_weight=w.col_add_weight,
-        out_trans_weight=w.out_trans_weight,
-        in_loading_weight=w.in_loading_weight,
-        w_row_util=w.w_row_util,
-        w_col_util=w.w_col_util,
-        io_only=w.milp_io_only,
-        mapping_framework=spec.mapping_framework
-    )
-    fit += w.w_milp_pum * milp_cost
-
-    return fit, trace, m, bal
-
+# ------------------------------------------------------------------------- #
+# Operators                                                                  #
+# ------------------------------------------------------------------------- #
 
 def tournament_select(
     pop: List[List[int]], fitness: List[float], k: int, rng: random.Random
@@ -253,6 +307,7 @@ def _mutation_rate_for_generation(cfg: GAConfig, gen_index: int) -> float:
 def crossover(
     p1: List[int], p2: List[int], rng: random.Random, rate: float
 ) -> Tuple[List[int], List[int]]:
+    """Single-point crossover (pre-rev1)."""
     if rng.random() > rate or len(p1) < 2:
         return p1[:], p2[:]
     pt = rng.randrange(1, len(p1))
@@ -260,42 +315,32 @@ def crossover(
     c2 = p2[:pt] + p1[pt:]
     return c1, c2
 
-#In mutate function if penality>0 then use our row float meathod. 
+
+# conv genome: dims N,K,P,Q,C,R,S = 0..6; order genes at 7..10 for P,Q,R,S
+_CONV_ORDER_GENE = {2: 7, 3: 8, 5: 9, 6: 10}
+
+
+def crossover_uniform_dim(
+    spec: ProblemSpec, p1: List[int], p2: List[int], rng: random.Random, rate: float
+) -> Tuple[List[int], List[int]]:
+    """F11: swap each dimension's (triple, loop-order) genes with probability 0.5."""
+    if rng.random() > rate:
+        return p1[:], p2[:]
+    c1, c2 = p1[:], p2[:]
+    for i in range(len(spec.problem)):
+        if rng.random() < 0.5:
+            idx = [i]
+            if spec.kernel == "conv2d" and i in _CONV_ORDER_GENE:
+                idx.append(_CONV_ORDER_GENE[i])
+            for j in idx:
+                c1[j], c2[j] = c2[j], c1[j]
+    return c1, c2
+
+
 def mutate(spec: ProblemSpec, genome: List[int], rate: float, rng: random.Random) -> None:
-    triples, comb_prqs = decode_genome(spec, genome)
-    if spec.kernel == "conv2d":
-        assert comb_prqs is not None
-        trace = build_conv2d_trace(
-            spec.problem, spec.dilation, spec.stride, triples, comb_prqs
-        )
-    else:
-        trace = build_gemm_trace(spec.problem, triples)
-
-    _k, loops, ptags, dims, CoeffMap = parse_trace_to_layout_inputs(trace)
-    m = get_spatial_hierarchy(ptags, dims)  #m is LayoutMetrics
-    arch = spec_to_arch_analytical(spec) #arch is ArchAnalytical
-
-    snap_milp = None
-    if arch is not None:
-        if spec.kernel == "conv2d":
-            snap_milp = compute_conv2d_analytical(triples, arch, CoeffMap)   # priority: verify if these values are true or not compute_conv2d_analytical
-        else:
-            snap_milp = compute_gemm_analytical(triples, arch)
-
-    # Reserved for future adaptive mutation; requires arch-backed snap.
-    # if snap_milp is not None:
-    #     cap = float(snap_milp.crossbar_cols_total)
-    #     penalty = cap - snap_milp.crossbar_cols_used
-    # if(penalty>0):
-    #     print('snap_milp.crossbar_cols_used',snap_milp.crossbar_cols_used)
-    #     print('m.spatial_cols',m.spatial_cols)
-    #     print('m.sequential_steps * m.spatial_cols',m.sequential_steps * m.spatial_cols)
-    #     # update genome by row float method.
-    #     # return
-
+    """Per-gene uniform reset (pre-rev1)."""
     n = len(spec.problem)
-    ngenes = len(genome)
-    for i in range(ngenes):
+    for i in range(len(genome)):
         if rng.random() > rate:
             continue
         if i < n:
@@ -304,52 +349,273 @@ def mutate(spec: ProblemSpec, genome: List[int], rate: float, rng: random.Random
             genome[i] = rng.randrange(6)
 
 
+_PF_CACHE: Dict[int, List[int]] = {}
+
+
+def prime_factors(n: int) -> List[int]:
+    r = _PF_CACHE.get(n)
+    if r is not None:
+        return r
+    f, d, m = [], 2, n
+    while d * d <= m:
+        while m % d == 0:
+            f.append(d)
+            m //= d
+        d += 1
+    if m > 1:
+        f.append(m)
+    _PF_CACHE[n] = f
+    return f
+
+
+def factor_move(spec: ProblemSpec, genome: List[int], rng: random.Random) -> bool:
+    """F2: move a factor of one or two levels of one dimension into another level
+    (e.g. (4,6,2) -> (2,2,12)). The product is preserved, so the gene stays valid."""
+    dims = [i for i in range(len(spec.problem)) if spec.problem[i] > 1]
+    if not dims:
+        return False
+    i = rng.choice(dims)
+    t = list(spec.triple_choices[i][genome[i]])
+    dst = rng.randrange(3)
+    srcs = [j for j in range(3) if j != dst and t[j] > 1]
+    if not srcs:
+        return False
+    rng.shuffle(srcs)
+    for s in srcs[: rng.randint(1, len(srcs))]:
+        pf = prime_factors(t[s])
+        take = 1
+        for p in rng.sample(pf, rng.randint(1, len(pf))):
+            take *= p
+        t[s] //= take
+        t[dst] *= take
+    genome[i] = spec.triple_index[i][tuple(t)]
+    return True
+
+
+def _move_one(spec: ProblemSpec, genome: List[int], i: int, src: int, dst: int) -> bool:
+    """Move the smallest prime factor of level ``src`` of dim ``i`` to level ``dst``
+    (levels indexed as in the triple: 0 = L2, 1 = L1, 2 = L0)."""
+    t = list(spec.triple_choices[i][genome[i]])
+    if t[src] <= 1:
+        return False
+    p = prime_factors(t[src])[0]
+    t[src] //= p
+    t[dst] *= p
+    genome[i] = spec.triple_index[i][tuple(t)]
+    return True
+
+
+def repair(spec: ProblemSpec, genome: List[int], rng: random.Random, max_moves: int = 8) -> None:
+    """F3: factor moves aimed at the violated constraint, up to ``max_moves``:
+    rows (level 0 too large) -> move an L0 factor to L1 or L2; columns (L1 product too large)
+    -> move an L1 factor to L2 or L0; PEs (L2 product too large) -> move an L2 factor to L0/L1."""
+    for _ in range(max_moves):
+        c = spec_counts(spec, genome)
+        v = cm.violations(c, spec.hw, spec.pe_budget)
+        if v.feasible:
+            return
+        worst = max((v.row, "row"), (v.col, "col"), (v.pe, "pe"))[1]
+        n = len(spec.problem)
+        if worst == "row":
+            src, dsts = 2, (1, 0)
+        elif worst == "col":
+            src, dsts = 1, (0, 2)
+        else:
+            src, dsts = 0, (2, 1)
+        cand = [i for i in range(n) if spec.triple_choices[i][genome[i]][src] > 1]
+        if not cand:
+            return
+        i = rng.choice(cand)
+        dst = dsts[0]
+        if worst == "pe":
+            # prefer L1 when columns have room, else L0
+            dst = 1 if c.col_pe < spec.hw.num_col else 2
+        elif worst == "row":
+            dst = 1 if c.col_pe < spec.hw.num_col else 0
+        elif worst == "col":
+            dst = 0 if (spec.pe_budget or spec.hw.max_pe) > c.n_pe else 2
+        _move_one(spec, genome, i, src, dst)
+
+
+def local_search(spec: ProblemSpec, g: List[int], fit: Fitness, rng: random.Random,
+                 max_evals: int) -> float:
+    """F5: first-improvement hill climb on the best genome with single prime-factor moves
+    between levels and loop-order changes, then pairwise moves of two dimensions."""
+    n = len(spec.problem)
+    best = fit(g)
+    start = fit.evals
+
+    def nbrs(i: int) -> List[int]:
+        if i >= n:
+            return [c for c in range(6) if c != g[i]]
+        t = spec.triple_choices[i][g[i]]
+        out = set()
+        for s_ in range(3):
+            for p in set(prime_factors(t[s_])) if t[s_] > 1 else ():
+                for d_ in range(3):
+                    if d_ != s_:
+                        u = list(t)
+                        u[s_] //= p
+                        u[d_] *= p
+                        out.add(spec.triple_index[i][tuple(u)])
+        return list(out)
+
+    genes = list(range(len(g)))
+    improved = True
+    while improved and fit.evals - start < max_evals:
+        improved = False
+        rng.shuffle(genes)
+        for i in genes:
+            for c in nbrs(i):
+                old = g[i]
+                g[i] = c
+                f = fit(g)
+                if f < best:
+                    best, improved = f, True
+                    break
+                g[i] = old
+                if fit.evals - start >= max_evals:
+                    break
+            if improved or fit.evals - start >= max_evals:
+                break
+        if improved:
+            continue
+        # pairwise moves (escape single-move local optima)
+        dims = list(range(n))
+        rng.shuffle(dims)
+        for a in dims:
+            for b in dims:
+                if b <= a:
+                    continue
+                for ca in nbrs(a):
+                    oa = g[a]
+                    g[a] = ca
+                    for cb in nbrs(b):
+                        ob = g[b]
+                        g[b] = cb
+                        f = fit(g)
+                        if f < best:
+                            best, improved = f, True
+                            break
+                        g[b] = ob
+                    if improved:
+                        break
+                    g[a] = oa
+                    if fit.evals - start >= max_evals:
+                        break
+                if improved or fit.evals - start >= max_evals:
+                    break
+            if improved or fit.evals - start >= max_evals:
+                break
+    return best
+
+
+# ------------------------------------------------------------------------- #
+# GA driver                                                                  #
+# ------------------------------------------------------------------------- #
+
+@dataclass
+class GAStats:
+    evals: int = 0
+    generations_run: int = 0
+    seconds: float = 0.0
+    curve: List[float] = field(default_factory=list)
+    archive: Dict[Tuple[int, ...], Tuple[float, ...]] = field(default_factory=dict)
+
+
+def _initial_population(spec: ProblemSpec, cfg: GAConfig, rng: random.Random,
+                        fit: Fitness) -> List[List[int]]:
+    if not cfg.seeded_init:
+        return [random_genome(spec, rng) for _ in range(cfg.population)]
+    pop: List[List[int]] = []
+    tries = 0
+    while len(pop) < cfg.population and tries < 50 * cfg.population:
+        g = random_genome(spec, rng)
+        tries += 1
+        if cfg.repair:
+            repair(spec, g, rng)
+        if fit(g) < PENALTY_FIT:
+            pop.append(g)
+    while len(pop) < cfg.population:
+        pop.append(random_genome(spec, rng))
+    return pop
+
+
 def run_ga(
     spec: ProblemSpec,
     cfg: Optional[GAConfig] = None,
     weights: Optional[FitnessWeights] = None,
+    stats: Optional[GAStats] = None,
+    keep_archive: bool = False,
 ) -> Tuple[List[int], float, str, LayoutMetrics]:
-    """
-    Returns (best_genome, best_fitness, best_trace, metrics).
-    """
+    """Returns (best_genome, best_fitness, best_trace, metrics). Fills ``stats`` if given."""
     cfg = cfg or GAConfig()
+    t0 = time.time()
     rng = random.Random(cfg.seed)
-    pop = [random_genome(spec, rng) for _ in range(cfg.population)]
-    fit = [evaluate_genome(spec, g, weights)[0] for g in pop]
-
-
+    fit = Fitness(spec, graded=cfg.graded_penalty, archive=keep_archive)
+    pop = _initial_population(spec, cfg, rng, fit)
+    f = [fit(g) for g in pop]
+    curve = [min(f)]
+    best_seen = min(f)
+    stall = 0
+    gens_run = 0
     for gen in range(cfg.generations):
-        # if(gen % 50 == 0):
-        #     print("gen", gen, "fitness", min(fit))
+        gens_run = gen + 1
         mrate = _mutation_rate_for_generation(cfg, gen)
-        ranked = sorted(range(len(pop)), key=lambda i: fit[i])
+        ranked = sorted(range(len(pop)), key=lambda i: f[i])
         new_pop: List[List[int]] = [pop[ranked[i]][:] for i in range(min(cfg.elite, len(pop)))]
-
         while len(new_pop) < cfg.population:
-            p1 = tournament_select(pop, fit, cfg.tournament_k, rng)
-            p2 = tournament_select(pop, fit, cfg.tournament_k, rng)
-            c1, c2 = crossover(p1, p2, rng, cfg.crossover_rate)
-            mutate(spec, c1, mrate, rng)
-            mutate(spec, c2, mrate, rng)
+            p1 = tournament_select(pop, f, cfg.tournament_k, rng)
+            p2 = tournament_select(pop, f, cfg.tournament_k, rng)
+            if cfg.uniform_crossover:
+                c1, c2 = crossover_uniform_dim(spec, p1, p2, rng, cfg.crossover_rate)
+            else:
+                c1, c2 = crossover(p1, p2, rng, cfg.crossover_rate)
+            for c in (c1, c2):
+                mutate(spec, c, mrate, rng)
+                if cfg.factor_move_rate and rng.random() < cfg.factor_move_rate:
+                    factor_move(spec, c, rng)
+                if cfg.repair:
+                    repair(spec, c, rng)
             new_pop.append(c1)
             if len(new_pop) < cfg.population:
                 new_pop.append(c2)
         elite_n = min(cfg.elite, len(new_pop))
-        imm = min(
-            int(cfg.immigration_rate * cfg.population),
-            max(0, cfg.population - elite_n),
-        )
+        imm = min(int(cfg.immigration_rate * cfg.population), max(0, cfg.population - elite_n))
         if imm > 0:
             pool = list(range(elite_n, cfg.population))
             rng.shuffle(pool)
             for idx in pool[:imm]:
-                new_pop[idx] = random_genome(spec, rng)
+                g = random_genome(spec, rng)
+                if cfg.repair:
+                    repair(spec, g, rng)
+                new_pop[idx] = g
         pop = new_pop[: cfg.population]
-        fit = [evaluate_genome(spec, g, weights)[0] for g in pop]
-
-    best_i = min(range(len(pop)), key=lambda i: fit[i])
-    f, trace, m, _bal = evaluate_genome(spec, pop[best_i], weights)
-    return pop[best_i], f, trace, m
+        f = [fit(g) for g in pop]
+        if cfg.local_search_evals > 0 and (gen % max(1, cfg.local_search_every) == 0):
+            b = min(range(len(pop)), key=lambda i: f[i])
+            if f[b] < PENALTY_FIT:
+                f[b] = local_search(spec, pop[b], fit, rng, cfg.local_search_evals)
+        cur = min(f)
+        curve.append(cur)
+        if cur < best_seen * (1.0 - cfg.stall_tol) or (best_seen >= PENALTY_FIT > cur):
+            best_seen = cur
+            stall = 0
+        else:
+            stall += 1
+            if cfg.stall_generations and stall >= cfg.stall_generations and cur < PENALTY_FIT:
+                break
+    best_i = min(range(len(pop)), key=lambda i: f[i])
+    if stats is not None:
+        stats.evals = fit.evals
+        stats.generations_run = gens_run
+        stats.seconds = time.time() - t0
+        stats.curve = curve
+        stats.archive = dict(fit.archive)
+    trace = genome_trace(spec, pop[best_i])
+    _k, _loops, ptags, dims, _cmap = parse_trace_to_layout_inputs(trace)
+    m = get_spatial_hierarchy(ptags, dims)
+    return pop[best_i], f[best_i], trace, m
 
 
 def run_ga_with_restarts(
@@ -363,7 +629,7 @@ def run_ga_with_restarts(
     Run GA with multiple base seeds; merge results and return up to ``top_k``
     distinct solutions (dedupe by genome), lowest fitness first.
 
-    Each entry: (genome, fitness, trace, metrics, balance_raw).
+    Each entry: (genome, fitness, trace, metrics, balance_raw=0).
     """
     cfg = cfg or GAConfig()
     restarts = max(1, restarts)
@@ -371,20 +637,9 @@ def run_ga_with_restarts(
 
     merged: List[Tuple[List[int], float, str, LayoutMetrics, float]] = []
     for r in range(restarts):
-        c = GAConfig(
-            population=cfg.population,
-            generations=cfg.generations,
-            crossover_rate=cfg.crossover_rate,
-            mutation_rate=cfg.mutation_rate,
-            mutation_rate_start=cfg.mutation_rate_start,
-            tournament_k=cfg.tournament_k,
-            elite=cfg.elite,
-            immigration_rate=cfg.immigration_rate,
-            seed=cfg.seed + r,
-        )
+        c = replace(cfg, seed=cfg.seed + r)
         g, f, trace, m = run_ga(spec, c, weights)
-        _f, _tr, _m2, bal = evaluate_genome(spec, g, weights)
-        merged.append((g, f, trace, m, bal))
+        merged.append((g, f, trace, m, 0))
         print("restarts", r, "fitness", f)
 
     merged.sort(key=lambda x: x[1])
@@ -401,6 +656,10 @@ def run_ga_with_restarts(
     return out
 
 
+# ------------------------------------------------------------------------- #
+# Loading                                                                    #
+# ------------------------------------------------------------------------- #
+
 def load_arch_json(path: str) -> Dict[str, Any]:
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
@@ -414,19 +673,6 @@ def load_problem_json(path: str) -> ProblemSpec:
     num_banks = int(data["num_banks"])
     dil = data.get("dilation", [1, 1])
     st = data.get("stride", [1, 1])
-    dilation = (int(dil[0]), int(dil[1]))
-    stride = (int(st[0]), int(st[1]))
-    use_row_proxy = bool(data.get("use_row_proxy", False))
-    num_row = data.get("num_row")
-    num_col = data.get("num_col")
-    data_width = data.get("data_width")
-    if num_row is not None:
-        num_row = int(num_row)
-    if num_col is not None:
-        num_col = int(num_col)
-    if data_width is not None:
-        data_width = int(data_width)
-
     if kernel == "conv2d":
         if len(problem) != 7:
             raise ValueError("conv2d expects 7 problem dimensions")
@@ -436,24 +682,25 @@ def load_problem_json(path: str) -> ProblemSpec:
     else:
         raise ValueError("kernel must be conv2d or gemm")
     arch_json = data.get("arch")
-    if arch_json is not None:
-        arch_json = str(arch_json)
     return ProblemSpec(
         kernel=kernel,
         problem=problem,
         num_banks=num_banks,
-        dilation=dilation,
-        stride=stride,
-        num_row=num_row,
-        num_col=num_col,
-        data_width=data_width,
-        use_row_proxy=use_row_proxy,
-        arch_json_path=arch_json,
+        dilation=(int(dil[0]), int(dil[1])),
+        stride=(int(st[0]), int(st[1])),
+        depthwise=bool(data.get("depthwise", False)),
+        operands_are_activations=bool(data.get("operands_are_activations", False)),
+        num_row=None if data.get("num_row") is None else int(data["num_row"]),
+        num_col=None if data.get("num_col") is None else int(data["num_col"]),
+        data_width=None if data.get("data_width") is None else int(data["data_width"]),
+        use_row_proxy=bool(data.get("use_row_proxy", False)),
+        arch_json_path=None if arch_json is None else str(arch_json),
     )
 
 
 def load_problem_mlir(path: str) -> ProblemSpec:
-    """Build ``ProblemSpec`` from a single-layer Linalg MLIR file (see ``mlir_parser``)."""
+    """Build ``ProblemSpec`` from a single-layer Linalg MLIR file (see ``mlir_parser``).
+    ``num_banks`` in the MLIR files is ignored for capacity (A3); capacity comes from dram.json."""
     parsed = parse_mlir_layer_file(path)
     return ProblemSpec(
         kernel=parsed.kernel,
@@ -461,46 +708,56 @@ def load_problem_mlir(path: str) -> ProblemSpec:
         num_banks=parsed.num_banks,
         dilation=parsed.dilation,
         stride=parsed.stride,
+        depthwise=parsed.depthwise,
+        operands_are_activations=parsed.operands_are_activations,
         arch_json_path=None,
     )
 
 
-def apply_arch_from_file(spec: ProblemSpec, arch_path: str, frameworkName: str) -> ProblemSpec:
-    """Fill num_row, num_col, data_width, and MILP timing fields from dram.json."""
-    arch = load_arch_json(arch_path)
-    nr = spec.num_row if spec.num_row is not None else int(arch["numRow"])
-    nc = spec.num_col if spec.num_col is not None else int(arch["numCol"])
-    dw = spec.data_width if spec.data_width is not None else int(arch.get("dataWidth", 16))
-    sb = spec.sys_bandwidth if spec.sys_bandwidth is not None else int(
-        arch.get("SysBandWidth", arch.get("PEBandWidth", 256))
+def substrate_of(framework_name: str) -> str:
+    """CLI ``--framework-map`` value -> dram.json substrate key."""
+    f = framework_name.lower()
+    if f in ("majority", "maj", "simdram", "sim-dram"):
+        return "majority"
+    if f == "magic":
+        return "magic"
+    raise ValueError(f"unknown substrate {framework_name!r}")
+
+
+def apply_arch_from_file(spec: ProblemSpec, arch_path: str, frameworkName: str,
+                         hw_overrides: Optional[Dict[str, object]] = None) -> ProblemSpec:
+    """Attach the hardware of ``dram.json`` (substrate ``frameworkName``: magic | majority).
+    ``spec.num_row`` (if set, e.g. 256 - scheduler reserve) overrides ``numRow``."""
+    hw = cm.load_hardware(arch_path, substrate_of(frameworkName), spec.num_row, hw_overrides)
+    return replace(
+        spec,
+        num_row=hw.num_row,
+        num_col=hw.num_col,
+        data_width=hw.data_width,
+        mul_lat=hw.l_mul,
+        add_lat=hw.l_add,
+        mul_energy=hw.e_mul,
+        add_energy=hw.e_add,
+        num_banks=hw.max_pe,
+        hw=hw,
     )
-    ra = spec.row_act if spec.row_act is not None else int(arch.get("rowAct", 0))
-    ml = spec.mul_lat if spec.mul_lat is not None else int(arch.get("mulLat", 0))
-    al = spec.add_lat if spec.add_lat is not None else int(arch.get("addLat", 0))
-    if frameworkName.lower() == 'majority':
-        me = spec.mul_energy if spec.mul_energy is not None else int(arch.get("mulEnergy_maj", 0))
-        ae = spec.add_energy if spec.add_energy is not None else int(arch.get("addEnergy_maj", 0))
-    else:
-        me = spec.mul_energy if spec.mul_energy is not None else int(arch.get("mulEnergy_magic", 0))
-        ae = spec.add_energy if spec.add_energy is not None else int(arch.get("addEnergy_magic", 0))
-    return ProblemSpec(
-        kernel=spec.kernel,
-        problem=spec.problem[:],
-        num_banks=spec.num_banks,
-        dilation=spec.dilation,
-        stride=spec.stride,
-        num_row=nr,
-        num_col=nc,
-        data_width=dw,
-        mul_lat=ml,
-        add_lat=al,
-        mul_energy=me,
-        add_energy=ae,
-        row_act=ra,
-        sys_bandwidth=sb,
-        use_row_proxy=spec.use_row_proxy,
-        arch_json_path=spec.arch_json_path,
-        triple_choices=spec.triple_choices,
+
+
+def with_num_row(spec: ProblemSpec, num_row: int) -> ProblemSpec:
+    """Row budget for a scheduler (256 - reserved intermediate rows)."""
+    assert spec.hw is not None
+    return replace(spec, num_row=int(num_row), hw=spec.hw.with_rows(num_row))
+
+
+def spec_to_arch_analytical(spec: ProblemSpec) -> Optional[ArchAnalytical]:
+    """Legacy view of the hardware for the analytical print block."""
+    if spec.hw is None:
+        return None
+    hw = spec.hw
+    return ArchAnalytical(
+        num_row=hw.num_row, num_col=hw.num_col, sys_bandwidth=int(hw.ch_bw),
+        data_width=hw.data_width, row_act=0, mul_lat=hw.l_mul, add_lat=hw.l_add,
+        mul_energy=hw.e_mul, add_energy=hw.e_add,
     )
 
 
@@ -508,3 +765,133 @@ def load_knobs_json(path: str) -> Dict[str, float]:
     with open(path, "r", encoding="utf-8") as f:
         raw = json.load(f)
     return {k: float(v) for k, v in raw.items()}
+
+
+# ------------------------------------------------------------------------- #
+# F12: NSGA-II on (energy, latency)                                          #
+# ------------------------------------------------------------------------- #
+
+def _nondominated_sort(objs: List[Tuple[float, float]]) -> List[List[int]]:
+    n = len(objs)
+    S = [[] for _ in range(n)]
+    cnt = [0] * n
+    fronts: List[List[int]] = [[]]
+    for p in range(n):
+        for q in range(n):
+            if p == q:
+                continue
+            a, b = objs[p], objs[q]
+            if a[0] <= b[0] and a[1] <= b[1] and a != b:
+                S[p].append(q)
+            elif b[0] <= a[0] and b[1] <= a[1] and a != b:
+                cnt[p] += 1
+        if cnt[p] == 0:
+            fronts[0].append(p)
+    i = 0
+    while fronts[i]:
+        nxt = []
+        for p in fronts[i]:
+            for q in S[p]:
+                cnt[q] -= 1
+                if cnt[q] == 0:
+                    nxt.append(q)
+        i += 1
+        fronts.append(nxt)
+    return fronts[:-1]
+
+
+def _crowding(front: List[int], objs: List[Tuple[float, float]]) -> Dict[int, float]:
+    d = {i: 0.0 for i in front}
+    for m in range(2):
+        srt = sorted(front, key=lambda i: objs[i][m])
+        lo, hi = objs[srt[0]][m], objs[srt[-1]][m]
+        d[srt[0]] = d[srt[-1]] = math.inf
+        if hi > lo:
+            for k in range(1, len(srt) - 1):
+                d[srt[k]] += (objs[srt[k + 1]][m] - objs[srt[k - 1]][m]) / (hi - lo)
+    return d
+
+
+def run_nsga2(spec: ProblemSpec, cfg: Optional[GAConfig] = None
+              ) -> List[Tuple[List[int], float, float]]:
+    """F12: NSGA-II (non-dominated sorting + crowding distance) on (energy, latency).
+    Same encoding, mutation, factor moves and repair as ``run_ga``. Infeasible genomes are ranked
+    behind every feasible one, by total violation. Returns the final non-dominated front as (genome, energy pJ, latency ns)."""
+    cfg = cfg or GAConfig()
+    rng = random.Random(cfg.seed)
+    cache: Dict[Tuple[int, ...], Tuple[float, float]] = {}
+
+    def obj(g):
+        k = tuple(g)
+        v = cache.get(k)
+        if v is None:
+            ev = evaluate_full(spec, g)
+            if ev.feasible:
+                v = (ev.breakdown.total, ev.breakdown.latency)
+            else:  # constraint domination: any feasible beats any infeasible; less violation wins
+                pen = PENALTY_FIT * (1.0 + ev.viol.total)
+                v = (pen, pen)
+            cache[k] = v
+        return v
+
+    dummy = Fitness(spec)
+    pop = _initial_population(spec, cfg, rng, dummy)
+    for gen in range(cfg.generations):
+        objs = [obj(g) for g in pop]
+        fronts = _nondominated_sort(objs)
+        rank, crowd = {}, {}
+        for r, fr in enumerate(fronts):
+            for i in fr:
+                rank[i] = r
+            crowd.update(_crowding(fr, objs))
+
+        def better(i, j):
+            return (rank[i], -crowd[i]) < (rank[j], -crowd[j])
+
+        def select():
+            i, j = rng.randrange(len(pop)), rng.randrange(len(pop))
+            return pop[i][:] if better(i, j) else pop[j][:]
+
+        mrate = _mutation_rate_for_generation(cfg, gen)
+        kids: List[List[int]] = []
+        while len(kids) < cfg.population:
+            if cfg.uniform_crossover:
+                c1, c2 = crossover_uniform_dim(spec, select(), select(), rng, cfg.crossover_rate)
+            else:
+                c1, c2 = crossover(select(), select(), rng, cfg.crossover_rate)
+            for c in (c1, c2):
+                mutate(spec, c, mrate, rng)
+                if cfg.factor_move_rate and rng.random() < cfg.factor_move_rate:
+                    factor_move(spec, c, rng)
+                if cfg.repair:
+                    repair(spec, c, rng)
+                kids.append(c)
+        union = pop + kids[: cfg.population]
+        # dedupe so the front is not filled with copies
+        seen, uniq = set(), []
+        for g in union:
+            k = tuple(g)
+            if k not in seen:
+                seen.add(k)
+                uniq.append(g)
+        uobjs = [obj(g) for g in uniq]
+        nxt: List[List[int]] = []
+        for fr in _nondominated_sort(uobjs):
+            if len(nxt) + len(fr) <= cfg.population:
+                nxt += [uniq[i] for i in fr]
+            else:
+                cd = _crowding(fr, uobjs)
+                fr = sorted(fr, key=lambda i: -cd[i])
+                nxt += [uniq[i] for i in fr[: cfg.population - len(nxt)]]
+                break
+        while len(nxt) < cfg.population:
+            nxt.append(random_genome(spec, rng))
+        pop = nxt
+    objs = [obj(g) for g in pop]
+    front = _nondominated_sort(objs)[0]
+    out, seen = [], set()
+    for i in sorted(front, key=lambda i: objs[i]):
+        if objs[i][0] < PENALTY_FIT and tuple(pop[i]) not in seen:
+            seen.add(tuple(pop[i]))
+            out.append((pop[i], objs[i][0], objs[i][1]))
+    return out

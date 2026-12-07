@@ -1,14 +1,14 @@
 module attributes {torch.debug_module_name = "Conv2d"} {
   func.func @forward(%arg0: tensor<1x576x14x14xf32>) -> tensor<1x576x7x7xf32> {
     %cst = arith.constant 0.000000e+00 : f32
-    %cst_0 = arith.constant dense<1.000000e+00> : tensor<576x576x3x3xf32>
+    %cst_0 = arith.constant dense<1.000000e+00> : tensor<576x3x3xf32>
     %padded = tensor.pad %arg0 low[0, 0, 1, 1] high[0, 0, 1, 1] {
     ^bb0(%arg1: index, %arg2: index, %arg3: index, %arg4: index):
       tensor.yield %cst : f32
     } : tensor<1x576x14x14xf32> to tensor<1x576x16x16xf32>
     %0 = tensor.empty() : tensor<1x576x7x7xf32>
     %1 = linalg.fill ins(%cst : f32) outs(%0 : tensor<1x576x7x7xf32>) -> tensor<1x576x7x7xf32>
-    %2 = linalg.conv_2d_nchw_fchw {dilations = dense<1> : vector<2xi64>, num_banks = 85536 : i32, strides = dense<2> : vector<2xi64>} ins(%padded, %cst_0 : tensor<1x576x16x16xf32>, tensor<576x576x3x3xf32>) outs(%1 : tensor<1x576x7x7xf32>) -> tensor<1x576x7x7xf32>
+    %2 = linalg.depthwise_conv_2d_nchw_chw {dilations = dense<1> : vector<2xi64>, num_banks = 85536 : i32, strides = dense<2> : vector<2xi64>} ins(%padded, %cst_0 : tensor<1x576x16x16xf32>, tensor<576x3x3xf32>) outs(%1 : tensor<1x576x7x7xf32>) -> tensor<1x576x7x7xf32>
     return %2 : tensor<1x576x7x7xf32>
   }
 }
