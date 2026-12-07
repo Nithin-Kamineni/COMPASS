@@ -174,8 +174,11 @@ def test_hand_computed_layer():
     bits_out = 4 * 2 * 2 * 16
     assert b.e_in == pytest.approx(bits_in * (4.0 + 0.5))
     assert b.e_out == pytest.approx(bits_out * 4.0)
-    assert b.e_mul == pytest.approx(16 * 4 * 1000.0)
-    assert b.e_red == pytest.approx(14 * 4 * 100.0)
+    # per-lane energies, charged on all 256 columns of each PE (DRAM row activation)
+    assert b.e_mul == pytest.approx(16 * 4 * 256 * 1000.0)
+    assert b.e_red == pytest.approx(14 * 4 * 256 * 100.0)
+    b2 = cm.evaluate(c, hw(compute_per_active_column=True))   # MAGIC: only the 2 used columns
+    assert b2.e_mul == pytest.approx(16 * 4 * 2 * 1000.0)
     assert b.e_filt_once == pytest.approx(4 * 2 * 8 * 16 * (4.0 + 0.5))
     assert b.total == pytest.approx(b.e_in + b.e_out + b.e_mul + b.e_red)
     assert b.t_io == pytest.approx((bits_in + bits_out) / (4 * 256.0))  # 4 PEs -> 4 channels

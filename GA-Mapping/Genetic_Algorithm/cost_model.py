@@ -52,15 +52,19 @@ class Hardware:
     banks_per_channel: int
     pes_per_bank: int            # 256x256 arrays per bank (DRAM mats / ReRAM crossbars)
     concurrent_pes_per_bank: int # PEs of one bank that can execute a row command at the same time
-    e_mul: float                 # pJ per PE-wide multiply (all lanes)
-    e_add: float                 # pJ per PE-wide add
-    l_mul: float                 # ns per multiply sequence
+    e_mul: float                 # pJ per 16-bit multiply in ONE column (lane) = mul_as_adds x e_add
+    e_add: float                 # pJ per 16-bit add in ONE column (lane); sources in dram.sources.md
+    l_mul: float                 # ns per multiply sequence (all lanes in lockstep)
     l_add: float                 # ns per add sequence
-    e_host_bit: float            # E_data, pJ/bit host <-> memory (A5: 3.98, HBM2 I/O)
+    e_host_bit: float            # E_data, pJ/bit host <-> memory: 3.97, whole HBM2 access [O'Connor et al., MICRO 2017, Sec. 1, https://research.nvidia.com/sites/default/files/pubs/2017-10_Fine-Grained-DRAM%3A-Energy-Efficient/oconnor_and_chatterjee.micro2017.pdf]
     e_local_bit: float           # pJ/bit bank buffer <-> PE (the bank-internal part of E_data)
     e_array_write_bit: float     # pJ/bit to write a value into a PE row (ReRAM SET/RESET, DRAM write)
     ch_bw: float                 # bits/ns per channel
     input_buffer: bool = False   # D6: one input buffer per bank (DRAM) / tile (ReRAM)
+    # Lanes charged per PE-wide operation: False = every column of the PE (DRAM: an activation
+    # charges every bitline of the row); True = only the columns the mapping uses (ReRAM MAGIC:
+    # only the cells that perform the gate switch).
+    compute_per_active_column: bool = False
 
     @property
     def max_pe(self) -> int:
@@ -95,10 +99,12 @@ def load_hardware(path: str, substrate: str, num_row: Optional[int] = None,
         banks_per_channel=int(g["banksPerChannel"]),
         pes_per_bank=int(g["pesPerBank"]),
         concurrent_pes_per_bank=int(s["concurrentPEsPerBank"]),
-        e_mul=float(s["E_mul_pJ"]),
-        e_add=float(s["E_add_pJ"]),
-        l_mul=float(s["L_mul_ns"]),
+        # multiplication = n shift-and-add steps (user decision 2026-12-07)
+        e_mul=float(d["mulAsAdds"]) * float(s["E_add_pJ_per_lane"]),
+        e_add=float(s["E_add_pJ_per_lane"]),
+        l_mul=float(d["mulAsAdds"]) * float(s["L_add_ns"]),
         l_add=float(s["L_add_ns"]),
+        compute_per_active_column=bool(s["computePerActiveColumn"]),
         e_host_bit=float(d["io"]["E_data_pJ_per_bit"]),  # E_data (A5)
         e_local_bit=float(d["io"]["E_local_pJ_per_bit"]),
         e_array_write_bit=float(s["E_array_write_pJ_per_bit"]),
@@ -285,7 +291,7 @@ class Breakdown:
 def _move_energy(bits_replicated: int, bits_unique: int, hw: Hardware) -> float:
     """Host -> PEs. Without the buffer every replicated copy crosses the host link; with the
     bank/tile input buffer (D6) unique bits cross it once and copies are made in the bank."""
-    # E_data (3.98 pJ/bit) is the whole HBM2 access: activation + on-die movement + I/O
+    # E_data (3.97 pJ/bit) is the whole HBM2 access: activation + on-die movement + I/O
     # [OCONNOR17]. With the buffer, a unique bit pays the part up to the bank buffer
     # (E_data - E_local) once and each copy pays the bank-internal part E_local, so with no
     # replication both cases cost the same.
@@ -304,8 +310,9 @@ def evaluate(c: LayerCounts, hw: Hardware, *, intra_bits: int = 0, e_intra_bit: 
     # Outputs (all column partial sums) are read out of the PEs and sent to the host,
     # which finishes cross-column / cross-PE reductions.
     e_out = c.bits_out * hw.e_host_bit
-    e_mul = float(c.n_mult) * c.n_pe * hw.e_mul
-    e_red = float(c.n_red) * c.n_pe * hw.e_add
+    lanes = c.col_pe if hw.compute_per_active_column else hw.num_col
+    e_mul = float(c.n_mult) * c.n_pe * lanes * hw.e_mul
+    e_red = float(c.n_red) * c.n_pe * lanes * hw.e_add
     e_intra = float(intra_bits) * e_intra_bit
     e_filt = _move_energy(c.bits_filt, c.unique_filt_bits, hw)
     if c.operands_are_activations:

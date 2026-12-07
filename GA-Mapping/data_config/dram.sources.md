@@ -164,7 +164,7 @@ Inconsistency inside dram.json: the SIM-DRAM **latencies** use OptiPIM's 7n^2+1 
 
 | dram.json key | Value | Source / status |
 |---|---|---|
-| `io.E_data_pJ_per_bit` | 3.98 | User decision A5 (the 3.98 of `knobs.json`). [OCONNOR17] Sec. 1 prints **3.97** pJ/bit for an HBM2 access (activation + on-die movement + I/O). Used for every transfer host <-> PE, in fitness, evaluation and every baseline. |
+| `io.E_data_pJ_per_bit` | 3.97 | [OCONNOR17] Sec. 1 prints 3.97 pJ/bit (user decision 2026-12-07: use the cited value instead of the earlier 3.98) for an HBM2 access (activation + on-die movement + I/O). Used for every transfer host <-> PE, in fitness, evaluation and every baseline. |
 | `io.E_local_pJ_per_bit` | 1.62 | Derived: bank-internal movement 1.51 + row activation 0.111 pJ/bit, [OCONNOR17] Table 3 (HBM2). Used only with the input buffer (D6): a unique bit pays E_data - E_local once to reach the bank buffer, each copy pays E_local. With no replication this equals E_data. |
 | `io.chBW_bits_per_ns` | 409.6 | HBM2E 51.2 GB/s per channel ([MICRON-HBM2E]). Latency only. |
 | `geometry` 8 x 32 x 4096 x 256x256 | 8 GiB | Decision D2; capacity consistent with an 8 GB HBM2E stack (Section 2). |
@@ -183,3 +183,15 @@ These values are used only to score converted bank-level baseline mappings (Opti
 |---|---|---|
 | `substrates.majority.LISA_copy` | 0.09 / 0.12 / 0.17 µJ and 148.5 / 196.5 / 260.5 ns per 8 KB row (65,536 bits) for 1 / 7 / 15 hops | Published: D10, [LISA] Table 1 (LISA-RISC). Linear interpolation between the table points, linear extrapolation beyond 15 hops. Energy is applied per bit to our 256-bit PE rows. |
 | `substrates.magic.E_intra_pJ_per_bit` | 0.0238 | **Lower bound.** Only the write of the destination cell (E_set 23.8 fJ, M4). No published per-bit read or tile-bus energy exists (M7/M8 give power only), and no copy latency. |
+
+## 9. Compute energy per lane (rev1, 2026-12-07; replaces the E_mul/E_add rows of section 7)
+
+Charged per 16-bit addition **per column (lane)**; a multiplication is `mulAsAdds` = 16 additions (shift-and-add, user decision). SIM-DRAM charges all 256 columns of a PE (an activation charges every bitline of the row); MAGIC charges only the columns the mapping uses (only those cells switch). Survey of candidates: `compute_energy_survey.md`.
+
+| Key | Value | Derivation and sources |
+|---|---|---|
+| `majority.E_add_pJ_per_lane` | 3.1494 | 129 commands (8n+1, SIMDRAM ASPLOS'21 Table 5, https://arxiv.org/pdf/2105.12839) × 0.0977 pJ per lane per command (Ambit MICRO'17 Table 3: every bulk operation = 0.8 nJ/KB per command; https://arxiv.org/pdf/1611.09988) × 256/1024. The last factor scales the activation energy by bitline length: Ambit's subarrays have 1024 rows ("typical subarray size of 1024 rows", Ambit Sec. 5), our PE has 256, and the activation energy is proportional to the bitline capacitance switched (Chatterjee HPCA'17: "proportional to the number of bitlines"; per bitline it grows with the cells on it). The scaling is linear in bitline length per lane; the quadratic (rows × columns) scaling of a whole array is already contained in charging 256 lanes. |
+| `majority.L_add_ns` | 6321 | 129 commands × 49 ns (Ambit AAP latency). |
+| `magic.E_add_pJ_per_lane` | 1.9748 | 162 gates (118 NOR + 44 NOT; 16-bit adder netlist `MILP-Scheduling/data/MAGIC-NOR/adder_16bit.txt`, as in Talati TNANO'16) × (0.5 × 23.8 fJ + 0.29 fJ). 23.8 fJ = SET of the output cell before a gate, 0.29 fJ = NOR evaluation (FloatPIM ISCA'19 Table). The SET is paid only when the output cell holds 0 before initialisation; with random data that is half the cells (factor 0.5). |
+| `magic.L_add_ns` | 210.6 | 162 gates × 1.3 ns (MAGIC NOR, Kvatinsky TCAS-II'14); output cells are initialised in bulk, so initialisation adds no per-gate cycle. |
+| `mulAsAdds` | 16 | n-bit shift-and-add multiplication (user decision). |

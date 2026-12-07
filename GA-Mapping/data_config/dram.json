@@ -11,27 +11,29 @@
     "pesPerBank": 4096
   },
   "io": {
-    "E_data_pJ_per_bit": 3.98,
+    "E_data_pJ_per_bit": 3.97,
     "E_local_pJ_per_bit": 1.62,
     "chBW_bits_per_ns": 409.6
   },
   "substrates": {
     "magic": {
-      "E_mul_pJ": 3013.34,
-      "E_add_pJ": 188.33,
-      "L_mul_ns": 48411.0,
-      "L_add_ns": 2187.0,
+      "L_add_ns": 210.6,
       "E_array_write_pJ_per_bit": 0.0238,
       "concurrentPEsPerBank": 4096,
+      "_E_add": "162 gates (118 NOR + 44 NOT, Talati TNANO'16) x (0.5 x 23.8 fJ output-cell SET, paid only when the cell holds 0; FloatPIM ISCA'19 + 0.29 fJ NOR evaluation)",
+      "E_add_pJ_per_lane": 1.9748,
+      "_L_add": "162 gates x 1.3 ns (MAGIC NOR, Kvatinsky TCAS-II'14); output cells initialised in bulk",
+      "computePerActiveColumn": true,
       "E_intra_pJ_per_bit": 0.0238
     },
     "majority": {
-      "E_mul_pJ": 3920.896,
-      "E_add_pJ": 184.94,
-      "L_mul_ns": 48411.0,
-      "L_add_ns": 2187.0,
+      "L_add_ns": 6321.0,
       "E_array_write_pJ_per_bit": 0.0,
       "concurrentPEsPerBank": 32,
+      "_E_add": "129 commands (SIMDRAM Table 5, 8n+1) x 0.0977 pJ/lane/command (Ambit Table 3: 0.8 nJ/KB per command, 1024-row subarrays) x 256/1024 (bitline length of a 256-row PE; activation energy is proportional to the bitline capacitance switched)",
+      "E_add_pJ_per_lane": 3.1494,
+      "_L_add": "129 commands x 49 ns (Ambit AAP)",
+      "computePerActiveColumn": false,
       "LISA_copy": {
         "_doc": "LISA-RISC inter-subarray row copy, [LISA] Table 1 (dram.sources.md D10, section 8)",
         "row_bits": 65536,
@@ -62,5 +64,6 @@
   "addLat": 2187,
   "rowAct": 27,
   "interColTransLat": 5,
-  "interPETransLat": 15
+  "interPETransLat": 15,
+  "mulAsAdds": 16
 }
