@@ -86,6 +86,11 @@ def run_one(mlir: Path, num_pus: int, arch_path: Path, knobs_path: Path,
     layer_in = workdir / mlir.name
     layer_in.write_text(set_num_pus(mlir.read_text(), num_pus))
     (workdir / "Result").mkdir(exist_ok=True)
+    # Gurobi reads gurobi.env from the working directory: match its thread count
+    # to the CPUs Slurm gave us (OptiPIM's own TimeLimit 400 s is left unchanged).
+    threads = os.environ.get("SLURM_CPUS_PER_TASK")
+    if threads:
+        (workdir / "gurobi.env").write_text(f"Threads {threads}\n")
     cmd = [str(OPTIPIM_DIR / "build" / "bin" / "pim-opt"), "--data-layout-pass",
            "--trace-output-path", str(workdir / "Result" / "trace.txt"),
            "--trans-coeff-method", "4", "--target-device-type", "0",
