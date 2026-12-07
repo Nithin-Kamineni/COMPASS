@@ -318,3 +318,82 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     print(import_dir(a.logs, a.level, a.arch, a.out, a.framework, a.chip_pes), "records")
+
+
+# ------------------------------------------------- OptiPIM-repo trace files
+# OptiPIM's repo ships its HEUR baseline mappings as traces
+# (baseline_mappings/heuristic_{1,2}/{simdram,hbm}_baseline/<id>-32_banks-<net>-<layer>/0.trace),
+# 32-bank (bank-level) configuration. Format = our trace_simdram format, except
+# that the Loop line may permute the dimensions inside a level.
+
+def parse_trace_file(text: str) -> Dict:
+    """Return {kernel, problem, triples (L2,L1,L0), coeffs {dim: (c2, c0, c1)}}."""
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    kernel = lines[0]
+    kv = {}
+    for l in lines[1:]:
+        if ":" in l:
+            k, v = l.split(":", 1)
+            kv[k.strip()] = v.strip()
+    dims = CONV_DIMS if kernel == "conv2d" else ["N", "K", "P", "Q", "R"]
+    loop = (kv.get("Loop") or kv.get("Loops")).split(",")
+    if kernel != "conv2d":                 # OptiPIM's FC traces name K "H"
+        loop = ["K" if x == "H" else x for x in loop]
+    bound = [int(x) for x in kv["Bound"].split(",")]
+    nd = len(dims)
+    if len(loop) != 3 * nd or len(bound) != 3 * nd:
+        raise ValueError("trace Loop/Bound length mismatch")
+    # file order of the three groups: level 2, level 0, level 1 (SIM swap)
+    lv = {}
+    for g, level in enumerate((2, 0, 1)):
+        names, vals = loop[g * nd:(g + 1) * nd], bound[g * nd:(g + 1) * nd]
+        if sorted(names) != sorted(dims):
+            raise ValueError(f"trace group {g} does not list every dimension once")
+        lv[level] = dict(zip(names, vals))
+    triples = [(lv[2][d], lv[1][d], lv[0][d]) for d in dims]
+    coeffs = {}
+    for d in dims:
+        alias = "H" if (kernel != "conv2d" and d == "K") else d
+        key = next((k for k in kv if k.startswith(f"Coeff_{d}2") or k.startswith(f"Coeff_{alias}2")), None)
+        if key:
+            coeffs[d] = tuple(int(x) for x in kv[key].split(","))
+    problem = [int(x) for x in kv["Problem"].split(",")]
+    return {"kernel": kernel, "problem": problem, "triples": triples, "coeffs": coeffs}
+
+
+def trace_to_result(text: str, model: str, layer: str, level: str = "bank") -> OptiPIMResult:
+    """Wrap a trace as an OptiPIMResult; comb per P/Q/R/S found from its coefficients.
+
+    Status "not_representable" when a coefficient triple is none of the six
+    combs (our genome cannot express that indexing); never forced.
+    """
+    from ..coefficients import sim_coeff_triple
+    t = parse_trace_file(text)
+    res = OptiPIMResult(model=model, layer=layer, level=level, status="ok",
+                        kernel="gemm" if t["kernel"] != "conv2d" else "conv2d",
+                        triples=t["triples"])
+    for p, b in zip(t["triples"], t["problem"]):
+        if p[0] * p[1] * p[2] != b:
+            res.status = "error"
+            return res
+    if res.kernel != "conv2d":                       # genome fixes comb 3 for GEMM
+        for i, d in enumerate(["N", "K", "P", "Q", "R"]):
+            l2, l1, l0 = t["triples"][i]
+            if d in t["coeffs"] and sim_coeff_triple(l2, l1, l0, 3) != t["coeffs"][d]:
+                res.status = "not_representable"
+                return res
+        return res
+    for d, idx in {"P": 2, "Q": 3, "R": 5, "S": 6}.items():
+        l2, l1, l0 = t["triples"][idx]
+        hit = [f for f in range(6) if sim_coeff_triple(l2, l1, l0, f) == t["coeffs"][d]]
+        if not hit:
+            res.status = "not_representable"
+            return res
+        res.combs[f"Conv2D_{d}"] = hit[0]
+        res.coeffs[f"Conv2D_{d}"] = comb_vectors(l2, l1, l0)[hit[0]][0]
+    for d, idx in {"N": 0, "K": 1, "C": 4}.items():      # genome fixes comb 3 here
+        l2, l1, l0 = t["triples"][idx]
+        if sim_coeff_triple(l2, l1, l0, 3) != t["coeffs"][d]:
+            res.status = "not_representable"
+            return res
+    return res

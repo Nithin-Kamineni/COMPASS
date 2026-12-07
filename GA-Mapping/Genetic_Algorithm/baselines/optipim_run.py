@@ -79,8 +79,16 @@ def set_num_pus(mlir_text: str, num_pus: int) -> str:
     return out
 
 
+# OptiPIM's own ASIC baseline (paper Sec. 6.4.3): COSA's ILP without the
+# layout costs = its COSA counting method + COSA objective switches.
+MODE_FLAGS = {
+    "optipim": ["--number-counting-method", "0", "--obj-method", "0"],
+    "asic":    ["--number-counting-method", "1", "--obj-method", "1"],
+}
+
+
 def run_one(mlir: Path, num_pus: int, arch_path: Path, knobs_path: Path,
-            workdir: Path, timeout_s: int) -> Tuple[str, float, int]:
+            workdir: Path, timeout_s: int, mode: str = "optipim") -> Tuple[str, float, int]:
     """Run pim-opt on one layer; returns (stdout+stderr, seconds, returncode)."""
     workdir.mkdir(parents=True, exist_ok=True)
     layer_in = workdir / mlir.name
@@ -94,8 +102,7 @@ def run_one(mlir: Path, num_pus: int, arch_path: Path, knobs_path: Path,
     cmd = [str(OPTIPIM_DIR / "build" / "bin" / "pim-opt"), "--data-layout-pass",
            "--trace-output-path", str(workdir / "Result" / "trace.txt"),
            "--trans-coeff-method", "4", "--target-device-type", "0",
-           "--number-counting-method", "0", "--obj-method", "0",
-           "--storage-method", "2",
+           *MODE_FLAGS[mode], "--storage-method", "2",
            "--config-arch-path", str(arch_path),
            "--config-knobs-path", str(knobs_path), str(layer_in)]
     t0 = time.time()
@@ -113,6 +120,8 @@ def run_one(mlir: Path, num_pus: int, arch_path: Path, knobs_path: Path,
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--level", choices=["bank", "subarray"], required=True)
+    ap.add_argument("--mode", choices=sorted(MODE_FLAGS), default="optipim",
+                    help="optipim = OptiPIM's ILP; asic = its COSA-style ASIC baseline")
     ap.add_argument("--models", nargs="+", default=MODELS)
     ap.add_argument("--arch", default=str(GA_ROOT / "data_config" / "dram.json"),
                     help="our dram.json (data width, latencies, subarray geometry)")
@@ -132,7 +141,7 @@ def main(argv=None) -> int:
         layers = layers[: args.limit]
     mine = layers[i::n]
 
-    out = Path(args.out) / args.level
+    out = Path(args.out) / (args.level if args.mode == "optipim" else f"{args.mode}_{args.level}")
     out.mkdir(parents=True, exist_ok=True)
     arch = make_arch(args.level, json.loads(Path(args.arch).read_text()))
     arch_path = out / "optipim_arch.json"
@@ -148,11 +157,11 @@ def main(argv=None) -> int:
             continue
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
             text, secs, rc = run_one(mlir, args.num_pus, arch_path, knobs_path,
-                                     Path(td), args.timeout)
+                                     Path(td), args.timeout, args.mode)
         log.parent.mkdir(parents=True, exist_ok=True)
         tmp = log.with_suffix(".log.tmp")
         tmp.write_text(f"MODEL: {model}\nLAYER: {mlir.name}\nLEVEL: {args.level}\n"
-                       f"NUM_PUS: {args.num_pus}\nRC: {rc}\nSECONDS: {secs:.2f}\n"
+                       f"NUM_PUS: {args.num_pus}\nMODE: {args.mode}\nRC: {rc}\nSECONDS: {secs:.2f}\n"
                        + text + "\n[DONE]\n")
         os.replace(tmp, log)
         print(f"{model} {mlir.name} rc={rc} {secs:.1f}s", flush=True)

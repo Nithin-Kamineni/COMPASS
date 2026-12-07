@@ -10,10 +10,10 @@ LEVEL=${LEVEL:?bank or subarray}; NUM_PUS=${NUM_PUS:?}; SHARDS=${SHARDS:-64}; LI
 GA=/blue/rewetz/vkamineni/Projects/ESO_B/GA-Mapping
 OUT=${OUT:-$GA/Results_rev1/optipim}
 mkdir -p "$OUT/logs"
-sbatch --job-name=optipim-$LEVEL --qos=rewetz-b --account=rewetz \
+sbatch --job-name=optipim-${MODE:-optipim}-$LEVEL --qos=rewetz-b --account=rewetz \
   --array=0-$((SHARDS-1)) --cpus-per-task=${CPUS:-4} --mem=16gb --time=${TIME:-12:00:00} \
   --output="$OUT/logs/%x-%A_%a.out" --wrap "
 module load gurobi/12.0.2
 cd $GA
 python3 -m Genetic_Algorithm.baselines.optipim_run --level $LEVEL --num-pus $NUM_PUS \
-  --shard \$SLURM_ARRAY_TASK_ID/$SHARDS --limit $LIMIT --out $OUT"
+  --mode ${MODE:-optipim} --shard \$SLURM_ARRAY_TASK_ID/$SHARDS --limit $LIMIT --out $OUT"

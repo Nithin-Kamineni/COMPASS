@@ -159,3 +159,34 @@ class TestGenome(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestTraceImport(unittest.TestCase):
+    HEUR = Path("/blue/rewetz/vkamineni/Projects/ESO/Baselines/OptiPIM/baseline_mappings")
+
+    def test_own_trace_roundtrip(self):
+        """A trace our GA writes parses back to the same triples and combs."""
+        from Genetic_Algorithm.trace_simdram import build_conv2d_trace
+        spec = apply_arch_from_file(load_problem_mlir(str(CONV)), ARCH, "magic")
+        rng = random.Random(3)
+        for _ in range(30):
+            g = random_genome(spec, rng)
+            triples, gc = decode_genome(spec, g)
+            tr = build_conv2d_trace(spec.problem, spec.dilation, spec.stride, triples, gc)
+            r = imp.trace_to_result(tr, "m", "l", level="subarray")
+            self.assertEqual(r.status, "ok")
+            self.assertEqual(r.triples, list(triples))
+            # several combs can give equal coefficients; the genome must reproduce them
+            self.assertEqual(conv2d_coeff_triples(triples, [r.combs[n] for n in imp.GENOME_COMB_ORDER]),
+                             conv2d_coeff_triples(triples, gc))
+
+    def test_permuted_loop_order(self):
+        text = (self.HEUR / "heuristic_2/simdram_baseline/257-32_banks-ResNet50-12/0.trace")
+        if not text.exists():
+            self.skipTest("OptiPIM repo not cloned")
+        r = imp.trace_to_result(text.read_text(), "resnet50", "l12")
+        self.assertEqual(r.status, "ok")
+        # Loop group 3 is N,K,R,S,P,Q,C with bounds 1,4,3,3,28,4,1 (level 1)
+        self.assertEqual([t[1] for t in r.triples], [1, 4, 28, 4, 1, 3, 3])
+        for t, b in zip(r.triples, [1, 128, 28, 28, 128, 3, 3]):
+            self.assertEqual(t[0] * t[1] * t[2], b)
