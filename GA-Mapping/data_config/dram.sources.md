@@ -174,3 +174,15 @@ Inconsistency inside dram.json: the SIM-DRAM **latencies** use OptiPIM's 7n^2+1 
 | `substrates.magic.E_array_write_pJ_per_bit` | 0.0238 | ReRAM SET energy 23.8 fJ (Section 4). |
 | `E_mul_pJ`, `E_add_pJ` (both substrates) | 3013.34 / 188.33 (MAGIC), 3920.896 / 184.94 (SIM-DRAM) | **Unchanged legacy values.** SIM-DRAM = SIMDRAM Table 5 command counts x 1.4336 (unit unverified); MAGIC not reproduced (open items 1-2). Kept until the authors decide. |
 | `L_mul_ns`, `L_add_ns` | 48411 / 2187 | **Unchanged legacy values** (OptiPIM preset: (7n^2+1) x 27 and (5n+1) x 27 cycles of 1 ns). SIMDRAM Table 5 x 49 ns would give 134015 / 6321 ns (open item 4). |
+
+## 8. Compute energy per lane (rev1, 2026-12-07; replaces the E_mul/E_add rows of section 7)
+
+Charged per 16-bit addition **per column (lane)**; a multiplication is `mulAsAdds` = 16 additions (shift-and-add, user decision). SIM-DRAM charges all 256 columns of a PE (an activation charges every bitline of the row); MAGIC charges only the columns the mapping uses (only those cells switch). Survey of candidates: `compute_energy_survey.md`.
+
+| Key | Value | Derivation and sources |
+|---|---|---|
+| `majority.E_add_pJ_per_lane` | 3.1494 | 129 commands (8n+1, SIMDRAM ASPLOS'21 Table 5, https://arxiv.org/pdf/2105.12839) × 0.0977 pJ per lane per command (Ambit MICRO'17 Table 3: every bulk operation = 0.8 nJ/KB per command; https://arxiv.org/pdf/1611.09988) × 256/1024. The last factor scales the activation energy by bitline length: Ambit's subarrays have 1024 rows ("typical subarray size of 1024 rows", Ambit Sec. 5), our PE has 256, and the activation energy is proportional to the bitline capacitance switched (Chatterjee HPCA'17: "proportional to the number of bitlines"; per bitline it grows with the cells on it). The scaling is linear in bitline length per lane; the quadratic (rows × columns) scaling of a whole array is already contained in charging 256 lanes. |
+| `majority.L_add_ns` | 6321 | 129 commands × 49 ns (Ambit AAP latency). |
+| `magic.E_add_pJ_per_lane` | 1.9748 | 162 gates (118 NOR + 44 NOT; 16-bit adder netlist `MILP-Scheduling/data/MAGIC-NOR/adder_16bit.txt`, as in Talati TNANO'16) × (0.5 × 23.8 fJ + 0.29 fJ). 23.8 fJ = SET of the output cell before a gate, 0.29 fJ = NOR evaluation (FloatPIM ISCA'19 Table). The SET is paid only when the output cell holds 0 before initialisation; with random data that is half the cells (factor 0.5). |
+| `magic.L_add_ns` | 210.6 | 162 gates × 1.3 ns (MAGIC NOR, Kvatinsky TCAS-II'14); output cells are initialised in bulk, so initialisation adds no per-gate cycle. |
+| `mulAsAdds` | 16 | n-bit shift-and-add multiplication (user decision). |
