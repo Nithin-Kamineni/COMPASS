@@ -277,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
         "Default: run all six when arch is loaded.",
     )
     args = p.parse_args(argv)
+    if args.no_arch:
+        p.error("--no-arch is not supported since rev1: the cost model needs dram.json")
 
     # ------------------------------------------------------------------ #
     # Resolve PIM frameworks to sweep (ESO / SIMPLEX / CONE / …)         #
@@ -600,7 +602,8 @@ def main(argv: list[str] | None = None) -> int:
                                 _dir = os.path.join(
                                     args.results_dir, arch_snap.substrate,
                                     f"{extra_tags.get('mfw_iter') or 'ALL'}__{extra_tags.get('pim_framework') or extra_tags.get('fw_iter') or 'ESO'}",
-                                    model_name,
+                                    model_name if args.input_buffer == "default"
+                                    else f"{model_name}__buffer-{args.input_buffer}",
                                 )
                                 os.makedirs(_dir, exist_ok=True)
                                 _out = os.path.join(

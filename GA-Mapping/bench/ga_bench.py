@@ -79,7 +79,10 @@ ROW_BUDGET = 240  # 256 - 16 rows reserved by the MIP scheduler (ESO / ours)
 
 # pre-rev1 production settings (cli defaults): pop 256, 50 gens, elite 10, k=3, cx 0.85, mut 0.12
 BASE = dict(population=256, generations=50, elite=10, tournament_k=3, crossover_rate=0.85,
-            mutation_rate=0.12, mutation_rate_start=0.12, immigration_rate=0.8)
+            mutation_rate=0.12, mutation_rate_start=0.12, immigration_rate=0.8,
+            # every operator flag explicit, so the table does not depend on GAConfig defaults
+            factor_move_rate=0.0, repair=False, seeded_init=False, local_search_evals=0,
+            stall_generations=0, graded_penalty=False, uniform_crossover=False)
 C = dict(BASE, immigration_rate=0.1)
 VARIANTS = {
     "A": BASE,                                                    # pre-rev1 operators

@@ -43,13 +43,15 @@ class Point:
     t_io: float
     t_compute: float
     e_filt: float
-    bits_filt: float
+    bits_filt: float          # weight bits on the host link per reload (unique bits with the buffer)
+    array_bits: float = 0.0   # weight bits written into the arrays per reload (all copies)
     genome: Tuple[int, ...] = ()
 
 
 def points_from_archive(archive: Dict[Tuple[int, ...], Tuple[float, ...]]) -> List[Point]:
     pts = [Point(energy=v[0], energy_reload=v[1], pe=int(v[2]), latency=v[3], t_io=v[4],
-                 t_compute=v[5], e_filt=v[6], bits_filt=v[7], genome=k)
+                 t_compute=v[5], e_filt=v[6], bits_filt=v[7],
+                 array_bits=v[8] if len(v) > 8 else v[7], genome=k)
            for k, v in archive.items()]
     pts.sort(key=lambda p: (p.pe, p.energy))
     return pts
@@ -149,7 +151,8 @@ class Plan:
     energy: float                   # pJ per inference (incl. reloads)
     e_reload: float                 # part of ``energy`` spent on weight reloads
     e_filt_once: float              # one-time weight load (D5; resident case)
-    reload_bits: float              # weight bits written per inference
+    reload_bits: float              # weight bits over the host link per inference
+    reload_array_bits: float        # weight bits written into the arrays per inference (wear)
     latency: float                  # ns per inference
     latency_sequential: float       # same groups without overlap (for the "hidden" metric)
     notes: List[str] = field(default_factory=list)
@@ -168,7 +171,7 @@ def plan_model(layers: Sequence[Sequence[Point]], hw: cm.Hardware, pipelined: bo
         return Plan(
             fits=True, mode="resident", choice=choice, groups=[(0, len(layers))],
             pe_used=sum(p.pe for p in pts), energy=sum(p.energy for p in pts), e_reload=0.0,
-            e_filt_once=sum(p.e_filt for p in pts), reload_bits=0.0,
+            e_filt_once=sum(p.e_filt for p in pts), reload_bits=0.0, reload_array_bits=0.0,
             latency=sum(p.latency for p in pts), latency_sequential=sum(p.latency for p in pts),
         )
     return _plan_groups(layers, hw, pipelined, cap)
@@ -273,5 +276,6 @@ def _plan_groups(layers, hw: cm.Hardware, pipelined: bool, cap: int) -> Plan:
         groups=groups,
         pe_used=int(max(gsum(i, j, "pe") for i, j in groups)),
         energy=sum(p.energy_reload for p in pts), e_reload=e_reload, e_filt_once=0.0,
-        reload_bits=sum(p.bits_filt for p in pts), latency=best[0], latency_sequential=seq,
+        reload_bits=sum(p.bits_filt for p in pts),
+        reload_array_bits=sum(p.array_bits for p in pts), latency=best[0], latency_sequential=seq,
     )

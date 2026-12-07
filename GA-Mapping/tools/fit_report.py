@@ -33,6 +33,7 @@ from Genetic_Algorithm.ga_optimizer import (  # noqa: E402
     GAConfig, GAStats, apply_arch_from_file, load_problem_mlir, run_ga, with_num_row,
 )
 from Genetic_Algorithm.mlir_parser import layer_sort_key  # noqa: E402
+from Genetic_Algorithm.ga_optimizer import archive_point, evaluate_full  # noqa: E402
 
 ARCH = os.path.join(ROOT, "data_config", "dram.json")
 MODELS = ["alexnet", "vgg16", "resnet50", "resnet152", "mobilenet_v2", "efficientnet_b0", "unet", "bert"]
@@ -100,8 +101,11 @@ def load_archives(d):
     arc = {}
     for fn in glob.glob(os.path.join(d, "*.json")):
         x = json.load(open(fn))
+        # re-evaluate the stored genomes with the current cost model / dram.json
+        spec = with_num_row(apply_arch_from_file(load_problem_mlir(os.path.join(ROOT, x["layer"])),
+                                                 ARCH, x["substrate"]), ROW_BUDGET)
         arc[(x["key"], x["substrate"])] = al.points_from_archive(
-            {tuple(g): tuple(v) for g, v in x["archive"]})
+            {tuple(g): archive_point(evaluate_full(spec, g)) for g, _v in x["archive"]})
     return arc
 
 
@@ -146,7 +150,8 @@ def cmd_report(a):
                 if pl.fits:
                     return f"resident, {pl.pe_used:,} PEs ({100 * pl.pe_used / hw_.max_pe:.0f}%)"
                 hid = 100 * (1 - pl.latency / pl.latency_sequential)
-                return (f"{len(pl.groups)} groups, reload {pl.reload_bits / 8e6:.0f} MB/inf "
+                return (f"{len(pl.groups)} groups, reload {pl.reload_bits / 8e6:.0f} MB/inf over the link, "
+                        f"{pl.reload_array_bits / 8e6:.0f} MB/inf written into arrays "
                         f"(+{100 * pl.e_reload / (pl.energy - pl.e_reload):.0f}% energy), {hid:.0f}% latency hidden")
 
             p8, p2 = plan(hw8, True), plan(hw2, True)

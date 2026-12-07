@@ -161,6 +161,7 @@ class Evaluation:
     counts: cm.LayerCounts
     breakdown: cm.Breakdown
     viol: cm.Violations
+    hw: Optional[cm.Hardware] = None
 
 
 def evaluate_full(spec: ProblemSpec, genome: Sequence[int]) -> Evaluation:
@@ -177,7 +178,7 @@ def evaluate_full(spec: ProblemSpec, genome: Sequence[int]) -> Evaluation:
         obj = b.latency
     else:
         obj = b.total
-    return Evaluation(fitness=float(obj), feasible=v.feasible, counts=c, breakdown=b, viol=v)
+    return Evaluation(fitness=float(obj), feasible=v.feasible, counts=c, breakdown=b, viol=v, hw=hw)
 
 
 def penalized(ev: Evaluation, graded: bool) -> float:
@@ -242,9 +243,22 @@ class Fitness:
 
 
 def archive_point(ev: "Evaluation") -> Tuple[float, ...]:
+    """(energy, energy + weight load, PEs, latency, t_io, t_compute, weight-load energy,
+    weight bits on the host link per reload, weight bits written into the arrays per reload).
+    Attention GEMMs have no resident weights: their second operand is already charged every
+    inference (energy and I/O time), so their reload terms are 0."""
     b, c = ev.breakdown, ev.counts
+    if c.operands_are_activations:
+        host_bits = array_bits = 0.0
+    else:
+        host_bits = float(cm._host_bits(c.bits_filt, c.unique_filt_bits, ev_hw(ev)))
+        array_bits = float(c.bits_filt)
     return (b.total, b.total + b.e_filt_once, float(c.n_pe), b.latency, b.t_io, b.t_compute,
-            b.e_filt_once, float(c.bits_filt))
+            b.e_filt_once, host_bits, array_bits)
+
+
+def ev_hw(ev: "Evaluation") -> cm.Hardware:
+    return ev.hw
 
 
 def archive_add(archive: Dict[Tuple[int, ...], Tuple[float, ...]], k: Tuple[int, ...],
