@@ -29,6 +29,8 @@
 
 The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-07). Cluster jobs up to 600 CPU-h are pre-approved (D11), so sessions submit them without asking.
 
+> **⚠ Re-score before any comparison (2026-12-07).** `rev1` now charges compute energy per column: SIM-DRAM 3.15 pJ and MAGIC 1.97 pJ per 16-bit add, multiply = 16 adds, `E_data` = 3.97 pJ/bit (accepted by the user; sources in `GA-Mapping/data_config/dram.sources.md` §9). Every result scored before merge `9e30647` used the old energies and is stale: session B's `GA-Mapping/Results_rev1/optipim*/` and `optipim_heur/` files (OptiPIM, ASIC, HEUR), and session A's `results_rev1/archives/` + `fit_report.md` (replaced by `archives_v2/` + `fit_report_v2.md`). Sessions B and C re-score all baseline mappings with the current `cost_model` before P6/P7 use them, and every result file records the git hash it was scored with.
+
 ### Rules every session follows (correctness is not traded for speed)
 1. **Own worktree, branch and commits:** A and B run at the same time, so they must not share a checkout. Each session works in its own git worktree, `git worktree add ../ESO_<X> -b rev1-<X> rev1` (a hyphen, not a slash: git refuses `rev1/<X>` because branch `rev1` exists) (or re-enters it if it exists), commits after every ticked task, and merges into `rev1` only when its tests pass. Ticks and table entries go into **this file in the main checkout** (`/blue/rewetz/vkamineni/Projects/ESO/CODE_IMPLEMENTATION_PLAN.md`), so progress is visible to every session.
 2. **Evidence for every change:** each GA or model change is measured with `bench/ga_bench.py` (or a unit test) and written into the phase's Before → After table. A change that makes results worse is reverted, not kept.
@@ -275,6 +277,8 @@ Same format as `Baseline-Papers/OptiPIM/`: `<Name>/<paper>.pdf`, `paper_text.txt
 - [x] Route A only: also export their ASIC (CoSA-style) mappings and pre-searched PIM-DL results (D8). *ASIC is OptiPIM's own COSA mode (`--mode asic`). Its HEUR traces are imported too (B-5). No PIM-DL results exist in the repo (B-6).*
 
 ## Phase P6 — Baselines scored by our model (session C) ⬜
+
+- [ ] First: re-score every baseline result from P5 with the current `cost_model` (per-column compute energies, merge `9e30647`); see the warning at the top.
 
 Every method's mappings are scored by `cost_model.py` under the same weights-in-memory rules. Baselines optimize their own published objective; budgets are equal; reloads are sequential (D14).
 
