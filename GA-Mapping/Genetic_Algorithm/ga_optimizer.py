@@ -748,3 +748,133 @@ def load_knobs_json(path: str) -> Dict[str, float]:
     with open(path, "r", encoding="utf-8") as f:
         raw = json.load(f)
     return {k: float(v) for k, v in raw.items()}
+
+
+# ------------------------------------------------------------------------- #
+# F12: NSGA-II on (energy, latency)                                          #
+# ------------------------------------------------------------------------- #
+
+def _nondominated_sort(objs: List[Tuple[float, float]]) -> List[List[int]]:
+    n = len(objs)
+    S = [[] for _ in range(n)]
+    cnt = [0] * n
+    fronts: List[List[int]] = [[]]
+    for p in range(n):
+        for q in range(n):
+            if p == q:
+                continue
+            a, b = objs[p], objs[q]
+            if a[0] <= b[0] and a[1] <= b[1] and a != b:
+                S[p].append(q)
+            elif b[0] <= a[0] and b[1] <= a[1] and a != b:
+                cnt[p] += 1
+        if cnt[p] == 0:
+            fronts[0].append(p)
+    i = 0
+    while fronts[i]:
+        nxt = []
+        for p in fronts[i]:
+            for q in S[p]:
+                cnt[q] -= 1
+                if cnt[q] == 0:
+                    nxt.append(q)
+        i += 1
+        fronts.append(nxt)
+    return fronts[:-1]
+
+
+def _crowding(front: List[int], objs: List[Tuple[float, float]]) -> Dict[int, float]:
+    d = {i: 0.0 for i in front}
+    for m in range(2):
+        srt = sorted(front, key=lambda i: objs[i][m])
+        lo, hi = objs[srt[0]][m], objs[srt[-1]][m]
+        d[srt[0]] = d[srt[-1]] = math.inf
+        if hi > lo:
+            for k in range(1, len(srt) - 1):
+                d[srt[k]] += (objs[srt[k + 1]][m] - objs[srt[k - 1]][m]) / (hi - lo)
+    return d
+
+
+def run_nsga2(spec: ProblemSpec, cfg: Optional[GAConfig] = None
+              ) -> List[Tuple[List[int], float, float]]:
+    """F12: NSGA-II (non-dominated sorting + crowding distance) on (energy, latency).
+    Same encoding, mutation, factor moves and repair as ``run_ga``. Infeasible genomes are ranked
+    behind every feasible one, by total violation. Returns the final non-dominated front as (genome, energy pJ, latency ns)."""
+    cfg = cfg or GAConfig()
+    rng = random.Random(cfg.seed)
+    cache: Dict[Tuple[int, ...], Tuple[float, float]] = {}
+
+    def obj(g):
+        k = tuple(g)
+        v = cache.get(k)
+        if v is None:
+            ev = evaluate_full(spec, g)
+            if ev.feasible:
+                v = (ev.breakdown.total, ev.breakdown.latency)
+            else:  # constraint domination: any feasible beats any infeasible; less violation wins
+                pen = PENALTY_FIT * (1.0 + ev.viol.total)
+                v = (pen, pen)
+            cache[k] = v
+        return v
+
+    dummy = Fitness(spec)
+    pop = _initial_population(spec, cfg, rng, dummy)
+    for gen in range(cfg.generations):
+        objs = [obj(g) for g in pop]
+        fronts = _nondominated_sort(objs)
+        rank, crowd = {}, {}
+        for r, fr in enumerate(fronts):
+            for i in fr:
+                rank[i] = r
+            crowd.update(_crowding(fr, objs))
+
+        def better(i, j):
+            return (rank[i], -crowd[i]) < (rank[j], -crowd[j])
+
+        def select():
+            i, j = rng.randrange(len(pop)), rng.randrange(len(pop))
+            return pop[i][:] if better(i, j) else pop[j][:]
+
+        mrate = _mutation_rate_for_generation(cfg, gen)
+        kids: List[List[int]] = []
+        while len(kids) < cfg.population:
+            if cfg.uniform_crossover:
+                c1, c2 = crossover_uniform_dim(spec, select(), select(), rng, cfg.crossover_rate)
+            else:
+                c1, c2 = crossover(select(), select(), rng, cfg.crossover_rate)
+            for c in (c1, c2):
+                mutate(spec, c, mrate, rng)
+                if cfg.factor_move_rate and rng.random() < cfg.factor_move_rate:
+                    factor_move(spec, c, rng)
+                if cfg.repair:
+                    repair(spec, c, rng)
+                kids.append(c)
+        union = pop + kids[: cfg.population]
+        # dedupe so the front is not filled with copies
+        seen, uniq = set(), []
+        for g in union:
+            k = tuple(g)
+            if k not in seen:
+                seen.add(k)
+                uniq.append(g)
+        uobjs = [obj(g) for g in uniq]
+        nxt: List[List[int]] = []
+        for fr in _nondominated_sort(uobjs):
+            if len(nxt) + len(fr) <= cfg.population:
+                nxt += [uniq[i] for i in fr]
+            else:
+                cd = _crowding(fr, uobjs)
+                fr = sorted(fr, key=lambda i: -cd[i])
+                nxt += [uniq[i] for i in fr[: cfg.population - len(nxt)]]
+                break
+        while len(nxt) < cfg.population:
+            nxt.append(random_genome(spec, rng))
+        pop = nxt
+    objs = [obj(g) for g in pop]
+    front = _nondominated_sort(objs)[0]
+    out, seen = [], set()
+    for i in sorted(front, key=lambda i: objs[i]):
+        if objs[i][0] < PENALTY_FIT and tuple(pop[i]) not in seen:
+            seen.add(tuple(pop[i]))
+            out.append((pop[i], objs[i][0], objs[i][1]))
+    return out

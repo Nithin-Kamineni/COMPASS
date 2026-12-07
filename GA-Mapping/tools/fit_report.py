@@ -1,0 +1,179 @@
+"""P3 fit report: per-layer archives -> whole-model allocation at 8 GiB and 2 GiB.
+
+From GA-Mapping/:
+    python3 tools/fit_report.py archive --shard 0/16 --procs 8 --out results_rev1/archives
+    python3 tools/fit_report.py report --archives results_rev1/archives > results_rev1/fit_report.md
+
+``archive``: for every unique layer shape (F8: layers with the same kernel, bounds, stride,
+dilation and operand kind share one search) and substrate, run the GA (settings = ``GA_SETTINGS``)
+at PE budgets chip/2^k, k = 0..8, keeping the non-dominated (energy, energy+weight load, PEs)
+archive of all of them. Row budget 240 (ours: 256 - 16 rows reserved by the MIP scheduler).
+``report``: allocate each model (allocator.plan_model) on the 8 GiB chip (4096 PEs/bank) and the
+2 GiB chip (1024 PEs/bank), pipelined reload (ours) and sequential reload (baselines, D14).
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import hashlib
+import json
+import math
+import os
+import sys
+import time
+from dataclasses import replace
+from multiprocessing import Pool
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, ROOT)
+
+from Genetic_Algorithm import allocator as al  # noqa: E402
+from Genetic_Algorithm import cost_model as cm  # noqa: E402
+from Genetic_Algorithm.ga_optimizer import (  # noqa: E402
+    GAConfig, GAStats, apply_arch_from_file, load_problem_mlir, run_ga, with_num_row,
+)
+from Genetic_Algorithm.mlir_parser import layer_sort_key  # noqa: E402
+
+ARCH = os.path.join(ROOT, "data_config", "dram.json")
+MODELS = ["alexnet", "vgg16", "resnet50", "resnet152", "mobilenet_v2", "efficientnet_b0", "unet", "bert"]
+SUBSTRATES = ("magic", "majority")
+ROW_BUDGET = 240
+BUDGET_STEPS = 9
+GA_SETTINGS: dict = {}  # filled from bench results (P2 combined defaults); see GA_SETTINGS_FILE
+GA_SETTINGS_FILE = os.path.join(ROOT, "data_config", "ga_defaults.json")
+
+
+def ga_settings() -> dict:
+    if os.path.exists(GA_SETTINGS_FILE):
+        return json.load(open(GA_SETTINGS_FILE))
+    return {}
+
+
+def model_layers(model: str):
+    fs = glob.glob(os.path.join(ROOT, "nn_models", model, "single_layers", "65536banks", "*.mlir"))
+    return sorted(fs, key=layer_sort_key)
+
+
+def shape_key(spec) -> str:
+    return json.dumps([spec.kernel, list(spec.problem), list(spec.stride), list(spec.dilation),
+                       spec.depthwise, spec.operands_are_activations])
+
+
+def unique_shapes():
+    shapes = {}
+    for m in MODELS:
+        for f in model_layers(m):
+            s = load_problem_mlir(f)
+            shapes.setdefault(shape_key(s), f)
+    return shapes
+
+
+def archive_job(args):
+    key, path, sub, out = args
+    fn = os.path.join(out, f"{sub}__{hashlib.sha1(key.encode()).hexdigest()[:16]}.json")
+    if os.path.exists(fn):
+        return fn
+    spec = with_num_row(apply_arch_from_file(load_problem_mlir(path), ARCH, sub), ROW_BUDGET)
+    chip = spec.hw.max_pe
+    merged = {}
+    t0 = time.time()
+    evals = 0
+    from Genetic_Algorithm.ga_optimizer import archive_add, evaluate_full
+    for k in range(BUDGET_STEPS):
+        st_ = GAStats()
+        run_ga(replace(spec, pe_budget=max(1, chip >> k)), GAConfig(seed=k, **ga_settings()),
+               stats=st_, keep_archive=True)
+        evals += st_.evals
+        for g in st_.archive:
+            archive_add(merged, g, evaluate_full(spec, g))
+    d = {"key": key, "layer": os.path.relpath(path, ROOT), "substrate": sub,
+         "archive": [[list(g), list(v)] for g, v in merged.items()],
+         "evals": evals, "seconds": time.time() - t0, "ga": ga_settings()}
+    with open(fn + ".tmp", "w") as f:
+        json.dump(d, f)
+    os.replace(fn + ".tmp", fn)
+    return fn
+
+
+def cmd_archive(a):
+    shapes = unique_shapes()
+    jobs = [(k, p, s, a.out) for k, p in sorted(shapes.items()) for s in SUBSTRATES]
+    i, n = (int(x) for x in a.shard.split("/"))
+    jobs = jobs[i::n]
+    os.makedirs(a.out, exist_ok=True)
+    with Pool(a.procs) as pool:
+        for fn in pool.imap_unordered(archive_job, jobs):
+            print(fn, flush=True)
+
+
+def load_archives(d):
+    arc = {}
+    for fn in glob.glob(os.path.join(d, "*.json")):
+        x = json.load(open(fn))
+        arc[(x["key"], x["substrate"])] = al.points_from_archive(
+            {tuple(g): tuple(v) for g, v in x["archive"]})
+    return arc
+
+
+def cmd_report(a):
+    arc = load_archives(a.archives)
+    total_layers = sum(len(model_layers(m)) for m in MODELS)
+    print(f"# P3 fit report\n\nLayers: {total_layers} in {len(MODELS)} models; unique shapes: "
+          f"{len(unique_shapes())} (F8). Row budget {ROW_BUDGET}. dram.json inputBuffer = "
+          f"{json.load(open(ARCH)).get('inputBuffer')}.\n")
+    print("| Model | Substrate | Weights (MB, 16-bit) | Fits 2 GiB | Fits 8 GiB | PEs used / chip (8 GiB) "
+          "| Energy vs per-layer best (8 GiB) | 2 GiB: groups, reload writes/inf (Mbit), latency hidden |")
+    print("|---|---|---|---|---|---|---|---|")
+    rows = []
+    for m in MODELS:
+        for sub in SUBSTRATES:
+            hw8 = apply_arch_from_file(load_problem_mlir(model_layers(m)[0]), ARCH, sub).hw
+            hw2 = replace(hw8, pes_per_bank=1024, concurrent_pes_per_bank=min(hw8.concurrent_pes_per_bank, 1024))
+            layers, wbits = [], 0
+            for f in model_layers(m):
+                s = load_problem_mlir(f)
+                pts = arc.get((shape_key(s), sub))
+                if pts is None:
+                    raise SystemExit(f"missing archive for {f} {sub}")
+                layers.append(pts)
+                if not s.operands_are_activations:
+                    c = cm.layer_counts(s.kernel, s.problem, [(b, 1, 1) for b in s.problem],
+                                        (3, 3, 3, 3) if s.kernel == "conv2d" else None,
+                                        stride=s.stride, dilation=s.dilation, data_width=16,
+                                        depthwise=s.depthwise)
+                    wbits += c.unique_filt_bits
+            best_sum = sum(min(p.energy for p in c) for c in layers)
+            p8 = al.plan_model(layers, hw8, pipelined=True)
+            p2 = al.plan_model(layers, hw2, pipelined=True)
+            p2s = al.plan_model(layers, hw2, pipelined=False)
+            p8s = al.plan_model(layers, hw8, pipelined=False)
+            hidden = "n/a" if p2.fits else f"{100 * (1 - p2.latency / p2.latency_sequential):.0f}%"
+            g2 = "fits" if p2.fits else f"{len(p2.groups)} groups, {p2.reload_bits / 1e6:.0f} Mbit, {hidden}"
+            print(f"| {m} | {sub} | {wbits / 8 / 1e6:.1f} | {'yes' if p2.fits else 'no'} | "
+                  f"{'yes' if p8.fits else 'no'} | {p8.pe_used:,} / {hw8.max_pe:,} "
+                  f"({100 * p8.pe_used / hw8.max_pe:.1f}%) | {100 * (p8.energy / best_sum - 1):+.2f}% | {g2} |")
+            rows.append(dict(model=m, substrate=sub, weights_bits=wbits, best_sum=best_sum,
+                             plan8=p8.__dict__, plan2=p2.__dict__, plan2_seq=p2s.__dict__,
+                             plan8_seq=p8s.__dict__))
+    if a.json:
+        with open(a.json + ".tmp", "w") as f:
+            json.dump(rows, f, indent=1, default=str)
+        os.replace(a.json + ".tmp", a.json)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    r = sp.add_parser("archive")
+    r.add_argument("--shard", default="0/1")
+    r.add_argument("--procs", type=int, default=os.cpu_count())
+    r.add_argument("--out", default=os.path.join(ROOT, "results_rev1", "archives"))
+    p = sp.add_parser("report")
+    p.add_argument("--archives", default=os.path.join(ROOT, "results_rev1", "archives"))
+    p.add_argument("--json", default="")
+    a = ap.parse_args()
+    cmd_archive(a) if a.cmd == "archive" else cmd_report(a)
+
+
+if __name__ == "__main__":
+    main()
