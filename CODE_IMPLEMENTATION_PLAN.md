@@ -316,8 +316,8 @@ P9: one script per figure and table, plus PROVENANCE.md and release cleanup. P10
 | 7 | Weight reloads on ReRAM wear the cells | P3 reports reload writes; 8 GiB should avoid reloads |
 | 8 | Benchmarks on the login node can be killed | Rule 8: sbatch/srun |
 | 9 | `main.tex` lives in a separate Overleaf repo; web edits during session D cause merge conflicts | D pulls first; you don't edit on overleaf.com while D runs |
-| 11 | Hardware realism (your rule): 256×256 DRAM subarrays are not realistic; pipelined reload is not free | Rule 9 + D19; reloads share channel bandwidth (P3) |
 | 10 | Figures with "COMPASS" drawn inside the image (`frameworkNew.png`, `MethadologyBlock.png`) | D redraws them if they come from scripts; if they were made by hand, D lists them for you |
+| 11 | Hardware realism (your rule): 256×256 DRAM subarrays are not realistic; pipelined reload is not free | Rule 9 + D19; reloads share channel bandwidth (P3) |
 
 ## Cache levels — short answer
 | Substrate | What the hardware has by default | Modelled as |
