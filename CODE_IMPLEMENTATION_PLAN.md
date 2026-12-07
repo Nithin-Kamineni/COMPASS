@@ -22,7 +22,7 @@
 | # | Session | Type this in a new Claude session (in `ESO/`) | Start | Your action | Status |
 |---|---|---|---|---|---|
 | 1 | **A — GA + model** (P1 → P2 → P3) | `Run session A of CODE_IMPLEMENTATION_PLAN.md` | **now** | read the P3 finding and Decision A-7 | ✅ |
-| 1 | **B — Baseline sources** (P4 + P5) | `Run session B of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside A | none (papers received; Gurobi license works) | ⬜ |
+| 1 | **B — Baseline sources** (P4 + P5) | `Run session B of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside A | none, but note PIM-DL (PACT'21) is the one paywalled PDF still missing (see Session B findings) | ✅ |
 | 2 | **C — Baselines + runs** (P6 → P7 → P8) | `Run session C of CODE_IMPLEMENTATION_PLAN.md` | when A **and** B are ✅ | pick the hardware config from its sweep table | ⬜ |
 | 3 | **D — Paper** (P9 → P10 → P11) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | when C is ✅ | don't edit on overleaf.com while D runs; review the text diff | ⬜ |
 | — | **Resume** any session that stopped or ran out of context | the same line again | anytime | none | — |
@@ -92,6 +92,20 @@ An independent review subagent read the diff `pre-rev1..rev1-A`, brute-forced th
 | A-7 | **Not changed, needs your decision:** `E_mul`/`E_add` (3013.34/188.33 MAGIC, 3920.896/184.94 SIM-DRAM) and `L_mul`/`L_add` (48411/2187 ns) are kept. The SIM-DRAM energies = SIMDRAM Table 5 command counts × 1.4336 (unit/source of 1.4336 not found); MAGIC energies could not be reproduced (talati2016logic is paywalled); latencies are OptiPIM's preset (7n²+1 and 5n+1 commands × 27 cycles), which disagrees with SIMDRAM's counts (11n²−5n−1, 8n+1) used for the energies. Details: `GA-Mapping/data_config/dram.sources.md` §5–7 | | all energies |
 | A-8 | F14 (loop-order genes for GEMM): not added. The loop order acts only through the input-reuse term f(P,R,Q,S); GEMM has no such term, so the genes would be inert. Depthwise layers use the conv path and already have their order genes | Appendix A | — |
 
+### Session B: review (rule 5) and findings (2026-12-07)
+An independent review subagent was given the code, not the session's conclusions. It found 1 bug and 8 minor issues, all fixed in `0887d06`. The bug: the bank → subarray column height used coefficients recomputed after the split. The minor issues: missing layers were dropped silently, resume ignored changed settings, timeout output was lost, "infeasible" was mislabelled, negative exponents were not parsed, the mode was not recorded, one docstring was wrong, and test order was wrong. Tests: `GA-Mapping/tests/test_import_optipim.py`, 15 pass (mutation-checked: a wrong comb order and a wrong intra formula each fail a test). Branch `rev1-B` is merged into `rev1` (`b20f114`).
+
+| # | Finding / choice (flagged under rule 6) | Where | Affects |
+|---|---|---|---|
+| B-1 | **Two different papers are called "PIM-DL".** OptiPIM's GA baseline "PIMDL" (its ref. [65]) is Zhou et al., PACT'21 (bib `pimdlGA`). The paper in `Baseline-Papers/PIM-DL/` is Li et al., ASPLOS'24 (an exhaustive search, no GA). The PACT'21 paper is not on arXiv: **you fetch it** (`Baseline-Papers/PAYWALLED_FETCH.md` has the drop folder and the prompt). Also, `main.tex` L751 describes ASPLOS'24 Algorithm 1 but cites `\cite{pimdl}`, which is ARES in `references.bib` (session D) | PIM-DL/, ARES/ GUIDE.md | P6 PIM-DL baseline, P10 citations |
+| B-2 | **OptiPIM runs at bank level, as in its paper.** At subarray level its code fails or misbehaves: (a) 46 layers end without an optimum, 41 of them "infeasible" because of its own variable bounds (IIS = channel/bandwidth chain); (b) it hard-codes 16 PUs per channel, so it spreads each layer over about 1M subarrays. Bank-level mappings are converted by the rule in `Baseline-Papers/OptiPIM/GUIDE.md` ("Bank → subarray"). Subarray-level results are kept as a check | `Results_rev1/optipim/SUMMARY.md` | P6 OptiPIM column |
+| B-3 | **Inter-subarray copy energy** (rule 2 of the conversion): SIM-DRAM 1.3733 pJ/bit, derived from LISA-RISC 0.09 µJ per 8 KB row, 1 hop. MAGIC 0.0238 pJ/bit is a **lower bound**: it counts only the destination-cell write; no published per-bit read or tile-bus energy exists. New keys `substrates.*.E_intra_pJ_per_bit` in `dram.json`, `dram.sources.md` §8. These copies are a median 20% of a converted OptiPIM layer's energy | dram.json | OptiPIM, HEUR scores |
+| B-4 | **OptiPIM settings** are as published (its `test.sh`) except `--storage-method 2`, which keeps outputs in the column too (SIMDRAM's rule and ours). OptiPIM keeps its own Gurobi 400 s limit; a run without a proven optimum is recorded as `no_optimal`. Built with Gurobi 11.0.1 (the 12.0.2 module has no C++ API; the paper used 11.0.3) | `optipim_run.py` | — |
+| B-5 | **HEUR = OptiPIM's shipped heuristic traces** (`baseline_mappings/heuristic_{1,2}`), matched to our layers by shape: 350 of 457 layers. There are no traces for MobileNet-V2, EfficientNet-B0 or the U-Net transposed convolutions, so session C's `heur.py` rule covers those. These traces keep whole reductions in one column (v up to 1,230 subarrays) | `Results_rev1/optipim_heur/` | P6 HEUR |
+| B-6 | **No PIM-DL results exist in OptiPIM's repo** (no `Fig_10` scripts). D8's "pre-searched PIM-DL results" is therefore empty, and P6 falls back to its own PIM-DL implementation (needs B-1's paper) | — | P6 |
+| B-7 | **SIMDRAM itself** has no 256×256 mats, no "lockstep" wording, and no subarray-level parallelism (footnote 5: future work). It uses 1024-row subarrays and one bbop at a time. This is consistent with A-3 and `dram.sources.md` open item 7. D19's mat argument needs a DRAM-organization source other than SIMDRAM (e.g. SALP/partial activation) | SIMDRAM/GUIDE.md | P10 text for D19 |
+| B-8 | OptiPIM cannot read depthwise convolutions (33 MobileNet-V2/EfficientNet-B0 layers): recorded as `unsupported`. The ASIC (COSA) mode at bank level has 103 layers with no feasible solution under COSA's split of the column into thirds | SUMMARY.md | P6 |
+
 **D17 name check (2026-12-07).** Crossref titles, arXiv full text and GitHub repositories were searched for each candidate:
 
 | Name | Crossref | arXiv | GitHub | Meaning |
@@ -113,8 +127,8 @@ DBLP and Google Scholar block automated queries from the cluster, so do a 1-minu
 
 | Comment | Answered by | Code? | Gap / note | Closed by (evidence, filled in by sessions) |
 |---|---|---|---|---|
-| R1.1 name | P9/P10 | no | needs D17 | |
-| R1.2, R1.6, R2.8 related work | P4 papers → P10 text | no | — | |
+| R1.1 name | P9/P10 | no | needs D17 | B (sources): `Baseline-Papers/COMPASS-R12/GUIDE.md` (what the other COMPASS does; the collision is name only). Rename: D |
+| R1.2, R1.6, R2.8 related work | P4 papers → P10 text | no | — | B (sources): "How it relates to our paper" in COMPASS-R12, MIREDO, Fast-OverlaPIM, PIMSYN GUIDEs; CoSA, OptiPIM, PIM-DL (B-1) GUIDEs. Text: D (P10) |
 | R1.3 GA not new | **P2** (factor-move, repair, measured table) | ✅ | — | A: P2 table (bench/ga_bench.py, 9,600+2,560 runs): constraint-directed factor-move repair (F3) cuts the worst run from +19.5% to +3.5%; free factor-move mutation (F2) helps only without repair. Open: paper text (D) |
 | R1.4 rolling horizon | P10 text | no | — | |
 | R1.5 citation | P10 | no | — | |
@@ -124,12 +138,12 @@ DBLP and Google Scholar block automated queries from the cluster, so do a 1-minu
 | R2.4 one memory level | **P3** input buffer + host level | ✅ | — | A: input buffer level (D6) in `cost_model._move_energy`, on by default; test `test_buffer_charges_unique_bits_on_host_link` |
 | R2.5 k, m tuning | P8 minimal (rule + existing logs) | partial | MIP de-prioritized by you. The response will use the rule plus existing runs, not a full grid | |
 | R2.6 population / k ablation | **P7** | ✅ | — | Open (C, P7). `bench/ga_bench.py` can run it (add variants) |
-| R2.7 ISA / banks | P3 config + P10 table | ✅ | — | |
+| R2.7 ISA / banks | P3 config + P10 table | ✅ | — | B (sources): `SIMDRAM/GUIDE.md` "Facts our revision needs" (bbop ISA Table 1, µOp format, control unit, op counts, bank/subarray organization, one bbop at a time) |
 | R2.9 open source | P9 release cleanup | small | needs D5 (from REVISION plan): anonymous artifact | |
 | R3.1 MIP | P10 equations + P8 verifier | small | — | |
 | R3.2 capacity | **P1/P3** (enforced, 8 or 2 GiB) | ✅ | — | A: per-layer cap + whole-model knapsack (`allocator.py`, `tests/test_allocator.py`); fit report `results_rev1/fit_report.md`. Result: 8 GiB kept (2 GiB fails) |
 | R3.3 energy model | **P1** cost model, **P3** weights-in-memory, **P6** shared scoring | ✅ | — | A (partial): one cost model (`cost_model.py`), E_data 3.98 everywhere, breakdown in every result JSON; baselines scored by it: C (P6) |
-| R3.4 factorial | **P6 + P7** | ✅ | — | |
+| R3.4 factorial | **P6 + P7** | ✅ | — | B (partial): OptiPIM, ASIC and HEUR mappings for every layer, scored by `cost_model` (`Results_rev1/optipim*`); factorial: C |
 | R3.5 operator coverage | **P1** depthwise/transposed, P3 attention (D12), P10 coverage table | ✅ | accuracy via D15 | A: depthwise (33 layers), transposed conv (4 U-Net layers), attention operands (D12), BERT K/V; tests `test_parsed_depthwise_and_transposed_layers`, `test_attention_operand_charged_per_inference`. Accuracy (D15): D |
 | R3.6 reproducibility | **P2** (stop rule, settings logged) + P7 (5 seeds) | ✅ | — | A (partial): seeds and all GA settings written into every result JSON (`ga`, `git`, `wall_seconds`); 10-seed spread in the P2 table; F9 stall rule available (`--stall-generations`). 5-seed runs: C |
 | R3.7 Fig. 11 | P8 (D16) + P9 re-plot | partial | needs D16 | |
@@ -228,7 +242,7 @@ Source: `GA-Mapping/results_rev1/fit_report.md` (+ `.json`), from `tools/fit_rep
 **Finding that affects D2 and the paper (please read).** Weights are not the limit; their *replicas* are. In this layout every column holds its own copy of the filter values it multiplies (bit-serial SIMD needs both operands in the same column), and each mapping lays a whole layer out at once (rows ≤ 240 allow at most 15 values per column, so N_PE × 256 × N_mult = MACs forces large N_PE). ResNet50's 51 MB of weights become ~5.8 GB of stored copies, VGG16's 277 MB become 8.6 GB. So: (1) **D2 stays at 8 GiB**; the 2 GiB switch condition ("every model fits") fails, and VGG16/U-Net cannot even run one layer at 2 GiB. (2) At 8 GiB, five of eight models reload weights every inference (energy +28–61% over the no-capacity per-layer optimum). (3) On MAGIC these reloads are ReRAM writes: 5.4–22 GB of copies written per inference (VGG16 8.6 GB, ResNet50 5.8 GB, BERT 21.7 GB), while only the unique 16–277 MB cross the host link, which matters for the P8 endurance report. The per-layer cost model itself is unchanged; this is what enforcing the capacity (R3.2) exposes. A mapping model with temporal reuse of PEs inside a layer would change this, but that is a method change and is not done.
 - Pipelined reload (D4b/D19): a step overlaps the next group's reload with compute only when both groups fit in disjoint banks; otherwise that step is sequential. Reloads use the same channels as activation I/O and never overlap it.
 
-## Phase P4 — Collect papers (session B) ⬜
+## Phase P4 — Collect papers (session B) ✅
 
 Same format as `Baseline-Papers/OptiPIM/`: `<Name>/<paper>.pdf`, `paper_text.txt` (`pdftotext`), `Figures/Figure_NN.png` (with captions), `GUIDE.md` (facts + plain-words cheat sheet).
 
@@ -245,16 +259,20 @@ Same format as `Baseline-Papers/OptiPIM/`: `<Name>/<paper>.pdf`, `paper_text.txt
 
 **Received from you (2026-12-07), committed:** HBM-PIM, PIM-DL, ARES, MAGIC, SIMPLER, ComPASS-R13, MEDEA. CONE was skipped (not needed). Session B only checks that each folder's GUIDE.md has the facts the baselines need (HEUR from HBM-PIM, PIM-DL's search, ARES).
 
-## Phase P5 — OptiPIM (session B) ⬜
+- [x] The 6 arXiv papers are fetched (titles checked against the arXiv API), each with `paper_text.txt` (PyMuPDF; poppler is not installed), `Figures/Figure_NN.png` (crops with captions, all inspected) and `GUIDE.md`: CoSA (11 figures; objective Eqs. 1–12 checked on rendered pages; **CoSA prints no weights w_U, w_C, w_T**, so the ASIC baseline cannot copy its weighting), SIMDRAM (15; ISA Table 1, µOps, control unit, Table 5 op counts, parallelism limits, B-7), COMPASS-R12 (10), MIREDO (5), Fast-OverlaPIM (17), PIMSYN (9). The last four GUIDEs each end with "How it relates to our paper" (raw material for P10).
+- [x] HBM-PIM, PIM-DL and ARES GUIDEs are checked against the PDFs, corrected, and given a "Facts the baselines need" section plus a "Not stated" list (B-1).
+- [x] Paywalled: only PIM-DL PACT'21 is missing → `Baseline-Papers/PAYWALLED_FETCH.md` (B-1).
+
+## Phase P5 — OptiPIM (session B) ✅ (Route A)
 
 **Checked 2026-12-07:** the repo is reachable from HiPerGator (`git ls-remote` works; GPL-3.0, last push 2025-09-01). `module load gurobi/12.0.2` finds the UF token-server license (`vlicense.ufhpc`). Use OptiPIM as a separate tool and do not copy its GPL code into our package; only its output files are imported.
 
 **Route A (try first, about 2 h):** clone `github.com/ETHZ-DYNAMO/OptiPIM` into `ESO/Baselines/OptiPIM/`. Run `module load gcc cmake ninja python/3.11 gurobi/12.0.2`; if apt-only libraries are missing, build an Apptainer image from `ubuntu:22.04` with their apt list. Build LLVM/MLIR on a 32-core sbatch node, then `make test`, then `make fig10` on one model.
 **Route B (if A fails by mid-day 1):** re-implement their ILP in Python (PuLP + Gurobi/CPLEX) from the paper's Eqs. 1–20. Their 3-level loop form and 6 indexings are the same as ours, and `milp_analytical.py` is already a port of their `DataLayoutMILP`, so most of the counting functions already exist.
-- [ ] Run OptiPIM on our layers and hardware (bank level, as in their paper). Export (triples, indexing, PUs) per layer.
-- [ ] Define and document the bank → subarray conversion before scoring. OptiPIM allocates **banks**, but we model **subarrays**. Spread each bank-level PU over the subarrays its data needs, with transfers between subarrays charged as intra-subarray moves (this is the "Intra" cost of the old Table 4). Write the rule into GUIDE.md so the paper can state it.
-- [ ] `GA/baselines/import_optipim.py`: convert to our genome and score with `cost_model` (intra-subarray cost included). Record "no feasible solution" where it fails.
-- [ ] Route A only: also export their ASIC (CoSA-style) mappings and pre-searched PIM-DL results (D8).
+- [x] Run OptiPIM on our layers and hardware (bank level, as in their paper). Export (triples, indexing, PUs) per layer. *Built with `ESO/Baselines/optipim_build.sbatch`; their `make test` passes. All 457 layers × {bank, subarray} × {OptiPIM, ASIC} were run (about 3 CPU-h): bank level solved 424 layers, 33 are depthwise and unsupported. Logs are in `GA-Mapping/Results_rev1/optipim/<config>/`, the summary in `SUMMARY.md` (B-2, B-8).*
+- [x] Define and document the bank → subarray conversion before scoring. *The rule is in `Baseline-Papers/OptiPIM/GUIDE.md` §"Bank → subarray". Columns are split into 256-column tiles, which moves no data because tiles run in lockstep (D19). Rows: a column taller than 240 rows spans v subarrays, and the extra rows are copied in once per inference (B-3).* OptiPIM allocates **banks**, but we model **subarrays**. Spread each bank-level PU over the subarrays its data needs, with transfers between subarrays charged as intra-subarray moves (this is the "Intra" cost of the old Table 4). Write the rule into GUIDE.md so the paper can state it.
+- [x] `GA/baselines/import_optipim.py`: convert to our genome and score with `cost_model` (intra-subarray cost included). Record "no feasible solution" where it fails. *Every layer gets a row with status `ok`, `no_optimal`, `unsupported`, `missing` or `error`. A test checks that the energy and latency equal `evaluate_full` of the same genome. Outputs are `Results_rev1/optipim/<config>_<substrate>.jsonl` for both substrates.*
+- [x] Route A only: also export their ASIC (CoSA-style) mappings and pre-searched PIM-DL results (D8). *ASIC is OptiPIM's own COSA mode (`--mode asic`). Its HEUR traces are imported too (B-5). No PIM-DL results exist in the repo (B-6).*
 
 ## Phase P6 — Baselines scored by our model (session C) ⬜
 
