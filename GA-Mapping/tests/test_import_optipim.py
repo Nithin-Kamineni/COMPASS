@@ -1,0 +1,161 @@
+"""Tests for the OptiPIM importer (run: python3 -m unittest discover -s tests)."""
+import json
+import math
+import random
+import sys
+import unittest
+from pathlib import Path
+
+GA_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(GA_ROOT))
+
+from Genetic_Algorithm.baselines import import_optipim as imp  # noqa: E402
+from Genetic_Algorithm.coefficients import comb_vectors, conv2d_coeff_triples  # noqa: E402
+from Genetic_Algorithm.ga_optimizer import (apply_arch_from_file, decode_genome,  # noqa: E402
+                                            evaluate_genome, load_problem_mlir,
+                                            random_genome)
+
+ARCH = str(GA_ROOT / "data_config" / "dram.json")
+CONV = GA_ROOT / "nn_models/resnet50/single_layers/65536banks/layerinfo.resnet50.l12.conv12.linalg.mlir"
+FC = GA_ROOT / "nn_models/alexnet/single_layers/65536banks"
+
+
+def fake_conv_log(triples, combs, level="subarray", layer="x.mlir", model="m"):
+    """A log in the exact print format of OptiPIM's printConv2DMILPResult."""
+    names = ["Level 0 (Inner Most)", "Level 1", "Level 2 (Outter Most)"]
+    lines = [f"MODEL: {model}", f"LAYER: {layer}", f"LEVEL: {level}", "NUM_PUS: 65536",
+             "RC: 0", "SECONDS: 1.50", "", "[OPTIMIZED OPERATOR RESULTS]",
+             "\tOp ID: 0; Type: Conv2D; Target Device: Process-using-memory device;"]
+    for n in range(3):
+        lines.append(f"\t[{names[n]}]:")
+        for d, dim in enumerate(imp.CONV_DIMS):
+            lines.append(f"\t\t{dim}: {triples[d][2 - n]}")
+    lines.append("\t[Transformation Coefficients]:")
+    idx = {"Conv2D_P": 2, "Conv2D_R": 5, "Conv2D_Q": 3, "Conv2D_S": 6}
+    for name in imp.COMB_PRINT_ORDER:
+        l2, l1, l0 = triples[idx[name]]
+        lines.append(f"\t\t{name}: {comb_vectors(l2, l1, l0)[combs[name]][0]}")
+        lines.append(f"\t\t\tTrans Comb {combs[name]} selected;")
+    lines += ["\t[Perfromance modeling Variables]:", "\t\tNumMulCol: 12", " \t\tnumPESys: 64",
+              "\t[Analytical Perforamnce Modeling Result]:", "\t\t Real Cost: 12345", "[DONE]"]
+    return "\n".join(lines)
+
+
+class TestParse(unittest.TestCase):
+    def test_conv_roundtrip(self):
+        t = [(1, 1, 1), (8, 4, 4), (7, 2, 2), (2, 7, 2), (16, 1, 8), (1, 1, 3), (1, 3, 1)]
+        combs = {"Conv2D_P": 2, "Conv2D_R": 0, "Conv2D_Q": 5, "Conv2D_S": 3}
+        r = imp.parse_log(fake_conv_log(t, combs))
+        self.assertEqual(r.status, "ok")
+        self.assertEqual(r.kernel, "conv2d")
+        self.assertEqual(r.triples, t)
+        self.assertEqual(r.combs, combs)
+        self.assertEqual(r.real_cost, 12345)
+        self.assertEqual(r.seconds, 1.5)
+        self.assertTrue(imp.check_coeffs(r))
+
+    def test_failures_are_recorded(self):
+        self.assertEqual(imp.parse_log("MODEL: m\nRC: -9\n[TIMEOUT]\n").status, "timeout")
+        self.assertEqual(imp.parse_log("Skipping this run, expected behavior.\n").status,
+                         "infeasible")
+        self.assertEqual(imp.parse_log("garbage").status, "error")
+
+
+class TestConversion(unittest.TestCase):
+    def test_split_columns_fills_mat(self):
+        l1 = [1, 16, 4, 1, 32, 1, 1]          # 2048 bank columns
+        kept, moved = imp.split_columns(l1, 256)
+        self.assertEqual(math.prod(kept), 256)
+        self.assertEqual(math.prod(moved), 8)
+        for x, a, b in zip(l1, kept, moved):
+            self.assertEqual(a * b, x)
+
+    def test_split_columns_noop_when_fits(self):
+        kept, moved = imp.split_columns([2, 4, 8], 256)
+        self.assertEqual(kept, [2, 4, 8])
+        self.assertEqual(moved, [1, 1, 1])
+
+    def _bank_result(self, triples, combs):
+        r = imp.parse_log(fake_conv_log(triples, combs, level="bank"))
+        self.assertEqual(r.status, "ok")
+        return r
+
+    def test_bank_to_subarray_preserves_loop_bounds(self):
+        t = [(1, 1, 1), (4, 32, 1), (14, 2, 1), (14, 2, 1), (128, 1, 1), (1, 1, 3), (1, 1, 3)]
+        combs = {"Conv2D_P": 3, "Conv2D_R": 3, "Conv2D_Q": 3, "Conv2D_S": 3}
+        sm = imp.bank_to_subarray(self._bank_result(t, combs), 240, 256, 16)
+        for a, b in zip(t, sm.triples):
+            self.assertEqual(a[0] * a[1] * a[2], b[0] * b[1] * b[2])
+            self.assertEqual(a[2], b[2])                   # temporal level unchanged
+        self.assertLessEqual(math.prod(x[1] for x in sm.triples), 256)
+        self.assertEqual(sm.compute_pes, math.prod(x[0] for x in sm.triples))
+
+    def test_row_overflow_is_spread_and_charged(self):
+        # L0 holds 9 filter taps x 16 channels: far more than 240 rows at 16 bits.
+        t = [(1, 1, 1), (8, 8, 1), (7, 4, 1), (7, 4, 1), (8, 1, 16), (1, 1, 3), (1, 1, 3)]
+        combs = {"Conv2D_P": 3, "Conv2D_R": 3, "Conv2D_Q": 3, "Conv2D_S": 3}
+        sm = imp.bank_to_subarray(self._bank_result(t, combs), 240, 256, 16)
+        self.assertGreater(sm.column_rows, 240)
+        self.assertEqual(sm.vertical_spread, math.ceil(sm.column_rows / 240))
+        self.assertEqual(sm.capacity_pes, sm.compute_pes * sm.vertical_spread)
+        cols = math.prod(x[1] for x in sm.triples)
+        self.assertEqual(sm.intra_bits, (sm.column_rows - 240) * cols * sm.compute_pes)
+
+    def test_no_charge_when_column_fits(self):
+        t = [(1, 1, 1), (64, 2, 1), (14, 2, 1), (14, 2, 1), (128, 1, 1), (3, 1, 1), (3, 1, 1)]
+        combs = {"Conv2D_P": 3, "Conv2D_R": 3, "Conv2D_Q": 3, "Conv2D_S": 3}
+        sm = imp.bank_to_subarray(self._bank_result(t, combs), 240, 256, 16)
+        self.assertEqual(sm.vertical_spread, 1)
+        self.assertEqual(sm.intra_bits, 0)
+
+
+class TestGenome(unittest.TestCase):
+    """A genome built from OptiPIM's output must mean the same mapping to our GA."""
+
+    def setUp(self):
+        self.spec = apply_arch_from_file(load_problem_mlir(str(CONV)), ARCH, "magic")
+
+    def test_comb_order_matches_ga_coefficients(self):
+        rng = random.Random(1)
+        for _ in range(50):
+            g = random_genome(self.spec, rng)
+            triples, gc = decode_genome(self.spec, g)
+            combs = dict(zip(imp.GENOME_COMB_ORDER, gc))
+            self.assertEqual(imp.to_genome(self.spec, triples, combs), g)
+            # Coefficients our GA derives from the genome == the ones the importer
+            # derives from OptiPIM's (P, R, Q, S) comb choices.
+            ga = conv2d_coeff_triples(triples, gc)       # (level2, level0, level1) per dim
+            cm = imp.coeff_map_for(triples, combs)
+            for name, d in {"P": 2, "Q": 3, "R": 5, "S": 6}.items():
+                self.assertEqual(ga[d][1], cm[f"Coeff_{name}0"], name)
+
+    def test_score_equals_ga_evaluation(self):
+        """Subarray-level import of a GA genome scores exactly like the GA scores it."""
+        rng = random.Random(7)
+        checked = 0
+        for _ in range(400):
+            g = random_genome(self.spec, rng)
+            fit = evaluate_genome(self.spec, g)[0]
+            if fit >= 1e18:
+                continue
+            triples, gc = decode_genome(self.spec, g)
+            combs = dict(zip(imp.GENOME_COMB_ORDER, gc))
+            res = imp.parse_log(fake_conv_log(triples, combs, layer=CONV.name, model="resnet50"))
+            rec = imp.score(res, str(CONV), ARCH, "magic")
+            self.assertEqual(rec["genome"], g)
+            self.assertEqual(rec["objective"], fit)
+            self.assertTrue(rec["coeffs_match"])
+            checked += 1
+            if checked == 5:
+                break
+        self.assertGreater(checked, 0, "no feasible random genome found")
+
+    def test_mismatched_layer_is_an_error(self):
+        t = [(1, 1, 1)] * 7
+        combs = {"Conv2D_P": 3, "Conv2D_R": 3, "Conv2D_Q": 3, "Conv2D_S": 3}
+        res = imp.parse_log(fake_conv_log(t, combs))
+        self.assertEqual(imp.score(res, str(CONV), ARCH)["status"], "error")
+
+
+if __name__ == "__main__":
+    unittest.main()
