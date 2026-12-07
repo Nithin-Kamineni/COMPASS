@@ -7,6 +7,7 @@ Run (from GA-Mapping/):
 Every result is the final penalized fitness (energy per inference in pJ, cost_model) of a run.
 Metrics, per (layer, substrate): best-known = min over every run of every variant found in the
 output directory (including the long reference variant R). gap = final / best-known - 1.
+  mean run     mean gap over all runs
   median run   median gap over all (layer, substrate, seed) runs
   worst run    max gap
   best of 5    mean over (layer, substrate) of the min gap over seeds 0..4
@@ -154,8 +155,8 @@ def cmd_report(a):
         k = (r["layer"], r["substrate"])
         best[k] = min(best.get(k, math.inf), r["final"])
     names = a.variants.split(",") if a.variants else sorted({r["variant"] for r in res})
-    print("| Variant | Median run | Worst run | Best of 5 | Within 1% | Infeasible runs | Evals/run | s/run |")
-    print("|---|---|---|---|---|---|---|---|")
+    print("| Variant | Mean run | Median run | Worst run | Best of 5 | Within 1% | Infeasible runs | Evals/run | s/run |")
+    print("|---|---|---|---|---|---|---|---|---|")
     for n in names:
         rr = [r for r in res if r["variant"] == n]
         if not rr:
@@ -178,7 +179,8 @@ def cmd_report(a):
         within = sum(g <= 0.01 for g in fin) / len(fin)
         bo5 = st.mean(b5.values()) if all(math.isfinite(v) for v in b5.values()) else math.inf
         pct = lambda x: "inf" if not math.isfinite(x) else f"+{100 * x:.2f}%"
-        print(f"| {n} | {pct(med)} | {pct(worst)} | {pct(bo5)} | {100 * within:.0f}% | {infeas}/{len(rr)} "
+        mean = st.mean(fin) if all(math.isfinite(g) for g in fin) else math.inf
+        print(f"| {n} | {pct(mean)} | {pct(med)} | {pct(worst)} | {pct(bo5)} | {100 * within:.0f}% | {infeas}/{len(rr)} "
               f"| {st.mean(r['evals'] for r in rr) / 1e3:.1f}k | {st.mean(r['sec'] for r in rr):.2f} |")
 
 

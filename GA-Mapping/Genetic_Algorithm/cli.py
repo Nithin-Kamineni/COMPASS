@@ -115,11 +115,11 @@ def main(argv: list[str] | None = None) -> int:
         "Empty: legacy single-JSON upsert into Mapping_Results_*/ (slow, rewrites the file per layer).",
     )
     p.add_argument("--factor-move", type=float, default=0.0, help="F2: P(extra factor-move mutation) per child")
-    p.add_argument("--repair", action="store_true", help="F3: constraint-directed repair after mutation")
-    p.add_argument("--seeded-init", action="store_true", help="F4: feasibility-seeded initial population")
+    p.add_argument("--repair", action=argparse.BooleanOptionalAction, default=True, help="F3: constraint-directed repair after mutation")
+    p.add_argument("--seeded-init", action=argparse.BooleanOptionalAction, default=True, help="F4: feasibility-seeded initial population")
     p.add_argument("--local-search", type=int, default=0, help="F5: local-search eval budget on the best, per generation")
     p.add_argument("--stall-generations", type=int, default=0, help="F9: stop after k generations without improvement")
-    p.add_argument("--graded-penalty", action="store_true", help="F10: penalty grows with constraint violation")
+    p.add_argument("--graded-penalty", action=argparse.BooleanOptionalAction, default=True, help="F10: penalty grows with constraint violation")
     p.add_argument("--uniform-crossover", action="store_true", help="F11: per-dimension uniform crossover")
     p.add_argument("--input-buffer", choices=("default", "on", "off"), default="default",
                    help="D6 bank/tile input buffer (default: dram.json inputBuffer)")
@@ -136,14 +136,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--mutation",
         type=float,
-        default=0.12,
+        default=0.05,
         help="Mutation rate at last generation (annealing end if --mutation-start differs)",
     )
     p.add_argument(
         "--mutation-start",
         type=float,
-        default=None,
-        help="Mutation rate at generation 0 (default: same as --mutation for constant rate)",
+        default=0.3,
+        help="Mutation rate at generation 0 (F6: linear anneal to --mutation)",
     )
     p.add_argument(
         "--mapping-framework",
@@ -159,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--immigration",
         type=float,
-        default=0.80,
+        default=0.1,
         help="Fraction of population replaced by random genomes each generation (non-elite slots)",
     )
     p.add_argument(

@@ -3,7 +3,7 @@
   "dataWidth": 16,
   "numRowPhysical": 256,
   "numRow": 240,
-  "inputBuffer": false,
+  "inputBuffer": true,
   "geometry": {
     "numCol": 256,
     "numChannels": 8,

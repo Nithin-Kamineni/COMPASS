@@ -5,7 +5,7 @@ From GA-Mapping/:
     python3 tools/fit_report.py report --archives results_rev1/archives > results_rev1/fit_report.md
 
 ``archive``: for every unique layer shape (F8: layers with the same kernel, bounds, stride,
-dilation and operand kind share one search) and substrate, run the GA (settings = ``GA_SETTINGS``)
+dilation and operand kind share one search) and substrate, run the GA (``GAConfig`` defaults, P2)
 at PE budgets chip/2^k, k = 0..8, keeping the non-dominated (energy, energy+weight load, PEs)
 archive of all of them. Row budget 240 (ours: 256 - 16 rows reserved by the MIP scheduler).
 ``report``: allocate each model (allocator.plan_model) on the 8 GiB chip (4096 PEs/bank) and the
@@ -39,16 +39,6 @@ MODELS = ["alexnet", "vgg16", "resnet50", "resnet152", "mobilenet_v2", "efficien
 SUBSTRATES = ("magic", "majority")
 ROW_BUDGET = 240
 BUDGET_STEPS = 9
-GA_SETTINGS: dict = {}  # filled from bench results (P2 combined defaults); see GA_SETTINGS_FILE
-GA_SETTINGS_FILE = os.path.join(ROOT, "data_config", "ga_defaults.json")
-
-
-def ga_settings() -> dict:
-    if os.path.exists(GA_SETTINGS_FILE):
-        return json.load(open(GA_SETTINGS_FILE))
-    return {}
-
-
 def model_layers(model: str):
     fs = glob.glob(os.path.join(ROOT, "nn_models", model, "single_layers", "65536banks", "*.mlir"))
     return sorted(fs, key=layer_sort_key)
@@ -81,14 +71,14 @@ def archive_job(args):
     from Genetic_Algorithm.ga_optimizer import archive_add, evaluate_full
     for k in range(BUDGET_STEPS):
         st_ = GAStats()
-        run_ga(replace(spec, pe_budget=max(1, chip >> k)), GAConfig(seed=k, **ga_settings()),
+        run_ga(replace(spec, pe_budget=max(1, chip >> k)), GAConfig(seed=k),
                stats=st_, keep_archive=True)
         evals += st_.evals
         for g in st_.archive:
             archive_add(merged, g, evaluate_full(spec, g))
     d = {"key": key, "layer": os.path.relpath(path, ROOT), "substrate": sub,
          "archive": [[list(g), list(v)] for g, v in merged.items()],
-         "evals": evals, "seconds": time.time() - t0, "ga": ga_settings()}
+         "evals": evals, "seconds": time.time() - t0, "ga": GAConfig().__dict__}
     with open(fn + ".tmp", "w") as f:
         json.dump(d, f)
     os.replace(fn + ".tmp", fn)

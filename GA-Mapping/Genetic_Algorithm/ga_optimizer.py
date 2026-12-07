@@ -43,26 +43,29 @@ from . import cost_model as cm
 
 @dataclass
 class GAConfig:
+    """Defaults = the rev1 GA chosen by bench/ga_bench.py (P2, 2026-12-07): pre-rev1 settings
+    (population 256, 50 generations, elite 10, tournament 3, crossover 0.85) plus F1
+    immigration 0.1, F3 repair, F4 seeded initial population, F6 mutation 0.3 -> 0.05, F10
+    graded penalty. F2, F5, F9, F11 are available but off: they did not improve on this set."""
     population: int = 256
     generations: int = 50
     crossover_rate: float = 0.85
     # Mutation at last generation (annealing end); mutation_rate_start applies at gen 0.
-    mutation_rate: float = 0.12
-    mutation_rate_start: float = 0.12
+    mutation_rate: float = 0.05
+    mutation_rate_start: float = 0.3
     tournament_k: int = 3
     elite: int = 10
     # Replace random non-elite slots with random genomes each generation (exploration).
-    immigration_rate: float = 0.8
+    immigration_rate: float = 0.1
     seed: int = 0
-    # --- P2 operators (defaults = the pre-rev1 GA; bench/ga_bench.py measures each) ---
     factor_move_rate: float = 0.0     # F2: P(extra factor-move mutation) per child
-    repair: bool = False              # F3: constraint-directed factor moves after mutation
-    seeded_init: bool = False         # F4: initial population from feasible (repaired) genomes
+    repair: bool = True               # F3: constraint-directed factor moves after mutation
+    seeded_init: bool = True          # F4: initial population from feasible (repaired) genomes
     local_search_evals: int = 0       # F5: eval budget of local search on the best, per call
     local_search_every: int = 1       # F5: call it every k generations
     stall_generations: int = 0        # F9: stop after k generations without improvement (0=off)
     stall_tol: float = 1e-6           # F9: relative improvement that counts
-    graded_penalty: bool = False      # F10
+    graded_penalty: bool = True       # F10
     uniform_crossover: bool = False   # F11: per-dimension uniform crossover
 
 
