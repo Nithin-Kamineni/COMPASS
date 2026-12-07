@@ -19,28 +19,25 @@
                                                                      YOU pick the hardware config
 ```
 
-| # | Session | Phases | Start | Your action | Status |
+| # | Session | Type this in a new Claude session (in `ESO/`) | Start | Your action | Status |
 |---|---|---|---|---|---|
-| 1 | **A — GA + model** | P1 → P2 → P3 | **now** | none; it reports at the end | ⬜ |
-| 1 | **B — Baseline sources** | P4 + P5 | **now** (same time as A) | run the local paper prompt it gives you (HBM-PIM, PIM-DL, ARES) | ⬜ |
-| 2 | **C — Baselines + runs** | P6 → P7 → P8 | when A **and** B are ✅ | approve the sbatch arrays; pick the hardware config from its sweep table | ⬜ |
-| 3 | **D — Paper** | P9 → P10 → P11 | when C is ✅ | review the text diff | ⬜ |
+| 1 | **A — GA + model** (P1 → P2 → P3) | `Run session A of CODE_IMPLEMENTATION_PLAN.md` | **now** | none | ⬜ |
+| 1 | **B — Baseline sources** (P4 + P5) | `Run session B of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside A | run the local paper prompt (§P4) on your PC; give a Gurobi license only if B asks | ⬜ |
+| 2 | **C — Baselines + runs** (P6 → P7 → P8) | `Run session C of CODE_IMPLEMENTATION_PLAN.md` | when A **and** B are ✅ | pick the hardware config from its sweep table | ⬜ |
+| 3 | **D — Paper** (P9 → P10 → P11) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | when C is ✅ | don't edit on overleaf.com while D runs; review the text diff | ⬜ |
+| — | **Resume** any session that stopped or ran out of context | the same line again | anytime | none | — |
 
-The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-07), so A and B can start together.
-
-**To start a session**, open a new Claude session in `/blue/rewetz/vkamineni/Projects/ESO` and type one line:
-> `Run session A of CODE_IMPLEMENTATION_PLAN.md`   (or B, C, D)
-
-**If a session runs out of context or stops**, start a new one with the same line. It resumes from the first unticked box, because each session ticks boxes and commits as it goes.
+The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-07). Cluster jobs up to 600 CPU-h are pre-approved (D11), so sessions submit them without asking.
 
 ### Rules every session follows (correctness is not traded for speed)
-1. **Branch and commits:** work on `rev1/<session>`, commit after every ticked task, and merge into `rev1` only when its tests pass.
+1. **Own worktree, branch and commits:** A and B run at the same time, so they must not share a checkout. Each session works in its own git worktree, `git worktree add ../ESO_<X> -b rev1/<X> rev1` (or re-enters it if it exists), commits after every ticked task, and merges into `rev1` only when its tests pass. Ticks and table entries go into **this file in the main checkout** (`/blue/rewetz/vkamineni/Projects/ESO/CODE_IMPLEMENTATION_PLAN.md`), so progress is visible to every session.
 2. **Evidence for every change:** each GA or model change is measured with `bench/ga_bench.py` (or a unit test) and written into the phase's Before → After table. A change that makes results worse is reverted, not kept.
 3. **Tests before runs:** unit tests for the cost model, reuse function, knapsack and baseline converters; a one-layer smoke job (numbers checked by hand) before any sbatch array.
 4. **Reviewer coverage:** at the end, the session fills in the "Closed by" column of the coverage table below, naming the evidence (file, test or table) for each comment it addresses. Anything it could not close is listed as open, never silently dropped.
 5. **Independent check:** before marking ✅, the session runs a code review of its own diff (a review subagent given the code, not the session's conclusions) and fixes the real findings.
 6. **No silent method changes:** anything that changes what the paper claims (an objective, a constraint, an assumption) is written into "Decisions" or flagged in the session's summary.
 7. **Heavy reading goes to subagents**, so the main session keeps its context for the implementation.
+8. **Nothing heavy on the login node:** anything over a few CPU-minutes (benchmarks, GA runs, LLVM build) goes through `sbatch` or `srun` on `rewetz-b`.
 
 ### What each session does
 | Session | Phases and outputs |
@@ -75,14 +72,14 @@ The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-
 | D14 | Pipelining for baselines | No (as published); C reports a "baselines with pipelining" column as a check |
 | D15 | INT16 accuracy | Cite published results + the bit-exactness argument |
 | D16 | Table 1 / Fig. 11 | Re-run the 16-bit configurations only; drop the 32-bit multiplication row |
-| D17 | New name | **PIMWeave** (pending your OK; see below) |
+| D17 | New name | **PIMWeave** ✅ approved 2026-12-07 (still do a quick Google Scholar check) |
 | D18 | Ramulator Fig. 12 | Keep it, with a sentence that it validates the compute + I/O terms |
 
 **D17 name check (2026-12-07).** Crossref titles, arXiv full text and GitHub repositories were searched for each candidate:
 
 | Name | Crossref | arXiv | GitHub | Meaning |
 |---|---|---|---|---|
-| **PIMWeave** (recommended) | 0 | 0 | 0 | weaves logic-level scheduling and layout mapping together through the row budget |
+| **PIMWeave** (chosen) | 0 | 0 | 0 | weaves logic-level scheduling and layout mapping together through the row budget |
 | PIMLoom | 0 | 0 | 0 | same idea |
 | ArraySmith | 0 | 0 | 0 | crafts subarray layouts |
 | RowWeave | 0 | 0 | 2 repos | — |
@@ -133,6 +130,7 @@ Not in the earlier plan and added now: weights-in-memory with the summed constra
 - [ ] A6: depthwise conv (`groups`; EfficientNet's 162M "params" fall to about 5M) and transposed conv (U-Net) in `mlir_parser.py` and the generators.
 - [ ] A7: delete the dead code in `mutate()` (L265-294).
 - [ ] `cost_model.py` is the only place energy and latency are computed, with a breakdown `e_in, e_out, e_intra, e_mul, e_red, e_filt_once`. Wire it into `pum_milp_objective(ALL)`, `ablation_study`, `run_simulation`, and the cli JSON.
+- [ ] Profile the cli: the benchmark script runs a layer in ~1.4 s but the cli takes ~45 s. Suspect: `upsert_ga_result_json` rewrites a 54k-line JSON after every layer. Write one result file per layer/shard instead, and merge at the end.
 - [ ] Per-layer cap `N_PE ≤ chip subarrays` for every mapper (the whole-model sum comes in P3).
 - [ ] `bench/ga_bench.py`: 32 fixed layers × 10 seeds × both substrates. Reports median/worst vs. best-known, best-of-5, % within 1%, evaluations, seconds. (Prototype: `/blue/rewetz/vkamineni/.claude_scratch/mutcmp/mut_compare4.py`)
 
@@ -185,6 +183,7 @@ Weights stay resident; only activations go in and outputs come out. Today each l
 - [ ] `GA/allocator.py`: archive → knapsack (DP fallback). Grouping that minimizes energy; for ours, the pipelined latency (D13).
 - [ ] Fit report: for each model and substrate, does it fit at **2 GiB** and at **8 GiB** without reloads? If all fit at 2 GiB, set 2 GiB as the default (D2).
 - [ ] Energy per inference = in + out + intra + compute (+ reloads). `e_filt_once` is reported separately (D5).
+- [ ] ReRAM caution: if a model needs weight reloads on MAGIC, every inference rewrites ReRAM cells (energy **and** wear). Report reload writes per inference next to the fit report; at 8 GiB this should be zero.
 - [ ] BERT attention (D12): QKᵀ and A·V charge both operands as inputs.
 - [ ] Input buffer (D6): host → bank/tile buffer = `unique_input_bits·E_host`; buffer → subarrays = `replicated_bits·E_local`.
 - [ ] Channel contention (R2.1): `numChannels=8, banksPerChannel=32, chBW` in `dram.json`; I/O time = bits/(nch·chBW) × serialization on a channel.
@@ -244,9 +243,12 @@ Only 1–3 matter for the code (baselines). 4–8 are for the paper text and can
 
 ## Phase P5 — OptiPIM (session B) ⬜
 
+**First, 5 min:** `module load gurobi/12.0.2 && gurobi_cl --license` (or a tiny model). If there is no license, Route B uses CPLEX (already licensed) instead of Gurobi, and you are not blocked.
+
 **Route A (try first, about 2 h):** clone `github.com/ETHZ-DYNAMO/OptiPIM` into `ESO/Baselines/OptiPIM/`. Run `module load gcc cmake ninja python/3.11 gurobi/12.0.2`; if apt-only libraries are missing, build an Apptainer image from `ubuntu:22.04` with their apt list. Build LLVM/MLIR on a 32-core sbatch node, then `make test`, then `make fig10` on one model.
 **Route B (if A fails by mid-day 1):** re-implement their ILP in Python (PuLP + Gurobi/CPLEX) from the paper's Eqs. 1–20. Their 3-level loop form and 6 indexings are the same as ours, and `milp_analytical.py` is already a port of their `DataLayoutMILP`, so most of the counting functions already exist.
 - [ ] Run OptiPIM on our layers and hardware (bank level, as in their paper). Export (triples, indexing, PUs) per layer.
+- [ ] Define and document the bank → subarray conversion before scoring. OptiPIM allocates **banks**, but we model **subarrays**. Spread each bank-level PU over the subarrays its data needs, with transfers between subarrays charged as intra-subarray moves (this is the "Intra" cost of the old Table 4). Write the rule into GUIDE.md so the paper can state it.
 - [ ] `GA/baselines/import_optipim.py`: convert to our genome and score with `cost_model` (intra-subarray cost included). Record "no feasible solution" where it fails.
 - [ ] Route A only: also export their ASIC (CoSA-style) mappings and pre-searched PIM-DL results (D8).
 
@@ -293,6 +295,21 @@ Every method's mappings are scored by `cost_model.py` under the same weights-in-
 P9: one script per figure and table, plus PROVENANCE.md and release cleanup. P10: `main.tex` edits from REVISION_CHANGES_PLAN §3. P11: rebuttal.tex responses, latexdiff, build check.
 
 ---
+
+## Plan review: issues found and how they are handled (2026-12-07)
+
+| # | Issue | Fix (in the plan) |
+|---|---|---|
+| 1 | A and B run at once in the same checkout; switching branches would overwrite each other's files | Rule 1: separate git worktree per session |
+| 2 | Session A is the biggest (3 phases) and may run out of context | Resume rule (same prompt line) plus tick-and-commit after every task |
+| 3 | The cli is about 30× slower than the GA itself (likely JSON rewriting per layer) and would inflate the run time | P1 profiling task |
+| 4 | Gurobi license on HiPerGator unknown | P5 checks it first; falls back to CPLEX |
+| 5 | OptiPIM maps at bank level, we at subarray level; scoring needs a conversion rule | P5 task: defined and documented |
+| 6 | Picking the hardware config after seeing results can look like cherry-picking | The whole sweep goes into the paper as a sensitivity table (it also answers R2.1); the chosen config is the headline |
+| 7 | Weight reloads on ReRAM wear the cells | P3 reports reload writes; 8 GiB should avoid reloads |
+| 8 | Benchmarks on the login node can be killed | Rule 8: sbatch/srun |
+| 9 | `main.tex` lives in a separate Overleaf repo; web edits during session D cause merge conflicts | D pulls first; you don't edit on overleaf.com while D runs |
+| 10 | Figures with "COMPASS" drawn inside the image (`frameworkNew.png`, `MethadologyBlock.png`) | D redraws them if they come from scripts; if they were made by hand, D lists them for you |
 
 ## Cache levels — short answer
 | Substrate | What the hardware has by default | Modelled as |
