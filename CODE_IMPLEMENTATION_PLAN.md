@@ -1,68 +1,54 @@
 # COMPASS Revision — Code Implementation Plan (2–3 days)
 
-> **Read the flow diagram and the session table.** Run one Claude session per box. Each session reads this file, does only its phase, fills in its **Before → After** table, ticks its boxes, and sets Status to ✅.
+> **Read the diagram and the table under "How to run".** That is all you need to run this. The rest of the file is the detailed task list each session follows.
 > Background: [REVISION_CHANGES_PLAN.md](REVISION_CHANGES_PLAN.md) §6 and [REVIEWER_RESPONSE_PLAN.md](REVIEWER_RESPONSE_PLAN.md). The MIP scheduler stays as it is, apart from a small correctness check (P8).
 
-## Session flow
+## How to run (4 sessions, 2 at a time)
 
 ```
- DAY 1 ──────────────────────────────────────────────────────────────────────────────
-  ┌──────────────────────────┐
-  │ S1  P1  bugs + benchmark │  ← start FIRST. Its first step commits/tags the repo (~5 min).
-  └────────────┬─────────────┘      After you see "tagged pre-rev1", start S2 and S3.
-               │                 ┌──────────────────────────┐   ┌───────────────────────────┐
-               │                 │ S2  P4  collect papers   │   │ S3  P5  OptiPIM setup     │
-               │                 │ (arXiv ones; lists the   │   │ (build theirs, or Python  │
-               │                 │  rest → you run LOCAL    │   │  re-implementation)       │
-               │                 │  prompt, see §P4)        │   └─────────────┬─────────────┘
-               ▼                 └──────────────────────────┘                 │
-  ┌──────────────────────────┐                                                │
-  │ S4  P2  GA improvements  │  (starts when S1 is ✅)                         │
-  └────────────┬─────────────┘                                                │
- DAY 2 ────────┼──────────────────────────────────────────────────────────────┼───────
-               ▼                                                              │
-  ┌───────────────────────────────────────┐                                   │
-  │ S5  P3  weights-in-memory model       │                                   │
-  │  (sum of subarrays, groups, pipelined │                                   │
-  │   reload, input buffer, channels)     │                                   │
-  └────────────┬──────────────────────────┘                                   │
-               ▼                                                              │
-  ┌───────────────────────────────────────┐ ◄─────────────────────────────────┘
-  │ S6  P6  baselines (scored by our model)│
-  └────────────┬──────────────────────────┘
- DAY 2–3 ──────┼──────────────────────────────────────────────────────────────────────
-               ▼
-  ┌───────────────────────────────────────┐      ┌──────────────────────────────┐
-  │ S7  P7  full runs + hardware sweep    │ ───► │ YOU: pick hardware config    │
-  └────────────┬──────────────────────────┘      └──────────────────────────────┘
-               ▼
-  ┌───────────────────────────────────────┐
-  │ S8  P8  optional (endurance, MIP      │
-  │         verifier, output reuse)       │
-  └────────────┬──────────────────────────┘
- AFTER CODE ───┼──────────────────────────────────────────────────────────────────────
-               ▼
-   S9  P9  figures + tables   ──►  S10  P10  paper edits (main.tex)  ──►  S11  P11  rebuttal.tex + latexdiff
+   DAY 1 ─────────────────────────────── DAY 2 ───────────────────────── DAY 3 ──────────── LATER
+   ┌───────────────────────────────────────────────────────┐
+   │ A  "GA + model"      P1 → P2 → P3                     │──┐
+   │   bugs, benchmark, GA upgrades, weights-in-memory     │  │   ┌─────────────────────────────┐    ┌─────────────────┐
+   └───────────────────────────────────────────────────────┘  ├──►│ C  "Baselines + runs"       │───►│ D  "Paper"      │
+   ┌─────────────────────────────────┐                        │   │   P6 → P7 → P8              │    │  P9 → P10 → P11 │
+   │ B  "Baseline sources"  P4 + P5  │────────────────────────┘   │   baselines, all runs,      │    │  figures, text, │
+   │   papers, OptiPIM               │                            │   hardware sweep            │    │  rebuttal       │
+   └─────────────────────────────────┘                            └──────────────┬──────────────┘    └─────────────────┘
+                                                                                 ▼
+                                                                     YOU pick the hardware config
 ```
 
-**Starting S1, S2, S3 together:** almost. Start **S1** first, then S2 and S3 once S1 says it has tagged `pre-rev1` (about 5 minutes). This keeps S1's snapshot commit from catching half-written files from S2 or S3. After that, the three run in parallel without conflict: S2 writes only `Baseline-Papers/`, S3 only `Baselines/OptiPIM/`, and S1 the GA code.
-
-## Session table
-
-| Order | Session | Phase | What it does | Start when | Status |
+| # | Session | Phases | Start | Your action | Status |
 |---|---|---|---|---|---|
-| 1 | **S1** | P1 | Snapshot commit; fix the cost-model bugs; one `cost_model.py`; 32-layer GA benchmark; record **Before** numbers | now | ⬜ |
-| 2 ∥ | **S2** | P4 | Download the arXiv papers into `Baseline-Papers/`; give you the local prompt for the rest | S1 has tagged | ⬜ |
-| 2 ∥ | **S3** | P5 | OptiPIM: build theirs on HiPerGator, or re-implement their ILP in Python if the build fails | S1 has tagged | ⬜ |
-| 3 | **S4** | P2 | GA improvements F1–F14, one at a time, in a before/after table | S1 ✅ | ⬜ |
-| 4 | **S5** | P3 | Weights-in-memory model: subarrays summed over all layers, layer groups and reloads, **pipelined reload for ours**, input buffer, channel contention; checks whether 2 GiB is enough | S4 ✅ | ⬜ |
-| 5 | **S6** | P6 | HEUR, CoSA/ASIC, PIM-DL, OptiPIM, Random: their mappings scored by our model under the same rules | S3 ✅ + S5 ✅ | ⬜ |
-| 6 | **S7** | P7 | Factorial (mapper × scheduler × substrate), 5 seeds, hardware sweep, GA ablation, energy–latency front | S6 ✅ | ⬜ |
-| 7 | **S8** | P8 | Optional: ReRAM endurance, MIP checker, output reuse between layers | S7 ✅ | ⬜ |
-| 8 | **S9–S11** | P9–P11 | Figures and tables → paper edits → rebuttal + marked-up PDF | S7 ✅ | ⬜ |
+| 1 | **A — GA + model** | P1 → P2 → P3 | **now** | none; it reports at the end | ⬜ |
+| 1 | **B — Baseline sources** | P4 + P5 | **now** (same time as A) | run the local paper prompt it gives you (HBM-PIM, PIM-DL, ARES) | ⬜ |
+| 2 | **C — Baselines + runs** | P6 → P7 → P8 | when A **and** B are ✅ | approve the sbatch arrays; pick the hardware config from its sweep table | ⬜ |
+| 3 | **D — Paper** | P9 → P10 → P11 | when C is ✅ | review the text diff | ⬜ |
 
-**What to paste into each new session** (opened in `/blue/rewetz/vkamineni/Projects/ESO`):
-> `Do phase P<n> of CODE_IMPLEMENTATION_PLAN.md. Work on branch rev1/p<n>, merge into rev1 when tests pass. Fill in the phase's Before→After table, tick tasks, set status ✅, then summarize what changed.`
+The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-07), so A and B can start together.
+
+**To start a session**, open a new Claude session in `/blue/rewetz/vkamineni/Projects/ESO` and type one line:
+> `Run session A of CODE_IMPLEMENTATION_PLAN.md`   (or B, C, D)
+
+**If a session runs out of context or stops**, start a new one with the same line. It resumes from the first unticked box, because each session ticks boxes and commits as it goes.
+
+### Rules every session follows (correctness is not traded for speed)
+1. **Branch and commits:** work on `rev1/<session>`, commit after every ticked task, and merge into `rev1` only when its tests pass.
+2. **Evidence for every change:** each GA or model change is measured with `bench/ga_bench.py` (or a unit test) and written into the phase's Before → After table. A change that makes results worse is reverted, not kept.
+3. **Tests before runs:** unit tests for the cost model, reuse function, knapsack and baseline converters; a one-layer smoke job (numbers checked by hand) before any sbatch array.
+4. **Reviewer coverage:** at the end, the session fills in the "Closed by" column of the coverage table below, naming the evidence (file, test or table) for each comment it addresses. Anything it could not close is listed as open, never silently dropped.
+5. **Independent check:** before marking ✅, the session runs a code review of its own diff (a review subagent given the code, not the session's conclusions) and fixes the real findings.
+6. **No silent method changes:** anything that changes what the paper claims (an objective, a constraint, an assumption) is written into "Decisions" or flagged in the session's summary.
+7. **Heavy reading goes to subagents**, so the main session keeps its context for the implementation.
+
+### What each session does
+| Session | Phases and outputs |
+|---|---|
+| **A** | **P1:** cost-model bug fixes (input reuse, PE cap, float energies, depthwise/transposed conv), single `cost_model.py`, `bench/ga_bench.py`, Before numbers. **P2:** GA upgrades F1–F14 (including your factor-move mutation), each measured. **P3:** weights in memory (sum of subarrays, knapsack allocator, layer groups + pipelined reload for ours), input buffer, channel contention, BERT attention operands, 2 GiB vs. 8 GiB fit report |
+| **B** | **P4:** arXiv papers into `Baseline-Papers/` plus the local prompt for the paywalled ones. **P5:** OptiPIM built on HiPerGator (Route A), or its ILP re-implemented in Python (Route B); its mappings exported and converted to our genome |
+| **C** | **P6:** HEUR, CoSA/ASIC, PIM-DL, OptiPIM, Random, all scored by our model under the same rules. **P7:** factorial (mapper × scheduler × substrate × 5 seeds), hardware sweep, GA population/k ablation, NSGA-II fronts, pipelining check, `Results_rev1/SUMMARY.md`. **P8:** ReRAM endurance, MIP checker, 16-bit Table 1 re-runs, k/m rule |
+| **D** | **P9:** one script per figure/table + PROVENANCE.md + release cleanup. **P10:** `main.tex` edits (REVISION_CHANGES_PLAN §3) + new name. **P11:** `rebuttal.tex` responses, latexdiff, build check |
 
 ---
 
@@ -72,25 +58,38 @@
 | # | Decision | Answer |
 |---|---|---|
 | D1 | Snapshot commit + tag `pre-rev1` | Yes |
-| D2 | Hardware | **8 GiB default:** 8 channels × 32 banks × 4096 subarrays × 256×256 (1,048,576 subarrays, HBM2E-like). **Switch to 2 GiB** (1024 subarrays per bank) **if every model fits** (S5 checks). Raw 16-bit weights are at most 0.30 GiB per model, so 2 GiB will probably fit unless layout replication is high. |
+| D2 | Hardware | **8 GiB default:** 8 channels × 32 banks × 4096 subarrays × 256×256 (1,048,576 subarrays, HBM2E-like). **Switch to 2 GiB** (1024 subarrays per bank) **if every model fits** (session A checks). Raw 16-bit weights are at most 0.30 GiB per model, so 2 GiB will probably fit unless layout replication is high. |
 | D3 | Sharing the chip between layers | Each subarray belongs to one layer |
 | D4 | Model doesn't fit | Split it into layer groups; weight reloads are paid in energy, with the same rule for every method |
-| D4b | **Our method:** the next group's weights load into other subarrays while the current group computes (ping-pong / pipelined), so reloads are off the critical path. Baselines reload sequentially, as published | Yes (S5) |
+| D4b | **Our method:** the next group's weights load into other subarrays while the current group computes (ping-pong / pipelined), so reloads are off the critical path. Baselines reload sequentially, as published | Yes (session A) |
 | D5 | One-time weight-load energy | Reported separately |
 | D6 | Extra memory level | One input buffer per bank/tile only |
 | D7–D11 | Gurobi module; OptiPIM's repo for its baselines; you fetch paywalled PDFs; endurance report-only; ≤600 CPU-h | As recommended |
 | P5 | OptiPIM | Whichever is easier: build theirs, or re-implement in Python |
 
-### Still open — needed before the session listed
-| # | Question (plain words) | Options | My recommendation | Needed by |
+### Decided (2026-12-07, continued)
+| # | Decision | Answer |
+|---|---|---|
+| D12 | BERT QKᵀ / A·V | Both operands charged as inputs every inference (all methods) |
+| D13 | Pipelined reload group size | The allocator chooses the split |
+| D14 | Pipelining for baselines | No (as published); C reports a "baselines with pipelining" column as a check |
+| D15 | INT16 accuracy | Cite published results + the bit-exactness argument |
+| D16 | Table 1 / Fig. 11 | Re-run the 16-bit configurations only; drop the 32-bit multiplication row |
+| D17 | New name | **PIMWeave** (pending your OK; see below) |
+| D18 | Ramulator Fig. 12 | Keep it, with a sentence that it validates the compute + I/O terms |
+
+**D17 name check (2026-12-07).** Crossref titles, arXiv full text and GitHub repositories were searched for each candidate:
+
+| Name | Crossref | arXiv | GitHub | Meaning |
 |---|---|---|---|---|
-| **D12** | In BERT, attention's QKᵀ and A·V have **no weights**: both inputs are activations, but today they are treated like weight layers. With weights kept in memory, both operands must be loaded every inference. | a) charge both operands as inputs · b) leave as is | **a**. It is correct, and it applies to every method equally | S5 |
-| **D13** | Pipelined reload needs space for two groups at once (the computing one and the loading one). Groups are therefore at most about ½ of the chip for **our** method. | a) ½ chip per group · b) let the allocator choose the split | **b**. The allocator decides where pipelining pays off | S5 |
-| **D14** | Should baselines also get the pipelined reload? | a) no, as published · b) yes | **a**, and the paper states it is our scheduling contribution. Reviewers may ask, so we also report a column "baselines with pipelining" in S7 as evidence the gain is not only from this | S6/S7 |
-| **D15** | INT16 accuracy for R3.5 | a) cite published INT16/INT8 results + the bit-exactness argument · b) run ImageNet/GLUE evaluation | **a**. Saves a day; mapping does not change the arithmetic | S10 |
-| **D16** | Table 1 rows (38/55/12/12) and Fig. 11 runtimes have no logs, and there is no 32-bit multiplier netlist | a) re-run the 16-bit configurations only (≤8 h each, in parallel), drop the 32-bit multiplication row · b) re-run everything (days) · c) keep as is | **a** | S8 |
-| **D17** | New framework name (R1.1). Not needed for code, only for the paper and figure labels | CAMPS / PRIMS / MILAN / your own | your choice | S9 |
-| **D18** | Ramulator validation (Fig. 12): keep it? See the note below | a) keep, and say it validates the compute + I/O terms · b) also re-validate the new terms with OptiPIM's Ramulator2 PIM simulator (S3 builds it anyway) | **a**; b only if S3 gets their simulator running easily | S10 |
+| **PIMWeave** (recommended) | 0 | 0 | 0 | weaves logic-level scheduling and layout mapping together through the row budget |
+| PIMLoom | 0 | 0 | 0 | same idea |
+| ArraySmith | 0 | 0 | 0 | crafts subarray layouts |
+| RowWeave | 0 | 0 | 2 repos | — |
+| RowCraft | 0 | 0 | 14 repos | — |
+| CAMPS / PRIMS / MILAN | taken | taken | — | rejected |
+
+DBLP and Google Scholar block automated queries from the cluster, so do a 1-minute Google Scholar search for "PIMWeave" before it goes into the paper.
 
 **About the Ramulator figure.** You're right: no reviewer asked about it. I flagged it only because its script and data aren't in the repo, and because P3 changes the cost model (input buffer, channel contention, reloads). After P3, Fig. 12 validates an older version of the model. Keeping it with one honest scoping sentence (D18a) is enough. Re-validating is optional. It would help against R2.1 ("idealistic model"), and it is cheap only if OptiPIM's simulator builds.
 
@@ -98,37 +97,37 @@
 
 ## Coverage: do these code phases answer the reviewer plans?
 
-| Comment | Answered by | Code? | Gap / note |
-|---|---|---|---|
-| R1.1 name | P9/P10 | no | needs D17 |
-| R1.2, R1.6, R2.8 related work | P4 papers → P10 text | no | — |
-| R1.3 GA not new | **P2** (factor-move, repair, measured table) | ✅ | — |
-| R1.4 rolling horizon | P10 text | no | — |
-| R1.5 citation | P10 | no | — |
-| R2.1 idealistic architecture | **P3** (channels, contention, placement) + P7 sensitivity | ✅ | — |
-| R2.2 data-flow | P3 (pipelined reload, groups) + P10 text; P8 output reuse optional | ✅ | — |
-| R2.3 MLIR flow | P10 text + figure | no | — |
-| R2.4 one memory level | **P3** input buffer + host level | ✅ | — |
-| R2.5 k, m tuning | P8 minimal (rule + existing logs) | partial | MIP de-prioritized by you. The response will use the rule plus existing runs, not a full grid |
-| R2.6 population / k ablation | **P7** | ✅ | — |
-| R2.7 ISA / banks | P3 config + P10 table | ✅ | — |
-| R2.9 open source | P9 release cleanup | small | needs D5 (from REVISION plan): anonymous artifact |
-| R3.1 MIP | P10 equations + P8 verifier | small | — |
-| R3.2 capacity | **P1/P3** (enforced, 8 or 2 GiB) | ✅ | — |
-| R3.3 energy model | **P1** cost model, **P3** weights-in-memory, **P6** shared scoring | ✅ | — |
-| R3.4 factorial | **P6 + P7** | ✅ | — |
-| R3.5 operator coverage | **P1** depthwise/transposed, P3 attention (D12), P10 coverage table | ✅ | accuracy via D15 |
-| R3.6 reproducibility | **P2** (stop rule, settings logged) + P7 (5 seeds) | ✅ | — |
-| R3.7 Fig. 11 | P8 (D16) + P9 re-plot | partial | needs D16 |
-| R3.8 Pareto | **P2** NSGA-II + **P7** equal budget + all baselines | ✅ | — |
+| Comment | Answered by | Code? | Gap / note | Closed by (evidence, filled in by sessions) |
+|---|---|---|---|---|
+| R1.1 name | P9/P10 | no | needs D17 | |
+| R1.2, R1.6, R2.8 related work | P4 papers → P10 text | no | — | |
+| R1.3 GA not new | **P2** (factor-move, repair, measured table) | ✅ | — | |
+| R1.4 rolling horizon | P10 text | no | — | |
+| R1.5 citation | P10 | no | — | |
+| R2.1 idealistic architecture | **P3** (channels, contention, placement) + P7 sensitivity | ✅ | — | |
+| R2.2 data-flow | P3 (pipelined reload, groups) + P10 text; P8 output reuse optional | ✅ | — | |
+| R2.3 MLIR flow | P10 text + figure | no | — | |
+| R2.4 one memory level | **P3** input buffer + host level | ✅ | — | |
+| R2.5 k, m tuning | P8 minimal (rule + existing logs) | partial | MIP de-prioritized by you. The response will use the rule plus existing runs, not a full grid | |
+| R2.6 population / k ablation | **P7** | ✅ | — | |
+| R2.7 ISA / banks | P3 config + P10 table | ✅ | — | |
+| R2.9 open source | P9 release cleanup | small | needs D5 (from REVISION plan): anonymous artifact | |
+| R3.1 MIP | P10 equations + P8 verifier | small | — | |
+| R3.2 capacity | **P1/P3** (enforced, 8 or 2 GiB) | ✅ | — | |
+| R3.3 energy model | **P1** cost model, **P3** weights-in-memory, **P6** shared scoring | ✅ | — | |
+| R3.4 factorial | **P6 + P7** | ✅ | — | |
+| R3.5 operator coverage | **P1** depthwise/transposed, P3 attention (D12), P10 coverage table | ✅ | accuracy via D15 | |
+| R3.6 reproducibility | **P2** (stop rule, settings logged) + P7 (5 seeds) | ✅ | — | |
+| R3.7 Fig. 11 | P8 (D16) + P9 re-plot | partial | needs D16 | |
+| R3.8 Pareto | **P2** NSGA-II + **P7** equal budget + all baselines | ✅ | — | |
 
 Not in the earlier plan and added now: weights-in-memory with the summed constraint (P3), pipelined reload (P3), BERT attention operands (D12), and the 8 GiB/2 GiB fit check (P3).
 
 ---
 
-## Phase P1 — Snapshot, bug fixes, benchmark (S1) ⬜
+## Phase P1 — Snapshot, bug fixes, benchmark (session A) ⬜
 
-- [ ] `git add -A && git commit -m "pre-rev1 snapshot"`, `git tag pre-rev1`, `git checkout -b rev1`. **Print "tagged pre-rev1"** so the user can start S2 and S3.
+- [x] Snapshot commit `d64ccae`, tag `pre-rev1`, branch `rev1` (done 2026-12-07). Session A: `git checkout -b rev1/A rev1`.
 - [ ] A1: fix input reuse to match Appendix A (divide by `gcd(cP·s, cR·d)`, pass stride/dilation). Unit test with s=d=1 innermost: P0+R0−1. (`milp_analytical.py:107-110`)
 - [ ] A4: float energies (`ga_optimizer.py:481-485`). A5: remove the 3.98 knobs from energy.
 - [ ] A6: depthwise conv (`groups`; EfficientNet's 162M "params" fall to about 5M) and transposed conv (U-Net) in `mlir_parser.py` and the generators.
@@ -145,7 +144,7 @@ Not in the earlier plan and added now: weights-in-memory with the summed constra
 | Runs within 1% | 40% | |
 | Seconds per layer-run | 1.4 s (script) / ~45 s (cli) | |
 
-## Phase P2 — GA improvements, measured one at a time (S4) ⬜
+## Phase P2 — GA improvements, measured one at a time (session A) ⬜
 
 Keep a change only if it helps (or is needed for correctness). Prototype numbers are from 2026-12-07 (old cost model).
 
@@ -167,7 +166,7 @@ Keep a change only if it helps (or is needed for correctness). Prototype numbers
 | F14 | Loop-order genes for GEMM and depthwise | correctness | | |
 | **All** | Combined defaults | median +1.6%, worst +10.6%, best-of-5 +0.03% | | |
 
-## Phase P3 — Weights-in-memory model (S5) ⬜
+## Phase P3 — Weights-in-memory model (session A) ⬜
 
 Weights stay resident; only activations go in and outputs come out. Today each layer is mapped as if it owns the whole chip (no sum).
 
@@ -198,11 +197,11 @@ Weights stay resident; only activations go in and outputs come out. Today each l
 | Energy per inference vs. P2 | | |
 | Latency hidden by pipelined reload | n/a | |
 
-## Phase P4 — Collect papers (S2) ⬜
+## Phase P4 — Collect papers (session B) ⬜
 
 Same format as `Baseline-Papers/OptiPIM/`: `<Name>/<paper>.pdf`, `paper_text.txt` (`pdftotext`), `Figures/Figure_NN.png` (with captions), `GUIDE.md` (facts + plain-words cheat sheet).
 
-**S2 can fetch from HiPerGator (arXiv works; ACM and IEEE are blocked):**
+**Session B can fetch from HiPerGator (arXiv works; ACM and IEEE are blocked):**
 | Folder | Paper | arXiv |
 |---|---|---|
 | `CoSA/` | CoSA: Scheduling by Constrained Optimization for Spatial Accelerators (ISCA'21), ASIC baseline | 2105.01898 |
@@ -243,7 +242,7 @@ proxy for paywalled papers. If a DOI below does not resolve, search by title.
 ```
 Only 1–3 matter for the code (baselines). 4–8 are for the paper text and can wait. The other R1–R23 references need only bib entries (from DOIs), not PDFs.
 
-## Phase P5 — OptiPIM (S3) ⬜
+## Phase P5 — OptiPIM (session B) ⬜
 
 **Route A (try first, about 2 h):** clone `github.com/ETHZ-DYNAMO/OptiPIM` into `ESO/Baselines/OptiPIM/`. Run `module load gcc cmake ninja python/3.11 gurobi/12.0.2`; if apt-only libraries are missing, build an Apptainer image from `ubuntu:22.04` with their apt list. Build LLVM/MLIR on a 32-core sbatch node, then `make test`, then `make fig10` on one model.
 **Route B (if A fails by mid-day 1):** re-implement their ILP in Python (PuLP + Gurobi/CPLEX) from the paper's Eqs. 1–20. Their 3-level loop form and 6 indexings are the same as ours, and `milp_analytical.py` is already a port of their `DataLayoutMILP`, so most of the counting functions already exist.
@@ -251,7 +250,7 @@ Only 1–3 matter for the code (baselines). 4–8 are for the paper text and can
 - [ ] `GA/baselines/import_optipim.py`: convert to our genome and score with `cost_model` (intra-subarray cost included). Record "no feasible solution" where it fails.
 - [ ] Route A only: also export their ASIC (CoSA-style) mappings and pre-searched PIM-DL results (D8).
 
-## Phase P6 — Baselines scored by our model (S6) ⬜
+## Phase P6 — Baselines scored by our model (session C) ⬜
 
 Every method's mappings are scored by `cost_model.py` under the same weights-in-memory rules. Baselines optimize their own published objective; budgets are equal; reloads are sequential (D14).
 
@@ -273,7 +272,7 @@ Every method's mappings are scored by `cost_model.py` under the same weights-in-
 | PIM-DL | | |
 | OptiPIM | missing | |
 
-## Phase P7 — Full runs (S7) ⬜
+## Phase P7 — Full runs (session C) ⬜
 
 | Run | Grid | Output |
 |---|---|---|
@@ -285,12 +284,12 @@ Every method's mappings are scored by `cost_model.py` under the same weights-in-
 
 - [ ] One-layer smoke job before each array; shard with `--shard i/n` on `rewetz-b`. Write `Results_rev1/SUMMARY.md` with one table per run.
 
-## Phase P8 — Optional (S8) ⬜
+## Phase P8 — Optional (session C) ⬜
 - [ ] ReRAM endurance: writes per row per inference; lifetime with and without rotating the freed rows.
 - [ ] MIP: `z` binary + `verify_schedule()` on all stored schedules (R3.1). D16a: 16-bit decomposition re-runs for Table 1. The rule-based k/m from netlist statistics, checked against existing logs (R2.5).
 - [ ] Output reuse between layers, if the layouts match (R2.2).
 
-## Phases P9–P11 — after the code (S9–S11) ⬜
+## Phases P9–P11 — after the code (session D) ⬜
 P9: one script per figure and table, plus PROVENANCE.md and release cleanup. P10: `main.tex` edits from REVISION_CHANGES_PLAN §3. P11: rebuttal.tex responses, latexdiff, build check.
 
 ---
