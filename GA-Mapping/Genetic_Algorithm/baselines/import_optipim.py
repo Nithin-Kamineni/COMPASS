@@ -308,6 +308,12 @@ def import_dir(log_root: str, level: str, arch_json: str, out_jsonl: str,
             continue
         res = parse_log(log.read_text())
         mlir = mlir_file
+        if res.status == "error" and "linalg.depthwise_conv_2d" in mlir.read_text():
+            rows.append({"model": model, "layer": mlir.name, "level": level, "mode": res.mode,
+                         "status": "unsupported",
+                         "note": "OptiPIM has no depthwise convolution (it reads conv_2d_nchw_fchw, "
+                                 "matmul, batch_matmul only)"})
+            continue
         try:
             rows.append(score(res, str(mlir), arch_json, substrate, chip_pes))
         except Exception as e:  # recorded, never dropped
