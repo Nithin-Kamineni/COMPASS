@@ -111,7 +111,8 @@ def run_one(mlir: Path, num_pus: int, arch_path: Path, knobs_path: Path,
                            timeout=timeout_s)
         text, rc = p.stdout + "\n[STDERR]\n" + p.stderr, p.returncode
     except subprocess.TimeoutExpired as e:
-        text = (e.stdout or "") if isinstance(e.stdout, str) else ""
+        out = e.stdout or b""
+        text = out.decode(errors="replace") if isinstance(out, bytes) else out
         text += "\n[TIMEOUT]\n"
         rc = -9
     return "COMMAND: " + " ".join(cmd) + "\n" + text, time.time() - t0, rc
@@ -153,11 +154,18 @@ def main(argv=None) -> int:
 
     for model, mlir in mine:
         log = out / model / (mlir.stem + ".log")
-        if log.exists() and "[DONE]" in log.read_text():
-            continue
-        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
-            text, secs, rc = run_one(mlir, args.num_pus, arch_path, knobs_path,
-                                     Path(td), args.timeout, args.mode)
+        if log.exists():
+            old = log.read_text()
+            same = (f"NUM_PUS: {args.num_pus}\n" in old and f"MODE: {args.mode}\n" in old
+                    and "[DONE]" in old and "RC: -9\n" not in old)
+            if same:
+                continue                   # resume: same settings, finished, not timed out
+        try:
+            with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as td:
+                text, secs, rc = run_one(mlir, args.num_pus, arch_path, knobs_path,
+                                         Path(td), args.timeout, args.mode)
+        except Exception as e:             # recorded per layer, never ends the shard
+            text, secs, rc = f"[RUNNER ERROR] {type(e).__name__}: {e}\n", 0.0, -1
         log.parent.mkdir(parents=True, exist_ok=True)
         tmp = log.with_suffix(".log.tmp")
         tmp.write_text(f"MODEL: {model}\nLAYER: {mlir.name}\nLEVEL: {args.level}\n"

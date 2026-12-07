@@ -57,7 +57,7 @@ class TestParse(unittest.TestCase):
     def test_failures_are_recorded(self):
         self.assertEqual(imp.parse_log("MODEL: m\nRC: -9\n[TIMEOUT]\n").status, "timeout")
         self.assertEqual(imp.parse_log("Skipping this run, expected behavior.\n").status,
-                         "infeasible")
+                         "no_optimal")
         self.assertEqual(imp.parse_log("garbage").status, "error")
 
 
@@ -170,9 +170,6 @@ class TestGenome(unittest.TestCase):
         self.assertEqual(imp.score(res, str(CONV), ARCH)["status"], "error")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class TestTraceImport(unittest.TestCase):
     HEUR = Path("/blue/rewetz/vkamineni/Projects/ESO/Baselines/OptiPIM/baseline_mappings")
@@ -203,3 +200,30 @@ class TestTraceImport(unittest.TestCase):
         self.assertEqual([t[1] for t in r.triples], [1, 4, 28, 4, 1, 3, 3])
         for t, b in zip(r.triples, [1, 128, 28, 28, 128, 3, 3]):
             self.assertEqual(t[0] * t[1] * t[2], b)
+
+
+class TestBankRuleWithCombs(unittest.TestCase):
+    def test_column_height_is_bank_level_for_any_comb(self):
+        """H (and so v, intra_bits) comes from OptiPIM's own bank-level column (review B1)."""
+        t = [(1, 1, 1), (1, 256, 1), (2, 8, 2), (1, 1, 1), (1, 1, 16), (1, 1, 3), (1, 1, 1)]
+        combs = {"Conv2D_P": 1, "Conv2D_R": 3, "Conv2D_Q": 3, "Conv2D_S": 3}
+        r = imp.parse_log(fake_conv_log(t, combs, level="bank"))
+        want_h = imp.column_rows("conv2d", t, 16, imp.coeff_map_for(t, combs))
+        sm = imp.bank_to_subarray(r, 240, 256, 16)
+        self.assertEqual(sm.column_rows, want_h)
+        cols = math.prod(x[1] for x in sm.triples)
+        self.assertEqual(sm.intra_bits, (want_h - 240) * cols * sm.compute_pes)
+        self.assertFalse(sm.indexing_preserved)       # comb 1 coefficient moves with L2
+
+    def test_negative_exponent_and_mode_parsed(self):
+        t = [(1, 1, 1), (8, 4, 4), (7, 2, 2), (2, 7, 2), (16, 1, 8), (1, 1, 3), (1, 3, 1)]
+        combs = {"Conv2D_P": 3, "Conv2D_R": 3, "Conv2D_Q": 3, "Conv2D_S": 3}
+        text = fake_conv_log(t, combs).replace("NUM_PUS: 65536", "NUM_PUS: 65536\nMODE: asic")
+        text = text.replace("\t\tNumMulCol: 12", "\t\tNumMulCol: 12\n \t\tnumOutSys: 5.000000e-01")
+        r = imp.parse_log(text)
+        self.assertEqual(r.mode, "asic")
+        self.assertEqual(r.perf["numOutSys"], 0.5)
+
+
+if __name__ == "__main__":
+    unittest.main()

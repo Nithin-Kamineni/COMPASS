@@ -22,7 +22,8 @@ Bank -> subarray conversion rule (stated in Baseline-Papers/OptiPIM/GUIDE.md):
 Comb (indexing) order: OptiPIM prints Conv2D_P, Conv2D_R, Conv2D_Q, Conv2D_S.
 Our genome stores four comb genes that ``coefficients.conv2d_coeff_triples``
 applies to P, Q, R, S (in that order), so the genes are (P, Q, R, S).
-``to_genome`` checks the result against OptiPIM's printed coefficients.
+``check_coeffs`` checks OptiPIM's printed coefficient against its comb; the
+genome comb order is checked by tests/test_import_optipim.py.
 """
 from __future__ import annotations
 
@@ -56,26 +57,28 @@ class OptiPIMResult:
     real_cost: Optional[float] = None  # OptiPIM's own objective value
     seconds: Optional[float] = None
     num_pus: Optional[int] = None
+    mode: str = "optipim"
 
 
 _LEVEL_HDR = re.compile(r"^\s*\[Level (\d)")
-_KV = re.compile(r"^\s*([A-Za-z_0-9]+):\s*(-?[0-9.eE+]+)\s*$")
+_KV = re.compile(r"^\s*([A-Za-z_0-9]+):\s*(-?[0-9.]+(?:[eE][-+]?[0-9]+)?)\s*$")
 
 
 def parse_log(text: str) -> OptiPIMResult:
     """Parse one ``optipim_run`` log (header lines + pim-opt stdout)."""
-    hdr = dict(re.findall(r"^(MODEL|LAYER|LEVEL|NUM_PUS|RC|SECONDS): (.*)$", text, re.M))
+    hdr = dict(re.findall(r"^(MODEL|LAYER|LEVEL|NUM_PUS|MODE|RC|SECONDS): (.*)$", text, re.M))
     res = OptiPIMResult(model=hdr.get("MODEL", ""), layer=hdr.get("LAYER", ""),
                         level=hdr.get("LEVEL", ""), status="error")
     if "SECONDS" in hdr:
         res.seconds = float(hdr["SECONDS"])
     if "NUM_PUS" in hdr:
         res.num_pus = int(hdr["NUM_PUS"])
+    res.mode = hdr.get("MODE", "optipim")
     if "[OPTIMIZED OPERATOR RESULTS]" not in text:
         if "[TIMEOUT]" in text:
             res.status = "timeout"
         elif "Skipping this run" in text or "IIS written" in text:
-            res.status = "infeasible"    # Gurobi status != OPTIMAL (incl. its 400 s limit)
+            res.status = "no_optimal"    # Gurobi status != OPTIMAL: infeasible OR its 400 s limit
         return res
     body = text.split("[OPTIMIZED OPERATOR RESULTS]", 1)[1]
     if "[ERROR]" in body:
@@ -161,6 +164,7 @@ class SubarrayMapping:
     capacity_pes: int                     # compute_pes * v
     column_rows: int                      # H = (in + fil + out) * dataWidth
     intra_bits: int                       # inter-subarray copy bits per inference
+    indexing_preserved: bool = True       # same level-0 coefficients after the split
 
 
 def column_rows(kernel: str, triples, data_width: int, coeffs: Dict[str, int],
@@ -190,11 +194,15 @@ def bank_to_subarray(res: OptiPIMResult, sub_rows: int, sub_cols: int,
     triples = [(a2 * b, a, a0) for a2, a, b, a0 in zip(l2, kept, moved, l0)]
     pes = math.prod(t[0] for t in triples)
     cols = math.prod(kept)
-    cm = coeff_map_for(triples, res.combs) if res.kernel == "conv2d" else {}
-    h = column_rows(res.kernel, triples, data_width, cm)
+    # H is the bank-level column (rule 2): computed on OptiPIM's own triples and
+    # indexing. The column split only moves level-1 factors to level 2, which
+    # does not change the per-column data in the rule.
+    cm = coeff_map_for(res.triples, res.combs) if res.kernel == "conv2d" else {}
+    h = column_rows(res.kernel, res.triples, data_width, cm)
     v = max(1, math.ceil(h / sub_rows))
     intra = (h - sub_rows) * cols * pes if v > 1 else 0
-    return SubarrayMapping(triples, pes, v, pes * v, h, intra)
+    same = (cm == coeff_map_for(triples, res.combs)) if res.kernel == "conv2d" else True
+    return SubarrayMapping(triples, pes, v, pes * v, h, intra, same)
 
 
 def to_genome(spec, triples: Sequence[Tuple[int, int, int]],
@@ -252,10 +260,13 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, framework: str = "
     from ..milp_analytical import (compute_conv2d_analytical, compute_gemm_analytical,
                                    pum_milp_objective)
     rec = {"model": res.model, "layer": res.layer, "level": res.level,
-           "status": res.status, "optipim_seconds": res.seconds,
+           "mode": res.mode, "num_pus": res.num_pus, "status": res.status, "optipim_seconds": res.seconds,
            "optipim_real_cost": res.real_cost}
     if res.status != "ok":
-        rec["note"] = "no feasible solution from OptiPIM"
+        rec["note"] = {"no_optimal": "OptiPIM/Gurobi returned no optimal solution "
+                                     "(infeasible or its 400 s limit)",
+                       "timeout": "pim-opt exceeded our wall-clock cap",
+                       }.get(res.status, "OptiPIM output missing or malformed")
         return rec
     arch = json.loads(Path(arch_json).read_text())
     spec = apply_arch_from_file(load_problem_mlir(mlir_path), arch_json, framework)
@@ -277,7 +288,8 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, framework: str = "
     rec.update(genome=genome, triples=[list(t) for t in sm.triples],
                compute_pes=sm.compute_pes, vertical_spread=sm.vertical_spread,
                capacity_pes=sm.capacity_pes, column_rows=sm.column_rows,
-               intra_bits=sm.intra_bits, feasible_in_our_model=fit < 1e18)
+               intra_bits=sm.intra_bits, indexing_preserved=sm.indexing_preserved,
+               feasible_in_our_model=fit < 1e18)
     if chip_pes is not None:
         rec["fits_chip"] = sm.capacity_pes <= chip_pes
     a = spec_to_arch_analytical(spec)
@@ -298,9 +310,14 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, framework: str = "
 def import_dir(log_root: str, level: str, arch_json: str, out_jsonl: str,
                framework: str = "magic", chip_pes: Optional[int] = None) -> int:
     """Score every log under <log_root>/<level>/<model>/*.log into one JSONL file."""
-    from .optipim_run import GA_ROOT
+    from .optipim_run import GA_ROOT, MODELS, all_layers
     rows = []
-    for log in sorted(Path(log_root, level).glob("*/*.log")):
+    for model, mlir_file in all_layers(MODELS):
+        log = Path(log_root, level, model, mlir_file.stem + ".log")
+        if not log.exists():
+            rows.append({"model": model, "layer": mlir_file.name, "level": level,
+                         "status": "missing", "note": "no log (shard not run or killed)"})
+            continue
         res = parse_log(log.read_text())
         mlir = GA_ROOT / "nn_models" / res.model / "single_layers" / "65536banks" / res.layer
         try:
