@@ -101,8 +101,8 @@ def _run_ga_energy_once(
     spec,
     cfg: GAConfig,
     arch: ArchAnalytical,
-    in_loading_weight: float = 1.0,
-    out_trans_weight: float = 1.0,
+    in_loading_weight: float = 3.98,
+    out_trans_weight: float = 3.98,
 ) -> Tuple[Optional[List[int]], Optional[float], Optional[float]]:
     """
     Run one GA pass with alpha=0 (pure energy).
@@ -175,8 +175,8 @@ def run_energy_with_restarts(
     cfg: GAConfig,
     arch: ArchAnalytical,
     restarts: int,
-    in_loading_weight: float = 1.0,
-    out_trans_weight: float = 1.0,
+    in_loading_weight: float = 3.98,
+    out_trans_weight: float = 3.98,
 ) -> Tuple[Optional[List[int]], Optional[float], Optional[float]]:
     """Run GA `restarts` times; return the (genome, energy, latency) of the best restart."""
     best_energy: float = float("inf")
@@ -295,15 +295,14 @@ def run_one_layer(
     print(f"Mapping saved   : {group_path}")
 
     # ---------- Compute MILP snapshot for analytics ----------
-    if spec.kernel == "conv2d":
-        _k, _loops, _ptags, _dims, coeff_map = parse_trace_to_layout_inputs(trace)
-        snap = compute_conv2d_analytical(triples, arch, coeff_map)
-    else:
-        snap = compute_gemm_analytical(triples, arch)
+    from Genetic_Algorithm.ga_optimizer import evaluate_full as _ef
+    from Genetic_Algorithm.milp_analytical import snapshot_from_counts as _sfc
+    _ev = _ef(spec, best_genome)
+    snap = _sfc(_ev.counts, spec.hw)
 
-    breakdown = compute_energy_breakdown(snap, spec,
-                                         in_loading_weight=in_loading_weight,
-                                         out_trans_weight=out_trans_weight)
+    _b = _ev.breakdown
+    breakdown = {"input_energy": _b.e_in, "output_energy": _b.e_out, "mul_energy": _b.e_mul,
+                 "red_energy": _b.e_red, "total_energy": _b.total, "cost": _b.as_dict()}
     energy_check = breakdown["total_energy"]
 
     # ---------- Write Group{N}_analytics.json ----------
@@ -341,6 +340,7 @@ def run_one_layer(
         "output_energy": breakdown["output_energy"],
         "mul_energy": breakdown["mul_energy"],
         "red_energy": breakdown["red_energy"],
+        "cost": breakdown["cost"],
     }
 
     analytics_path = os.path.join(result_dir, f"Group{group_idx}_analytics.json")
