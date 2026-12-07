@@ -189,7 +189,7 @@ def test_buffer_charges_unique_bits_on_host_link():
     h = hw(input_buffer=True)
     b = cm.evaluate(c, h)
     assert c.unique_in_bits == 8 * 2 * 2 * 16
-    assert b.e_in == pytest.approx(c.unique_in_bits * 4.0 + c.bits_in * (1.0 + 0.5))
+    assert b.e_in == pytest.approx(c.unique_in_bits * (4.0 - 1.0) + c.bits_in * (1.0 + 0.5))
     assert cm.evaluate(c, hw(input_buffer=False)).e_in > b.e_in
 
 

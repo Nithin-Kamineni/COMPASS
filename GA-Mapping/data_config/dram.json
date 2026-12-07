@@ -1,6 +1,5 @@
 {
-  "_doc": "Units: pJ, ns, bits. Every value and its citation: dram.sources.md. Legacy keys (numRowMag..interPETransLat) are kept only for pre-rev1 scripts.",
-  "_provisional": true,
+  "_doc": "Units: pJ, ns, bits. Every value and its citation: dram.sources.md (section 7 lists the values used here). Legacy keys after 'substrates' are kept only for pre-rev1 scripts.",
   "dataWidth": 16,
   "numRowPhysical": 256,
   "numRow": 240,
@@ -12,27 +11,26 @@
     "pesPerBank": 4096
   },
   "io": {
-    "chBW_bits_per_ns": 256,
-    "E_data_pJ_per_bit": 3.98
+    "E_data_pJ_per_bit": 3.98,
+    "E_local_pJ_per_bit": 1.62,
+    "chBW_bits_per_ns": 409.6
   },
   "substrates": {
     "magic": {
       "E_mul_pJ": 3013.34,
       "E_add_pJ": 188.33,
-      "L_mul_ns": 48411,
-      "L_add_ns": 2187,
-      "E_local_pJ_per_bit": 0.0,
-      "E_array_write_pJ_per_bit": 0.0,
+      "L_mul_ns": 48411.0,
+      "L_add_ns": 2187.0,
+      "E_array_write_pJ_per_bit": 0.0238,
       "concurrentPEsPerBank": 4096
     },
     "majority": {
       "E_mul_pJ": 3920.896,
       "E_add_pJ": 184.94,
-      "L_mul_ns": 48411,
-      "L_add_ns": 2187,
-      "E_local_pJ_per_bit": 0.0,
+      "L_mul_ns": 48411.0,
+      "L_add_ns": 2187.0,
       "E_array_write_pJ_per_bit": 0.0,
-      "concurrentPEsPerBank": 4096
+      "concurrentPEsPerBank": 32
     }
   },
   "numCol": 256,

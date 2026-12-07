@@ -57,7 +57,7 @@ class Hardware:
     l_mul: float                 # ns per multiply sequence
     l_add: float                 # ns per add sequence
     e_host_bit: float            # E_data, pJ/bit host <-> memory (A5: 3.98, HBM2 I/O)
-    e_local_bit: float           # pJ/bit bank buffer <-> PE (on-die movement inside the bank)
+    e_local_bit: float           # pJ/bit bank buffer <-> PE (the bank-internal part of E_data)
     e_array_write_bit: float     # pJ/bit to write a value into a PE row (ReRAM SET/RESET, DRAM write)
     ch_bw: float                 # bits/ns per channel
     input_buffer: bool = False   # D6: one input buffer per bank (DRAM) / tile (ReRAM)
@@ -100,7 +100,7 @@ def load_hardware(path: str, substrate: str, num_row: Optional[int] = None,
         l_mul=float(s["L_mul_ns"]),
         l_add=float(s["L_add_ns"]),
         e_host_bit=float(d["io"]["E_data_pJ_per_bit"]),  # E_data (A5)
-        e_local_bit=float(s["E_local_pJ_per_bit"]),
+        e_local_bit=float(d["io"]["E_local_pJ_per_bit"]),
         e_array_write_bit=float(s["E_array_write_pJ_per_bit"]),
         ch_bw=float(d["io"]["chBW_bits_per_ns"]),
         input_buffer=bool(d.get("inputBuffer", False)),
@@ -285,8 +285,13 @@ class Breakdown:
 def _move_energy(bits_replicated: int, bits_unique: int, hw: Hardware) -> float:
     """Host -> PEs. Without the buffer every replicated copy crosses the host link; with the
     bank/tile input buffer (D6) unique bits cross it once and copies are made in the bank."""
+    # E_data (3.98 pJ/bit) is the whole HBM2 access: activation + on-die movement + I/O
+    # [OCONNOR17]. With the buffer, a unique bit pays the part up to the bank buffer
+    # (E_data - E_local) once and each copy pays the bank-internal part E_local, so with no
+    # replication both cases cost the same.
     if hw.input_buffer:
-        return bits_unique * hw.e_host_bit + bits_replicated * (hw.e_local_bit + hw.e_array_write_bit)
+        return (bits_unique * (hw.e_host_bit - hw.e_local_bit)
+                + bits_replicated * (hw.e_local_bit + hw.e_array_write_bit))
     return bits_replicated * (hw.e_host_bit + hw.e_array_write_bit)
 
 
@@ -298,7 +303,7 @@ def evaluate(c: LayerCounts, hw: Hardware, *, intra_bits: int = 0, e_intra_bit: 
     e_in = _move_energy(c.bits_in, c.unique_in_bits, hw)
     # Outputs (all column partial sums) are read out of the PEs and sent to the host,
     # which finishes cross-column / cross-PE reductions.
-    e_out = c.bits_out * (hw.e_host_bit + (hw.e_local_bit if hw.input_buffer else 0.0))
+    e_out = c.bits_out * hw.e_host_bit
     e_mul = float(c.n_mult) * c.n_pe * hw.e_mul
     e_red = float(c.n_red) * c.n_pe * hw.e_add
     e_intra = float(intra_bits) * e_intra_bit
