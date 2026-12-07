@@ -114,7 +114,7 @@ What it does give, step by step:
 - **Worked example (OptiPIM §7.4, Fig 12(c), ResNet-50 Conv12, K=128, P=Q=28, C=128, R=S=3, stride 2):** Level 2 (PIM units) K=32. Level 1 (columns) K=4, P=28, Q=4. Level 0 (time) Q=7, C=128, R=3, S=3. Costs: input loading 3,784,704; computation 49,536; output reduction 14.
 - **Mismatch inside OptiPIM:** §7.4 text says Heur spreads filters over banks and columns "in the order of N, K, R, and S, without interleaving". Fig 12(c) instead puts K, P and Q at the spatial levels and R, S in time. Re-implement from §6.4.1 and check against Fig 12(c).
 - **OptiPIM's hardware is not this paper's hardware.** OptiPIM uses HBM2E: 32 banks/channel, 16 channels/stack, 1 kB rows, 256-bit DQ, 2 banks per NBU, 500 GB/s to host, FP16 (OptiPIM §6.2, Table 2).
-- COMPASS `main.tex` (Baseline Mappings, "Weight-Parallel Heuristic") follows OptiPIM §6.4.1 wording, with "banks" replaced by "subarrays".
+- COMPASS `main.tex` (Baseline Mappings, "Weight-Parallel Heuristic") follows OptiPIM §6.4.1 wording. Only its convolution sentence changes "across different banks" to "across subarrays".
 
 ### C. Hardware parameters given in this paper
 | Item | Value | Where |
