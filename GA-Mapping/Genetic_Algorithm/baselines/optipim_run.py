@@ -24,6 +24,7 @@ Usage (one shard of the layer list; see submit_optipim.sh):
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -154,9 +155,11 @@ def main(argv=None) -> int:
 
     for model, mlir in mine:
         log = out / model / (mlir.stem + ".log")
+        digest = hashlib.sha1(mlir.read_bytes() + json.dumps(arch, sort_keys=True).encode()).hexdigest()
         if log.exists():
             old = log.read_text()
             same = (f"NUM_PUS: {args.num_pus}\n" in old and f"MODE: {args.mode}\n" in old
+                    and f"INPUT_SHA1: {digest}\n" in old
                     and "[DONE]" in old and "RC: -9\n" not in old)
             if same:
                 continue                   # resume: same settings, finished, not timed out
@@ -169,7 +172,7 @@ def main(argv=None) -> int:
         log.parent.mkdir(parents=True, exist_ok=True)
         tmp = log.with_suffix(".log.tmp")
         tmp.write_text(f"MODEL: {model}\nLAYER: {mlir.name}\nLEVEL: {args.level}\n"
-                       f"NUM_PUS: {args.num_pus}\nMODE: {args.mode}\nRC: {rc}\nSECONDS: {secs:.2f}\n"
+                       f"NUM_PUS: {args.num_pus}\nMODE: {args.mode}\nINPUT_SHA1: {digest}\nRC: {rc}\nSECONDS: {secs:.2f}\n"
                        + text + "\n[DONE]\n")
         os.replace(tmp, log)
         print(f"{model} {mlir.name} rc={rc} {secs:.1f}s", flush=True)

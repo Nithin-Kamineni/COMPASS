@@ -20,6 +20,13 @@ CONV = GA_ROOT / "nn_models/resnet50/single_layers/65536banks/layerinfo.resnet50
 FC = GA_ROOT / "nn_models/alexnet/single_layers/65536banks"
 
 
+def fake_layer(triples, substrate="majority"):
+    """A conv layer whose loop bounds are the products of ``triples`` (stride 1)."""
+    from Genetic_Algorithm.ga_optimizer import ProblemSpec
+    spec = ProblemSpec(kernel="conv2d", problem=[a * b * c for a, b, c in triples], num_banks=1)
+    return apply_arch_from_file(spec, ARCH, substrate)
+
+
 def fake_conv_log(triples, combs, level="subarray", layer="x.mlir", model="m"):
     """A log in the exact print format of OptiPIM's printConv2DMILPResult."""
     names = ["Level 0 (Inner Most)", "Level 1", "Level 2 (Outter Most)"]
@@ -83,7 +90,7 @@ class TestConversion(unittest.TestCase):
     def test_bank_to_subarray_preserves_loop_bounds(self):
         t = [(1, 1, 1), (4, 32, 1), (14, 2, 1), (14, 2, 1), (128, 1, 1), (1, 1, 3), (1, 1, 3)]
         combs = {"Conv2D_P": 3, "Conv2D_R": 3, "Conv2D_Q": 3, "Conv2D_S": 3}
-        sm = imp.bank_to_subarray(self._bank_result(t, combs), 240, 256, 16)
+        sm = imp.bank_to_subarray(self._bank_result(t, combs), fake_layer(t), 240, 256)
         for a, b in zip(t, sm.triples):
             self.assertEqual(a[0] * a[1] * a[2], b[0] * b[1] * b[2])
             self.assertEqual(a[2], b[2])                   # temporal level unchanged
@@ -94,7 +101,7 @@ class TestConversion(unittest.TestCase):
         # L0 holds 9 filter taps x 16 channels: far more than 240 rows at 16 bits.
         t = [(1, 1, 1), (8, 8, 1), (7, 4, 1), (7, 4, 1), (8, 1, 16), (1, 1, 3), (1, 1, 3)]
         combs = {"Conv2D_P": 3, "Conv2D_R": 3, "Conv2D_Q": 3, "Conv2D_S": 3}
-        sm = imp.bank_to_subarray(self._bank_result(t, combs), 240, 256, 16)
+        sm = imp.bank_to_subarray(self._bank_result(t, combs), fake_layer(t), 240, 256)
         self.assertGreater(sm.column_rows, 240)
         self.assertEqual(sm.vertical_spread, math.ceil(sm.column_rows / 240))
         self.assertEqual(sm.capacity_pes, sm.compute_pes * sm.vertical_spread)
@@ -104,7 +111,7 @@ class TestConversion(unittest.TestCase):
     def test_no_charge_when_column_fits(self):
         t = [(1, 1, 1), (64, 2, 1), (14, 2, 1), (14, 2, 1), (128, 1, 1), (3, 1, 1), (3, 1, 1)]
         combs = {"Conv2D_P": 3, "Conv2D_R": 3, "Conv2D_Q": 3, "Conv2D_S": 3}
-        sm = imp.bank_to_subarray(self._bank_result(t, combs), 240, 256, 16)
+        sm = imp.bank_to_subarray(self._bank_result(t, combs), fake_layer(t), 240, 256)
         self.assertEqual(sm.vertical_spread, 1)
         self.assertEqual(sm.intra_bits, 0)
 
@@ -143,20 +150,15 @@ class TestGenome(unittest.TestCase):
             res = imp.parse_log(fake_conv_log(triples, combs, layer=CONV.name, model="resnet50"))
             rec = imp.score(res, str(CONV), ARCH, "magic")
             self.assertEqual(rec["genome"], g)
+            self.assertTrue(rec["coeffs_match"])
             self.assertTrue(rec["feasible_in_our_model"])
-            # energy_all == the GA's ALL objective on the same mapping (knobs.json weights)
-            from Genetic_Algorithm.milp_analytical import compute_conv2d_analytical, pum_milp_objective
-            from Genetic_Algorithm.ga_optimizer import spec_to_arch_analytical
-            from Genetic_Algorithm.trace_simdram import build_conv2d_trace, parse_trace_to_layout_inputs
-            a = spec_to_arch_analytical(self.spec)
-            cm = parse_trace_to_layout_inputs(build_conv2d_trace(
-                self.spec.problem, self.spec.dilation, self.spec.stride, triples, gc))[4]
-            knobs = json.loads((GA_ROOT / "data_config" / "knobs.json").read_text())
-            want = pum_milp_objective(compute_conv2d_analytical(triples, a, cm), a.mul_energy,
-                                      a.add_energy, data_width=a.data_width,
-                                      out_trans_weight=knobs["outTransWeight"],
-                                      in_loading_weight=knobs["inLoadingWeight"])
-            self.assertEqual(rec["energy_all"], want)
+            # The importer's energy is the cost model's energy of the same genome, i.e. the
+            # number our GA optimizes (evaluate_full -> cost_model.evaluate).
+            from Genetic_Algorithm.ga_optimizer import evaluate_full
+            ev = evaluate_full(self.spec, g)
+            self.assertEqual(rec["energy_pj"], ev.breakdown.total)
+            self.assertEqual(rec["latency_ns"], ev.breakdown.latency)
+            self.assertEqual(rec["breakdown"]["e_intra"], 0.0)
             self.assertTrue(rec["coeffs_match"])
             checked += 1
             if checked == 5:
@@ -208,8 +210,9 @@ class TestBankRuleWithCombs(unittest.TestCase):
         t = [(1, 1, 1), (1, 256, 1), (2, 8, 2), (1, 1, 1), (1, 1, 16), (1, 1, 3), (1, 1, 1)]
         combs = {"Conv2D_P": 1, "Conv2D_R": 3, "Conv2D_Q": 3, "Conv2D_S": 3}
         r = imp.parse_log(fake_conv_log(t, combs, level="bank"))
-        want_h = imp.column_rows("conv2d", t, 16, imp.coeff_map_for(t, combs))
-        sm = imp.bank_to_subarray(r, 240, 256, 16)
+        layer = fake_layer(t)
+        want_h = imp.counts_for(r, t, layer).rows_needed      # on the bank-level triples
+        sm = imp.bank_to_subarray(r, layer, 240, 256)
         self.assertEqual(sm.column_rows, want_h)
         cols = math.prod(x[1] for x in sm.triples)
         self.assertEqual(sm.intra_bits, (want_h - 240) * cols * sm.compute_pes)

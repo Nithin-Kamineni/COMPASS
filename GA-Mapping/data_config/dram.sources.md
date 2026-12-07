@@ -174,3 +174,12 @@ Inconsistency inside dram.json: the SIM-DRAM **latencies** use OptiPIM's 7n^2+1 
 | `substrates.magic.E_array_write_pJ_per_bit` | 0.0238 | ReRAM SET energy 23.8 fJ (Section 4). |
 | `E_mul_pJ`, `E_add_pJ` (both substrates) | 3013.34 / 188.33 (MAGIC), 3920.896 / 184.94 (SIM-DRAM) | **Unchanged legacy values.** SIM-DRAM = SIMDRAM Table 5 command counts x 1.4336 (unit unverified); MAGIC not reproduced (open items 1-2). Kept until the authors decide. |
 | `L_mul_ns`, `L_add_ns` | 48411 / 2187 | **Unchanged legacy values** (OptiPIM preset: (7n^2+1) x 27 and (5n+1) x 27 cycles of 1 ns). SIMDRAM Table 5 x 49 ns would give 134015 / 6321 ns (open item 4). |
+
+## 8. Inter-subarray copy energy (session B, 2026-12-07)
+
+Used only to score converted bank-level baseline mappings (OptiPIM, its HEUR traces): the rows of a bank-level column that lie outside the compute subarray are copied into it once per inference (Baseline-Papers/OptiPIM/GUIDE.md, rule 2). Our own mappings have `intra_bits = 0`.
+
+| dram.json key | Value | Source / status |
+|---|---|---|
+| `substrates.majority.E_intra_pJ_per_bit` | 1.3733 | Derived from D10: LISA-RISC copy of one 8 KB row between adjacent subarrays (1 hop) = 0.09 uJ ([LISA] Table 1); 0.09e6 pJ / 65,536 bits. |
+| `substrates.magic.E_intra_pJ_per_bit` | 0.0238 | **Lower bound.** Only the write of the destination cell (E_set 23.8 fJ, M4). The read of the source crossbar row and the tile-bus transfer have no published per-bit energy (M7/M8 give power only), so they are not charged. |

@@ -22,7 +22,8 @@
       "L_mul_ns": 48411.0,
       "L_add_ns": 2187.0,
       "E_array_write_pJ_per_bit": 0.0238,
-      "concurrentPEsPerBank": 4096
+      "concurrentPEsPerBank": 4096,
+      "E_intra_pJ_per_bit": 0.0238
     },
     "majority": {
       "E_mul_pJ": 3920.896,
@@ -30,7 +31,8 @@
       "L_mul_ns": 48411.0,
       "L_add_ns": 2187.0,
       "E_array_write_pJ_per_bit": 0.0,
-      "concurrentPEsPerBank": 32
+      "concurrentPEsPerBank": 32,
+      "E_intra_pJ_per_bit": 1.3733
     }
   },
   "numCol": 256,

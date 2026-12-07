@@ -167,26 +167,25 @@ class SubarrayMapping:
     indexing_preserved: bool = True       # same level-0 coefficients after the split
 
 
-def column_rows(kernel: str, triples, data_width: int, coeffs: Dict[str, int],
-                stride=(1, 1), dilation=(1, 1)) -> int:
-    """H = (in + fil + out) * dataWidth for the per-column data of one mapping.
-
-    Uses the same counting as our analytical model (milp_analytical), so the
-    row check matches the one our GA applies.
-    """
-    from ..milp_analytical import (ArchAnalytical, compute_conv2d_analytical,
-                                   compute_gemm_analytical)
-    arch = ArchAnalytical(num_row=1, num_col=1, sys_bandwidth=1, data_width=data_width,
-                          row_act=0, mul_lat=0, add_lat=0, mul_energy=0, add_energy=0)
-    if kernel == "conv2d":
-        snap = compute_conv2d_analytical(triples, arch, coeffs)
-    else:
-        snap = compute_gemm_analytical(triples, arch)
-    return (snap.tmpnum_in_col + snap.tmpnum_fil_col + snap.tmpnum_out_col) * data_width
+def genome_combs(res: "OptiPIMResult") -> Optional[List[int]]:
+    """Comb genes in genome order (P, Q, R, S); None for GEMM."""
+    if res.kernel != "conv2d":
+        return None
+    return [res.combs[n] for n in GENOME_COMB_ORDER]
 
 
-def bank_to_subarray(res: OptiPIMResult, sub_rows: int, sub_cols: int,
-                     data_width: int) -> SubarrayMapping:
+def counts_for(res: "OptiPIMResult", triples, layer) -> "object":
+    """Our cost model's counts (cost_model.layer_counts) for a mapping of ``layer``
+    (a ProblemSpec: problem, stride, dilation, depthwise, data width)."""
+    from .. import cost_model as cm
+    return cm.layer_counts(layer.kernel, layer.problem, triples, genome_combs(res),
+                           stride=layer.stride, dilation=layer.dilation,
+                           data_width=layer.hw.data_width, depthwise=layer.depthwise,
+                           operands_are_activations=layer.operands_are_activations)
+
+
+def bank_to_subarray(res: OptiPIMResult, layer, sub_rows: int, sub_cols: int) -> SubarrayMapping:
+    """Apply the bank -> subarray rule (module docstring) to one bank-level mapping."""
     l2 = [t[0] for t in res.triples]
     l1 = [t[1] for t in res.triples]
     l0 = [t[2] for t in res.triples]
@@ -194,14 +193,14 @@ def bank_to_subarray(res: OptiPIMResult, sub_rows: int, sub_cols: int,
     triples = [(a2 * b, a, a0) for a2, a, b, a0 in zip(l2, kept, moved, l0)]
     pes = math.prod(t[0] for t in triples)
     cols = math.prod(kept)
-    # H is the bank-level column (rule 2): computed on OptiPIM's own triples and
-    # indexing. The column split only moves level-1 factors to level 2, which
-    # does not change the per-column data in the rule.
-    cm = coeff_map_for(res.triples, res.combs) if res.kernel == "conv2d" else {}
-    h = column_rows(res.kernel, res.triples, data_width, cm)
+    # H is the bank-level column (rule 2), counted by our model on OptiPIM's own
+    # triples and indexing; the column split does not change it in the rule.
+    h = counts_for(res, res.triples, layer).rows_needed
     v = max(1, math.ceil(h / sub_rows))
     intra = (h - sub_rows) * cols * pes if v > 1 else 0
-    same = (cm == coeff_map_for(triples, res.combs)) if res.kernel == "conv2d" else True
+    same = True
+    if res.kernel == "conv2d":
+        same = coeff_map_for(res.triples, res.combs) == coeff_map_for(triples, res.combs)
     return SubarrayMapping(triples, pes, v, pes * v, h, intra, same)
 
 
@@ -242,73 +241,62 @@ def coeff_map_for(triples, combs: Dict[str, int]) -> Dict[str, int]:
 
 # ---------------------------------------------------------------- scoring
 
-def score(res: OptiPIMResult, mlir_path: str, arch_json: str, framework: str = "magic",
+def score(res: OptiPIMResult, mlir_path: str, arch_json: str, substrate: str = "majority",
           chip_pes: Optional[int] = None) -> Dict:
-    """Convert one result and score it with our model.
+    """Convert one result and score it with our cost model (``cost_model.evaluate``).
 
-    ``feasible_in_our_model`` is our GA's own legality + row check
-    (``ga_optimizer.evaluate_genome`` returns the penalty when it fails).
-    ``energy_all`` is the GA's "ALL" energy objective (``pum_milp_objective``)
-    with the I/O weights of ``data_config/knobs.json`` (3.98 = host I/O energy
-    per bit), computed without the row check, so bank-level mappings that spread
-    over v > 1 subarrays also get a value; their ``intra_bits`` is reported
-    for the cost model to charge. Session C re-scores the genomes with
-    ``cost_model.py`` once it exists.
+    ``feasible_in_our_model``: our row/column/PE constraints (``cost_model.violations``) on
+    the converted mapping, with the row check applied to the compute subarray. A bank-level
+    mapping whose column spreads over v > 1 subarrays is feasible only through the
+    inter-subarray copies of rule 2, which ``breakdown.e_intra`` charges at
+    ``substrates.<s>.E_intra_pJ_per_bit`` of dram.json.
     """
-    from ..ga_optimizer import (apply_arch_from_file, evaluate_genome,
-                                load_problem_mlir, spec_to_arch_analytical)
-    from ..milp_analytical import (compute_conv2d_analytical, compute_gemm_analytical,
-                                   pum_milp_objective)
+    from .. import cost_model as cm
+    from ..ga_optimizer import apply_arch_from_file, load_problem_mlir
     rec = {"model": res.model, "layer": res.layer, "level": res.level,
-           "mode": res.mode, "num_pus": res.num_pus, "status": res.status, "optipim_seconds": res.seconds,
-           "optipim_real_cost": res.real_cost}
+           "mode": res.mode, "num_pus": res.num_pus, "status": res.status,
+           "substrate": substrate,
+           "optipim_seconds": res.seconds, "optipim_real_cost": res.real_cost}
     if res.status != "ok":
         rec["note"] = {"no_optimal": "OptiPIM/Gurobi returned no optimal solution "
                                      "(infeasible or its 400 s limit)",
                        "timeout": "pim-opt exceeded our wall-clock cap",
                        }.get(res.status, "OptiPIM output missing or malformed")
         return rec
-    arch = json.loads(Path(arch_json).read_text())
-    spec = apply_arch_from_file(load_problem_mlir(mlir_path), arch_json, framework)
-    if len(spec.problem) != len(res.triples) or any(
-            t[0] * t[1] * t[2] != b for t, b in zip(res.triples, spec.problem)):
-        rec.update(status="error", note="OptiPIM loop bounds do not match our layer")
+    layer = apply_arch_from_file(load_problem_mlir(mlir_path), arch_json, substrate)
+    hw = layer.hw
+    if layer.kernel != res.kernel or len(layer.problem) != len(res.triples) or any(
+            t[0] * t[1] * t[2] != b for t, b in zip(res.triples, layer.problem)):
+        rec.update(status="error", note="OptiPIM loop bounds do not match our layer "
+                   "(layer file changed since OptiPIM ran, or an operator OptiPIM reads differently)")
         return rec
     rec["coeffs_match"] = check_coeffs(res)
-    dw = int(arch.get("dataWidth", 16))
     if res.level == "bank":
-        sm = bank_to_subarray(res, int(arch["numRow"]), int(arch["numCol"]), dw)
+        sm = bank_to_subarray(res, layer, hw.num_row, hw.num_col)
     else:
-        cm = coeff_map_for(res.triples, res.combs) if res.kernel == "conv2d" else {}
-        h = column_rows(res.kernel, res.triples, dw, cm)
         pes = math.prod(t[0] for t in res.triples)
+        h = counts_for(res, res.triples, layer).rows_needed
         sm = SubarrayMapping(list(res.triples), pes, 1, pes, h, 0)
-    genome = to_genome(spec, sm.triples, res.combs if res.kernel == "conv2d" else None)
-    fit, _trace, metrics, _bal = evaluate_genome(spec, genome)
+    genome = to_genome(layer, sm.triples, res.combs if res.kernel == "conv2d" else None)
+    c = counts_for(res, sm.triples, layer)
+    v = cm.violations(c, hw, chip_pes)
+    row_ok = v.row <= 0 or sm.vertical_spread > 1      # rule 2 makes the overflow legal
+    e_intra = float(json.loads(Path(arch_json).read_text())["substrates"][hw.substrate]
+                    .get("E_intra_pJ_per_bit", float("nan")))
+    b = cm.evaluate(c, hw, intra_bits=sm.intra_bits, e_intra_bit=e_intra)
     rec.update(genome=genome, triples=[list(t) for t in sm.triples],
                compute_pes=sm.compute_pes, vertical_spread=sm.vertical_spread,
                capacity_pes=sm.capacity_pes, column_rows=sm.column_rows,
                intra_bits=sm.intra_bits, indexing_preserved=sm.indexing_preserved,
-               feasible_in_our_model=fit < 1e18)
-    if chip_pes is not None:
-        rec["fits_chip"] = sm.capacity_pes <= chip_pes
-    a = spec_to_arch_analytical(spec)
-    cmap = coeff_map_for(sm.triples, res.combs) if res.kernel == "conv2d" else {}
-    snap = (compute_conv2d_analytical(sm.triples, a, cmap) if res.kernel == "conv2d"
-            else compute_gemm_analytical(sm.triples, a))
-    knobs = json.loads((Path(arch_json).parent / "knobs.json").read_text())
-    rec["energy_all"] = pum_milp_objective(
-        snap, a.mul_energy, a.add_energy, data_width=a.data_width,
-        col_mul_weight=float(knobs.get("colMulWeight", 1.0)),
-        col_add_weight=float(knobs.get("colAddWeight", 1.0)),
-        out_trans_weight=float(knobs.get("outTransWeight", 1.0)),
-        in_loading_weight=float(knobs.get("inLoadingWeight", 1.0)),
-        mapping_framework="ALL")
+               feasible_in_our_model=bool(v.pe <= 0 and v.col <= 0 and row_ok
+                                          and sm.capacity_pes <= (chip_pes or hw.max_pe)),
+               fits_one_subarray=sm.vertical_spread == 1,
+               breakdown=b.as_dict(), energy_pj=b.total, latency_ns=b.latency)
     return rec
 
 
 def import_dir(log_root: str, level: str, arch_json: str, out_jsonl: str,
-               framework: str = "magic", chip_pes: Optional[int] = None) -> int:
+               substrate: str = "majority", chip_pes: Optional[int] = None) -> int:
     """Score every log under <log_root>/<level>/<model>/*.log into one JSONL file."""
     from .optipim_run import GA_ROOT, MODELS, all_layers
     rows = []
@@ -319,9 +307,9 @@ def import_dir(log_root: str, level: str, arch_json: str, out_jsonl: str,
                          "status": "missing", "note": "no log (shard not run or killed)"})
             continue
         res = parse_log(log.read_text())
-        mlir = GA_ROOT / "nn_models" / res.model / "single_layers" / "65536banks" / res.layer
+        mlir = mlir_file
         try:
-            rows.append(score(res, str(mlir), arch_json, framework, chip_pes))
+            rows.append(score(res, str(mlir), arch_json, substrate, chip_pes))
         except Exception as e:  # recorded, never dropped
             rows.append({"model": res.model, "layer": res.layer, "level": level,
                          "status": "error", "note": f"{type(e).__name__}: {e}"})
@@ -338,11 +326,11 @@ if __name__ == "__main__":
     ap.add_argument("--level", required=True,
                     help="sub-folder of --logs: bank, subarray, asic_bank, asic_subarray")
     ap.add_argument("--arch", required=True, help="our dram.json")
-    ap.add_argument("--framework", default="magic", help="magic | majority")
+    ap.add_argument("--substrate", default="majority", help="majority (SIM-DRAM) | magic")
     ap.add_argument("--chip-pes", type=int, default=None)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    print(import_dir(a.logs, a.level, a.arch, a.out, a.framework, a.chip_pes), "records")
+    print(import_dir(a.logs, a.level, a.arch, a.out, a.substrate, a.chip_pes), "records")
 
 
 # ------------------------------------------------- OptiPIM-repo trace files
