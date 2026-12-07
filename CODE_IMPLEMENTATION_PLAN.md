@@ -30,7 +30,7 @@
 The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-07). Cluster jobs up to 600 CPU-h are pre-approved (D11), so sessions submit them without asking.
 
 ### Rules every session follows (correctness is not traded for speed)
-1. **Own worktree, branch and commits:** A and B run at the same time, so they must not share a checkout. Each session works in its own git worktree, `git worktree add ../ESO_<X> -b rev1/<X> rev1` (or re-enters it if it exists), commits after every ticked task, and merges into `rev1` only when its tests pass. Ticks and table entries go into **this file in the main checkout** (`/blue/rewetz/vkamineni/Projects/ESO/CODE_IMPLEMENTATION_PLAN.md`), so progress is visible to every session.
+1. **Own worktree, branch and commits:** A and B run at the same time, so they must not share a checkout. Each session works in its own git worktree, `git worktree add ../ESO_<X> -b rev1-<X> rev1` (a hyphen, not a slash: git refuses `rev1/<X>` because branch `rev1` exists) (or re-enters it if it exists), commits after every ticked task, and merges into `rev1` only when its tests pass. Ticks and table entries go into **this file in the main checkout** (`/blue/rewetz/vkamineni/Projects/ESO/CODE_IMPLEMENTATION_PLAN.md`), so progress is visible to every session.
 2. **Evidence for every change:** each GA or model change is measured with `bench/ga_bench.py` (or a unit test) and written into the phase's Before → After table. A change that makes results worse is reverted, not kept.
 3. **Tests before runs:** unit tests for the cost model, reuse function, knapsack and baseline converters; a one-layer smoke job (numbers checked by hand) before any sbatch array.
 4. **Reviewer coverage:** at the end, the session fills in the "Closed by" column of the coverage table below, naming the evidence (file, test or table) for each comment it addresses. Anything it could not close is listed as open, never silently dropped.
@@ -126,9 +126,9 @@ Not in the earlier plan and added now: weights-in-memory with the summed constra
 
 ## Phase P1 — Snapshot, bug fixes, benchmark (session A) ⬜
 
-- [x] Snapshot commit `d64ccae`, tag `pre-rev1`, branch `rev1` (done 2026-12-07). Session A: `git checkout -b rev1/A rev1`.
+- [x] Snapshot commit `d64ccae`, tag `pre-rev1`, branch `rev1` (done 2026-12-07). Session A: worktree `../ESO_A`, branch `rev1-A`.
 - [ ] A1: fix input reuse to match Appendix A (divide by `gcd(cP·s, cR·d)`, pass stride/dilation). Unit test with s=d=1 innermost: P0+R0−1. (`milp_analytical.py:107-110`)
-- [ ] A4: float energies (`ga_optimizer.py:481-485`). A5: remove the 3.98 knobs from energy.
+- [ ] A4: float energies (`ga_optimizer.py:481-485`). A5: the 3.98 in `knobs.json` is the **per-bit transfer energy** `E_data` (confirmed 2026-12-07: HBM2 I/O ≈ 3.9 pJ/bit; cite an HBM2 energy source, e.g. O'Connor et al., "Fine-Grained DRAM", MICRO 2017, which is `o2017fine`, already in our references.bib; check that the number appears there). **Keep the value.** Move it into `dram.json` as `E_data_pJ_per_bit: 3.98` with its source in `dram.sources.md`, and use that one value in fitness, evaluation and every baseline. The bug is that some evaluation paths (e.g. `ablation_study.py`) default to 1.0 instead of 3.98, so they score a different energy than the GA optimizes.
 - [ ] A6: depthwise conv (`groups`; EfficientNet's 162M "params" fall to about 5M) and transposed conv (U-Net) in `mlir_parser.py` and the generators.
 - [ ] A7: delete the dead code in `mutate()` (L265-294).
 - [ ] `cost_model.py` is the only place energy and latency are computed, with a breakdown `e_in, e_out, e_intra, e_mul, e_red, e_filt_once`. Wire it into `pum_milp_objective(ALL)`, `ablation_study`, `run_simulation`, and the cli JSON.

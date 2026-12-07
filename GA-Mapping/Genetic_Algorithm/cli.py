@@ -107,6 +107,22 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Do not load dram.json even if problem specifies arch",
     )
+    p.add_argument(
+        "--results-dir",
+        default="",
+        help="rev1: write one JSON per layer (+ cost breakdown, settings, git hash) under "
+        "<results-dir>/<substrate>/<mapper>__<scheduler>/<model>/; merge with tools/merge_results.py. "
+        "Empty: legacy single-JSON upsert into Mapping_Results_*/ (slow, rewrites the file per layer).",
+    )
+    p.add_argument("--factor-move", type=float, default=0.0, help="F2: P(extra factor-move mutation) per child")
+    p.add_argument("--repair", action=argparse.BooleanOptionalAction, default=True, help="F3: constraint-directed repair after mutation")
+    p.add_argument("--seeded-init", action=argparse.BooleanOptionalAction, default=True, help="F4: feasibility-seeded initial population")
+    p.add_argument("--local-search", type=int, default=0, help="F5: local-search eval budget on the best, per generation")
+    p.add_argument("--stall-generations", type=int, default=0, help="F9: stop after k generations without improvement")
+    p.add_argument("--graded-penalty", action=argparse.BooleanOptionalAction, default=True, help="F10: penalty grows with constraint violation")
+    p.add_argument("--uniform-crossover", action="store_true", help="F11: per-dimension uniform crossover")
+    p.add_argument("--input-buffer", choices=("default", "on", "off"), default="default",
+                   help="D6 bank/tile input buffer (default: dram.json inputBuffer)")
     p.add_argument("--population", type=int, default=256)
     p.add_argument("--generations", type=int, default=50)
     p.add_argument("--seed", type=int, default=0)
@@ -120,14 +136,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--mutation",
         type=float,
-        default=0.12,
+        default=0.05,
         help="Mutation rate at last generation (annealing end if --mutation-start differs)",
     )
     p.add_argument(
         "--mutation-start",
         type=float,
-        default=None,
-        help="Mutation rate at generation 0 (default: same as --mutation for constant rate)",
+        default=0.3,
+        help="Mutation rate at generation 0 (F6: linear anneal to --mutation)",
     )
     p.add_argument(
         "--mapping-framework",
@@ -143,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--immigration",
         type=float,
-        default=0.80,
+        default=0.1,
         help="Fraction of population replaced by random genomes each generation (non-elite slots)",
     )
     p.add_argument(
@@ -261,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
         "Default: run all six when arch is loaded.",
     )
     args = p.parse_args(argv)
+    if args.no_arch:
+        p.error("--no-arch is not supported since rev1: the cost model needs dram.json")
 
     # ------------------------------------------------------------------ #
     # Resolve PIM frameworks to sweep (ESO / SIMPLEX / CONE / …)         #
@@ -302,6 +320,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from .ga_optimizer import (
         GAConfig,
+        evaluate_full,
+        with_num_row,
         ProblemSpec,
         apply_arch_from_file,
         decode_genome,
@@ -314,10 +334,17 @@ def main(argv: list[str] | None = None) -> int:
     from .layout_metrics import FitnessWeights
     from .milp_analytical import (
         arch_from_dram_dict,
-        compute_conv2d_analytical,
-        compute_gemm_analytical,
         format_analytical_block,
+        snapshot_from_counts,
     )
+    import json as _json
+    import subprocess as _sp
+    import time as _time
+    try:
+        _git_hash = _sp.run(["git", "rev-parse", "HEAD"], cwd=here, capture_output=True,
+                            text=True).stdout.strip()
+    except Exception:
+        _git_hash = ""
     from .trace_simdram import parse_trace_to_layout_inputs
     from .jsonfile_saving import upsert_ga_result_json
 
@@ -335,11 +362,11 @@ def main(argv: list[str] | None = None) -> int:
     if directory:
         if not os.path.isdir(directory):
             p.error(f"--directory is not a directory: {directory}")
-        mlir_path_lst = [
-                os.path.join(directory, f)
-                for f in os.listdir(directory)
-                if f.endswith(".mlir")
-            ]
+        from .mlir_parser import layer_sort_key
+        mlir_path_lst = sorted(
+            (os.path.join(directory, f) for f in os.listdir(directory) if f.endswith(".mlir")),
+            key=layer_sort_key,
+        )
 
         if args.start_index is not None and args.end_index is not None:
             start_index = args.start_index
@@ -407,7 +434,17 @@ def main(argv: list[str] | None = None) -> int:
         tournament_k=max(1, args.tournament_k),
         elite=max(0, args.elite),
         immigration_rate=max(0.0, min(1.0, args.immigration)),
+        factor_move_rate=args.factor_move,
+        repair=args.repair,
+        seeded_init=args.seeded_init,
+        local_search_evals=args.local_search,
+        stall_generations=args.stall_generations,
+        graded_penalty=args.graded_penalty,
+        uniform_crossover=args.uniform_crossover,
     )
+    hw_overrides = None
+    if args.input_buffer != "default":
+        hw_overrides = {"input_buffer": args.input_buffer == "on"}
 
     results_log_path = args.results_log.strip() or default_results_log
     warned_skip_log = False
@@ -443,9 +480,11 @@ def main(argv: list[str] | None = None) -> int:
                     f"json={json_out_path} ==="
                 )
 
+            _t0 = _time.time()
             results = run_ga_with_restarts(
                 spec_run, cfg, weights, restarts=args.restarts, top_k=args.top_k
             )
+            _wall = _time.time() - _t0
 
             tag = f"{mlir_path} [{label}]" if label else mlir_path
 
@@ -487,19 +526,10 @@ def main(argv: list[str] | None = None) -> int:
                         )
                     print("--- trace ---")
                     print(trace, end="")
-                    spec_arch = spec_to_arch_analytical(spec_run)
-                    arch_snap = spec_arch if spec_arch is not None else arch_analytical
+                    arch_snap = spec_run.hw
                     if arch_snap is not None:
-                        triples, _combs = decode_genome(spec_run, _g)
-                        if spec_run.kernel == "conv2d":
-                            _k, _loops, _ptags, _dims, coeff_map = (
-                                parse_trace_to_layout_inputs(trace)
-                            )
-                            snap = compute_conv2d_analytical(
-                                triples, arch_snap, coeff_map
-                            )
-                        else:
-                            snap = compute_gemm_analytical(triples, arch_snap)
+                        _ev = evaluate_full(spec_run, _g)
+                        snap = snapshot_from_counts(_ev.counts, arch_snap)
 
                         if idx == 1:
                             _kp, loops, ptags, dims, coeff_map2 = (
@@ -548,6 +578,17 @@ def main(argv: list[str] | None = None) -> int:
                                 "tmpnumAllCol": int(snap.tmpnum_in_col) + int(snap.tmpnum_fil_col) + int(snap.tmpnum_out_col),
                                 "finalOutCostVar": float(snap.final_out_cost_var),
                                 "finalInCostVar": float(snap.final_in_cost_var),
+                                "genome": [int(x) for x in _g],
+                                "depthwise": bool(spec_run.depthwise),
+                                "operands_are_activations": bool(spec_run.operands_are_activations),
+                                "substrate": arch_snap.substrate,
+                                "num_row": int(arch_snap.num_row),
+                                "cost": _ev.breakdown.as_dict(),
+                                "counts": {k: v for k, v in _ev.counts.__dict__.items()},
+                                "ga": {k: v for k, v in cfg.__dict__.items()},
+                                "restarts": int(args.restarts),
+                                "wall_seconds": float(_wall),
+                                "git": _git_hash,
                             }
                             # Tag with sweep metadata
                             if extra_tags.get("fw_iter") is not None:
@@ -557,9 +598,24 @@ def main(argv: list[str] | None = None) -> int:
                                 layer_entry["mapping_framework"] = extra_tags["mfw_iter"]
                                 layer_entry["pim_framework"] = extra_tags.get("pim_framework", "")
                                 layer_entry["framework_map"] = args.framework_map
-                            upsert_ga_result_json(
-                                json_out_path, model_name, layer_entry
-                            )
+                            if args.results_dir:
+                                _dir = os.path.join(
+                                    args.results_dir, arch_snap.substrate,
+                                    f"{extra_tags.get('mfw_iter') or 'ALL'}__{extra_tags.get('pim_framework') or extra_tags.get('fw_iter') or 'ESO'}",
+                                    model_name if args.input_buffer == "default"
+                                    else f"{model_name}__buffer-{args.input_buffer}",
+                                )
+                                os.makedirs(_dir, exist_ok=True)
+                                _out = os.path.join(
+                                    _dir, f"{os.path.splitext(os.path.basename(mlir_path))[0]}.seed{args.seed}.json"
+                                )
+                                with open(_out + ".tmp", "w", encoding="utf-8") as _fh:
+                                    _json.dump({"model": model_name, **layer_entry}, _fh, indent=1)
+                                os.replace(_out + ".tmp", _out)
+                            else:
+                                upsert_ga_result_json(
+                                    json_out_path, model_name, layer_entry
+                                )
                         if args.print_analytical:
                             print("--- analytical (MILP PUM-style) ---")
                             print(
@@ -654,7 +710,7 @@ def main(argv: list[str] | None = None) -> int:
                     if not os.path.isfile(arch_path):
                         print("ERROR: --arch file not found:", arch_path, file=sys.stderr)
                         return 1
-                    spec = apply_arch_from_file(spec, arch_path, args.framework_map)
+                    spec = apply_arch_from_file(spec, arch_path, args.framework_map, hw_overrides)
                 elif spec.arch_json_path:
                     candidate = spec.arch_json_path
                     if not os.path.isabs(candidate):
@@ -662,13 +718,13 @@ def main(argv: list[str] | None = None) -> int:
                             os.path.dirname(os.path.abspath(mlir_path)), candidate
                         )
                     if os.path.isfile(candidate):
-                        spec = apply_arch_from_file(spec, candidate, args.framework_map)
+                        spec = apply_arch_from_file(spec, candidate, args.framework_map, hw_overrides)
                     elif os.path.isfile(os.path.join(repo_root, spec.arch_json_path)):
                         spec = apply_arch_from_file(
-                            spec, os.path.join(repo_root, spec.arch_json_path), args.framework_map
+                            spec, os.path.join(repo_root, spec.arch_json_path), args.framework_map, hw_overrides
                         )
                 elif os.path.isfile(default_arch):
-                    spec = apply_arch_from_file(spec, default_arch, args.framework_map)
+                    spec = apply_arch_from_file(spec, default_arch, args.framework_map, hw_overrides)
 
             arch_analytical = None
             if args.print_analytical:
@@ -693,7 +749,7 @@ def main(argv: list[str] | None = None) -> int:
                         file=sys.stderr,
                     )
                     return 1
-                arch_analytical = arch_from_dram_dict(load_arch_json(arch_path_used))
+                arch_analytical = spec_to_arch_analytical(spec)
 
             # -------------------------------------------------------------- #
             # Build sweep-job lists                                           #
@@ -715,9 +771,8 @@ def main(argv: list[str] | None = None) -> int:
                 fw_sweep_jobs = [
                     (
                         fw,
-                        replace(
-                            spec,
-                            num_row=FRAMEWORK_ROW_BASE - int(framework_offsets[fw]),
+                        with_num_row(
+                            spec, FRAMEWORK_ROW_BASE - int(framework_offsets[fw])
                         ),
                         os.path.join(
                             here, results_dir, fw,
@@ -748,7 +803,7 @@ def main(argv: list[str] | None = None) -> int:
                 for mfw in mapping_frameworks_to_run:
                     pim_fw = MAPPING_FRAMEWORK_TO_PIM[mfw]   # ESO or CONE
                     num_row_for_mfw = FRAMEWORK_ROW_BASE - int(framework_offsets[pim_fw])
-                    spec_mfw = replace(spec, num_row=num_row_for_mfw)
+                    spec_mfw = with_num_row(spec, num_row_for_mfw)
                     spec_mfw.mapping_framework = mfw          # assign mapping framework
                     mfw_sweep_jobs.append((
                         mfw,
