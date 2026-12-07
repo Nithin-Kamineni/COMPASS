@@ -22,7 +22,7 @@
 | # | Session | Type this in a new Claude session (in `ESO/`) | Start | Your action | Status |
 |---|---|---|---|---|---|
 | 1 | **A — GA + model** (P1 → P2 → P3) | `Run session A of CODE_IMPLEMENTATION_PLAN.md` | **now** | none | ⬜ |
-| 1 | **B — Baseline sources** (P4 + P5) | `Run session B of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside A | run the local paper prompt (§P4) on your PC; give a Gurobi license only if B asks | ⬜ |
+| 1 | **B — Baseline sources** (P4 + P5) | `Run session B of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside A | none (papers received; Gurobi license works) | ⬜ |
 | 2 | **C — Baselines + runs** (P6 → P7 → P8) | `Run session C of CODE_IMPLEMENTATION_PLAN.md` | when A **and** B are ✅ | pick the hardware config from its sweep table | ⬜ |
 | 3 | **D — Paper** (P9 → P10 → P11) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | when C is ✅ | don't edit on overleaf.com while D runs; review the text diff | ⬜ |
 | — | **Resume** any session that stopped or ran out of context | the same line again | anytime | none | — |
@@ -65,12 +65,7 @@ The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-
 | D7–D11 | Gurobi module; OptiPIM's repo for its baselines; you fetch paywalled PDFs; endurance report-only; ≤600 CPU-h | As recommended |
 | P5 | OptiPIM | Whichever is easier: build theirs, or re-implement in Python |
 
-### Open
-| # | Question (plain words) | Options | My recommendation |
-|---|---|---|---|
-| **D19** | **Realistic PE size for SIM-DRAM.** The paper uses 256×256 "subarrays" for both technologies. That is realistic for ReRAM crossbars (ISAAC/PUMA use 128×128) but **not for DRAM**: a real DRAM subarray has about 512 rows, and a row is 1–8 KB wide (8K–65K columns), and SIMDRAM computes across the whole row. | a) keep 256×256 for both (as in the paper) · b) MAGIC 256×256; SIM-DRAM realistic subarrays (512 rows × 8192 columns, HBM2E 1 KB page), same 8 GiB total · c) include both in the hardware sweep and decide from the results | **b**, with (a) as one row in the sweep. A reviewer who checks hardware realism (R2.1, R3.2) would flag 256×256 DRAM. Under (b) the mapper sees far more columns per PE, so the results change, which is why it must be decided before session A's P3 |
-
-### Decided (2026-12-07, continued)
+### Decided (2026-12-07, continued) — no decisions are open
 | # | Decision | Answer |
 |---|---|---|
 | D12 | BERT QKᵀ / A·V | Both operands charged as inputs every inference (all methods) |
@@ -79,6 +74,7 @@ The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-
 | D15 | INT16 accuracy | Cite published results + the bit-exactness argument |
 | D16 | Table 1 / Fig. 11 | Re-run the 16-bit configurations only; drop the 32-bit multiplication row |
 | D17 | New name | **PIMWeave** ✅ approved 2026-12-07 (still do a quick Google Scholar check) |
+| D19 | SIM-DRAM PE size | **256×256 for both**, as in the paper. A 256×256 PE is one DRAM **mat** (a tile of a subarray with its own local sense amplifiers). The realism condition is that all mats sharing a subarray row execute the same row command in **lockstep**. This holds when one layer computes at a time with the same row layout in every PE, which is our execution model. Consequence: a pipelined weight reload may only write into banks that are not computing, never into a mat of a subarray that is computing. Stated in the paper and enforced in P3 |
 | D18 | Ramulator Fig. 12 | Keep it, with a sentence that it validates the compute + I/O terms |
 
 **D17 name check (2026-12-07).** Crossref titles, arXiv full text and GitHub repositories were searched for each candidate:
@@ -192,7 +188,7 @@ Weights stay resident; only activations go in and outputs come out. Today each l
 - [ ] ReRAM caution: if a model needs weight reloads on MAGIC, every inference rewrites ReRAM cells (energy **and** wear). Report reload writes per inference next to the fit report; at 8 GiB this should be zero.
 - [ ] BERT attention (D12): QKᵀ and A·V charge both operands as inputs.
 - [ ] Input buffer (D6): host → bank/tile buffer = `unique_input_bits·E_host`; buffer → subarrays = `replicated_bits·E_local`.
-- [ ] Pipelined reload must be physically possible. Reloads use the same channels as activation I/O, so reload traffic **shares channel bandwidth** with inputs and outputs and is not free. ReRAM writes use published write latency and energy. Only banks or tiles not computing at that moment can be written.
+- [ ] Pipelined reload must be physically possible. Reloads use the same channels as activation I/O, so reload traffic **shares channel bandwidth** with inputs and outputs and is not free. ReRAM writes use published write latency and energy. Only banks (DRAM) or tiles (ReRAM) not computing at that moment can be written (D19).
 - [ ] Channel contention (R2.1): `numChannels=8, banksPerChannel=32, chBW` in `dram.json`; I/O time = bits/(nch·chBW) × serialization on a channel.
 - [ ] Tests: knapsack on a 3-layer toy equals brute force; the sum constraint holds; pipelined latency ≤ sequential.
 
@@ -218,39 +214,11 @@ Same format as `Baseline-Papers/OptiPIM/`: `<Name>/<paper>.pdf`, `paper_text.txt
 | `PIMSYN/` | PIMSYN (DATE'24), R1.2 | 2402.18114 |
 | ✅ | OptiPIM, Cinnamon (CINM), OCC | already there |
 
-**You run this on your local machine** (Claude with Chrome, logged in through UF library access), then copy the folders to `ESO/Baseline-Papers/`:
-
-```text
-Collect these papers as PDFs. For each, make a folder <Name>/ containing:
-the PDF, paper_text.txt (pdftotext output), Figures/Figure_NN.png (each figure
-cropped with its caption, numbered as in the paper), and GUIDE.md (title,
-authors, venue, DOI, code link if any, and a short plain-words summary of the
-method, the hardware it targets, and its main results). Use the UF library
-proxy for paywalled papers. If a DOI below does not resolve, search by title.
-
-1. HBM-PIM/   Lee et al., "Hardware Architecture and Software Stack for PIM Based on
-              Commercial DRAM Technology", ISCA 2021. DOI 10.1109/ISCA52012.2021.00013
-2. PIM-DL/    Li et al., "PIM-DL: Expanding the Applicability of Commodity DRAM-PIMs
-              for Deep Learning via Algorithm-System Co-Optimization", ASPLOS 2024.
-              DOI 10.1145/3620665.3640376
-3. ARES/      Cui et al., "ARES: A Mapping Framework of DNNs Towards Diverse PIMs with
-              General Abstractions", ICCAD 2023 (see the bib key 'pimdl' in our references.bib)
-4. CONE/      the CONE scheduler paper cited as \cite{ConeAlgo} in our references.bib
-5. MAGIC/     Kvatinsky et al., "MAGIC—Memristor-Aided Logic", IEEE TCAS-II 2014.
-              DOI 10.1109/TCSII.2014.2357292
-6. SIMPLER/   Ben-Hur et al., "SIMPLER MAGIC: Synthesis and Mapping of In-Memory Logic
-              Executed in a Single Row ...", IEEE TCAD 2020
-7. ComPASS-R13/ Yu et al., "ComPASS: A Compatible PIM Protocol Architecture and
-              Scheduling Solution for Processor-PIM Collaboration", MICRO 2025.
-              DOI 10.1145/3725843.3756017
-8. MEDEA/     Russo et al., "MEDEA: A Multi-objective Evolutionary Approach to DNN
-              Hardware Mapping", DATE 2022
-```
-Only 1–3 matter for the code (baselines). 4–8 are for the paper text and can wait. The other R1–R23 references need only bib entries (from DOIs), not PDFs.
+**Received from you (2026-12-07), committed:** HBM-PIM, PIM-DL, ARES, MAGIC, SIMPLER, ComPASS-R13, MEDEA. CONE was skipped (not needed). Session B only checks that each folder's GUIDE.md has the facts the baselines need (HEUR from HBM-PIM, PIM-DL's search, ARES).
 
 ## Phase P5 — OptiPIM (session B) ⬜
 
-**First, 5 min:** `module load gurobi/12.0.2 && gurobi_cl --license` (or a tiny model). If there is no license, Route B uses CPLEX (already licensed) instead of Gurobi, and you are not blocked.
+**Checked 2026-12-07:** the repo is reachable from HiPerGator (`git ls-remote` works; GPL-3.0, last push 2025-09-01). `module load gurobi/12.0.2` finds the UF token-server license (`vlicense.ufhpc`). Use OptiPIM as a separate tool and do not copy its GPL code into our package; only its output files are imported.
 
 **Route A (try first, about 2 h):** clone `github.com/ETHZ-DYNAMO/OptiPIM` into `ESO/Baselines/OptiPIM/`. Run `module load gcc cmake ninja python/3.11 gurobi/12.0.2`; if apt-only libraries are missing, build an Apptainer image from `ubuntu:22.04` with their apt list. Build LLVM/MLIR on a 32-core sbatch node, then `make test`, then `make fig10` on one model.
 **Route B (if A fails by mid-day 1):** re-implement their ILP in Python (PuLP + Gurobi/CPLEX) from the paper's Eqs. 1–20. Their 3-level loop form and 6 indexings are the same as ours, and `milp_analytical.py` is already a port of their `DataLayoutMILP`, so most of the counting functions already exist.
@@ -317,7 +285,7 @@ P9: one script per figure and table, plus PROVENANCE.md and release cleanup. P10
 | 8 | Benchmarks on the login node can be killed | Rule 8: sbatch/srun |
 | 9 | `main.tex` lives in a separate Overleaf repo; web edits during session D cause merge conflicts | D pulls first; you don't edit on overleaf.com while D runs |
 | 10 | Figures with "COMPASS" drawn inside the image (`frameworkNew.png`, `MethadologyBlock.png`) | D redraws them if they come from scripts; if they were made by hand, D lists them for you |
-| 11 | Hardware realism (your rule): 256×256 DRAM subarrays are not realistic; pipelined reload is not free | Rule 9 + D19; reloads share channel bandwidth (P3) |
+| 11 | Hardware realism (your rule): 256×256 DRAM PEs; pipelined reload is not free | D19: a PE = a mat, and mats in a subarray run in lockstep; reloads go only to idle banks and share channel bandwidth (P3) |
 
 ## Cache levels — short answer
 | Substrate | What the hardware has by default | Modelled as |
