@@ -13,7 +13,7 @@ set -euo pipefail
 OPTIPIM_DIR=${OPTIPIM_DIR:-/blue/rewetz/vkamineni/Projects/ESO/Baselines/OptiPIM}
 LLVM_SHA=39048b69b85e530b9b8a4226d9043a0bd340fe8a   # pinned in OptiPIM's Makefile
 cd "$OPTIPIM_DIR"
-module load cmake/3.30.5 python/3.11 gurobi/12.0.2
+module load cmake/3.30.5 python/3.11 gurobi/11.0.1   # 12.0.2 module ships no C/C++ headers or libgurobi_c++.a; the paper used Gurobi 11.0.3
 echo "GUROBI_HOME=${GUROBI_HOME:-unset}"; which cmake python3 gcc g++; g++ --version | head -1
 
 # Python env (their requirements + ninja, which HiPerGator has no module for)
@@ -36,6 +36,7 @@ bash build_llvm.sh -o -t "$SLURM_CPUS_PER_TASK"
 test -f llvm-project/build/lib/cmake/mlir/MLIRConfig.cmake
 
 export MAKEFLAGS="-j$SLURM_CPUS_PER_TASK"
+[ -x build/bin/pim-opt ] || rm -rf build   # a failed configure leaves a CMakeCache that blocks re-configuring
 bash build_optipim.sh
 test -x build/bin/pim-opt
 ls -la simulator/build/ramulator2 || echo "WARN: simulator not built"
