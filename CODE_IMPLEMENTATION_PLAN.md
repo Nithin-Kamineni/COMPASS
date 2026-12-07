@@ -38,6 +38,7 @@ The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-
 6. **No silent method changes:** anything that changes what the paper claims (an objective, a constraint, an assumption) is written into "Decisions" or flagged in the session's summary.
 7. **Heavy reading goes to subagents**, so the main session keeps its context for the implementation.
 8. **Nothing heavy on the login node:** anything over a few CPU-minutes (benchmarks, GA runs, LLVM build) goes through `sbatch` or `srun` on `rewetz-b`.
+9. **Hardware must be realistic:** every hardware feature or parameter (capacity, geometry, channels, bandwidth, buffer, in-DRAM copy, write cost, pipelined reload) must exist in a real device or a published design (HBM2E/HBM-PIM, SIMDRAM, RowClone/LISA, ISAAC/PUMA ReRAM tiles). Each one is written into `GA-Mapping/data_config/dram.sources.md` with its citation and value. No invented features. Values stay inside the published ranges, including in the hardware sweep.
 
 ### What each session does
 | Session | Phases and outputs |
@@ -63,6 +64,11 @@ The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-
 | D6 | Extra memory level | One input buffer per bank/tile only |
 | D7–D11 | Gurobi module; OptiPIM's repo for its baselines; you fetch paywalled PDFs; endurance report-only; ≤600 CPU-h | As recommended |
 | P5 | OptiPIM | Whichever is easier: build theirs, or re-implement in Python |
+
+### Open
+| # | Question (plain words) | Options | My recommendation |
+|---|---|---|---|
+| **D19** | **Realistic PE size for SIM-DRAM.** The paper uses 256×256 "subarrays" for both technologies. That is realistic for ReRAM crossbars (ISAAC/PUMA use 128×128) but **not for DRAM**: a real DRAM subarray has about 512 rows, and a row is 1–8 KB wide (8K–65K columns), and SIMDRAM computes across the whole row. | a) keep 256×256 for both (as in the paper) · b) MAGIC 256×256; SIM-DRAM realistic subarrays (512 rows × 8192 columns, HBM2E 1 KB page), same 8 GiB total · c) include both in the hardware sweep and decide from the results | **b**, with (a) as one row in the sweep. A reviewer who checks hardware realism (R2.1, R3.2) would flag 256×256 DRAM. Under (b) the mapper sees far more columns per PE, so the results change, which is why it must be decided before session A's P3 |
 
 ### Decided (2026-12-07, continued)
 | # | Decision | Answer |
@@ -186,6 +192,7 @@ Weights stay resident; only activations go in and outputs come out. Today each l
 - [ ] ReRAM caution: if a model needs weight reloads on MAGIC, every inference rewrites ReRAM cells (energy **and** wear). Report reload writes per inference next to the fit report; at 8 GiB this should be zero.
 - [ ] BERT attention (D12): QKᵀ and A·V charge both operands as inputs.
 - [ ] Input buffer (D6): host → bank/tile buffer = `unique_input_bits·E_host`; buffer → subarrays = `replicated_bits·E_local`.
+- [ ] Pipelined reload must be physically possible. Reloads use the same channels as activation I/O, so reload traffic **shares channel bandwidth** with inputs and outputs and is not free. ReRAM writes use published write latency and energy. Only banks or tiles not computing at that moment can be written.
 - [ ] Channel contention (R2.1): `numChannels=8, banksPerChannel=32, chBW` in `dram.json`; I/O time = bits/(nch·chBW) × serialization on a channel.
 - [ ] Tests: knapsack on a 3-layer toy equals brute force; the sum constraint holds; pipelined latency ≤ sequential.
 
@@ -309,6 +316,7 @@ P9: one script per figure and table, plus PROVENANCE.md and release cleanup. P10
 | 7 | Weight reloads on ReRAM wear the cells | P3 reports reload writes; 8 GiB should avoid reloads |
 | 8 | Benchmarks on the login node can be killed | Rule 8: sbatch/srun |
 | 9 | `main.tex` lives in a separate Overleaf repo; web edits during session D cause merge conflicts | D pulls first; you don't edit on overleaf.com while D runs |
+| 11 | Hardware realism (your rule): 256×256 DRAM subarrays are not realistic; pipelined reload is not free | Rule 9 + D19; reloads share channel bandwidth (P3) |
 | 10 | Figures with "COMPASS" drawn inside the image (`frameworkNew.png`, `MethadologyBlock.png`) | D redraws them if they come from scripts; if they were made by hand, D lists them for you |
 
 ## Cache levels — short answer
