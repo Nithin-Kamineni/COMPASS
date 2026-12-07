@@ -111,9 +111,9 @@ def cmd_report(a):
     print(f"# P3 fit report\n\nLayers: {total_layers} in {len(MODELS)} models; unique shapes: "
           f"{len(unique_shapes())} (F8). Row budget {ROW_BUDGET}. dram.json inputBuffer = "
           f"{json.load(open(ARCH)).get('inputBuffer')}.\n")
-    print("| Model | Substrate | Weights (MB, 16-bit) | Fits 2 GiB | Fits 8 GiB | PEs used / chip (8 GiB) "
-          "| Energy vs per-layer best (8 GiB) | 2 GiB: groups, reload writes/inf (Mbit), latency hidden |")
-    print("|---|---|---|---|---|---|---|---|")
+    print("| Model | Substrate | Weights (MB, 16-bit) | Fits 2 GiB | Fits 8 GiB | 8 GiB (pipelined reload) "
+          "| 2 GiB (pipelined reload) |")
+    print("|---|---|---|---|---|---|---|")
     rows = []
     for m in MODELS:
         for sub in SUBSTRATES:
@@ -133,18 +133,30 @@ def cmd_report(a):
                                         depthwise=s.depthwise)
                     wbits += c.unique_filt_bits
             best_sum = sum(min(p.energy for p in c) for c in layers)
-            p8 = al.plan_model(layers, hw8, pipelined=True)
-            p2 = al.plan_model(layers, hw2, pipelined=True)
-            p2s = al.plan_model(layers, hw2, pipelined=False)
-            p8s = al.plan_model(layers, hw8, pipelined=False)
-            hidden = "n/a" if p2.fits else f"{100 * (1 - p2.latency / p2.latency_sequential):.0f}%"
-            g2 = "fits" if p2.fits else f"{len(p2.groups)} groups, {p2.reload_bits / 1e6:.0f} Mbit, {hidden}"
-            print(f"| {m} | {sub} | {wbits / 8 / 1e6:.1f} | {'yes' if p2.fits else 'no'} | "
-                  f"{'yes' if p8.fits else 'no'} | {p8.pe_used:,} / {hw8.max_pe:,} "
-                  f"({100 * p8.pe_used / hw8.max_pe:.1f}%) | {100 * (p8.energy / best_sum - 1):+.2f}% | {g2} |")
+            min_pe = max(min(p.pe for p in c) for c in layers)
+
+            def plan(hw_, pip):
+                if min_pe > hw_.max_pe:
+                    return None
+                return al.plan_model(layers, hw_, pipelined=pip)
+
+            def cell(pl, hw_):
+                if pl is None:
+                    return f"no layer mapping fits ({min_pe:,} PEs needed)"
+                if pl.fits:
+                    return f"resident, {pl.pe_used:,} PEs ({100 * pl.pe_used / hw_.max_pe:.0f}%)"
+                hid = 100 * (1 - pl.latency / pl.latency_sequential)
+                return (f"{len(pl.groups)} groups, reload {pl.reload_bits / 8e6:.0f} MB/inf "
+                        f"(+{100 * pl.e_reload / (pl.energy - pl.e_reload):.0f}% energy), {hid:.0f}% latency hidden")
+
+            p8, p2 = plan(hw8, True), plan(hw2, True)
+            p8s, p2s = plan(hw8, False), plan(hw2, False)
+            print(f"| {m} | {sub} | {wbits / 8 / 1e6:.1f} | {'yes' if p2 and p2.fits else 'no'} | "
+                  f"{'yes' if p8 and p8.fits else 'no'} | {cell(p8, hw8)} | {cell(p2, hw2)} |")
             rows.append(dict(model=m, substrate=sub, weights_bits=wbits, best_sum=best_sum,
-                             plan8=p8.__dict__, plan2=p2.__dict__, plan2_seq=p2s.__dict__,
-                             plan8_seq=p8s.__dict__))
+                             min_layer_pe=min_pe,
+                             plan8=p8 and p8.__dict__, plan2=p2 and p2.__dict__,
+                             plan2_seq=p2s and p2s.__dict__, plan8_seq=p8s and p8s.__dict__))
     if a.json:
         with open(a.json + ".tmp", "w") as f:
             json.dump(rows, f, indent=1, default=str)

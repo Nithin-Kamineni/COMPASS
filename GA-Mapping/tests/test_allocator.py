@@ -94,9 +94,10 @@ def test_groups_pipelined_never_slower_and_constraints_hold():
             assert all(a[1] == b[0] for a, b in zip(plan.groups, plan.groups[1:]))
             banks = [sum(-(-layers[l][0].pe // 4) for l in range(i, j)) for i, j in plan.groups]
             assert all(b <= 4 for b in banks)
-            if pipelined:  # D19: computing group and the group being reloaded in disjoint banks
-                for k in range(len(banks)):
-                    assert banks[k] + banks[(k + 1) % len(banks)] <= 4
             assert plan.energy == pytest.approx(sum(c[0].energy_reload for c in layers))
-        # the pipelined plan's latency never exceeds its own groups run sequentially
+        # the pipelined plan's latency never exceeds its own groups run sequentially,
+        # and equals it when no adjacent pair fits in disjoint banks (D19)
         assert pip.latency <= pip.latency_sequential + 1e-9
+        banks = [sum(-(-layers[l][0].pe // 4) for l in range(i, j)) for i, j in pip.groups]
+        if all(banks[k] + banks[(k + 1) % len(banks)] > 4 for k in range(len(banks))):
+            assert pip.latency == pytest.approx(pip.latency_sequential)

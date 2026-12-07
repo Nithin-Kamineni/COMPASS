@@ -15,10 +15,12 @@ picks one point per layer.
    E_l + F_l under the per-group capacity, and consecutive layers are split into groups:
      sequential (baselines, D14):   PE(G_i) <= chip;
                                     step_i = T(G_i) + T_reload(G_{i+1})
-     pipelined (ours, D4b, D19):    G_i and G_{i+1} in disjoint banks (a reload writes only
-                                    into banks that are not computing), so
-                                    banks(G_i) + banks(G_{i+1}) <= chip banks;
-                                    step_i = T_io(G_i) + max(T_compute(G_i), T_reload(G_{i+1}))
+     pipelined (ours, D4b, D19):    the reload of G_{i+1} overlaps the compute of G_i only if
+                                    the two groups fit in disjoint banks (a reload writes only
+                                    into banks that are not computing):
+                                    banks(G_i) + banks(G_{i+1}) <= chip banks ->
+                                    step_i = T_io(G_i) + max(T_compute(G_i), T_reload(G_{i+1}));
+                                    otherwise that step is sequential, as for the baselines.
    Reload traffic uses the same channels as the activation I/O, so in the pipelined step the
    reload overlaps only with compute, never with the layer's own I/O. The split minimises
    latency among the energy-minimal choices (D13).
@@ -174,12 +176,8 @@ def plan_model(layers: Sequence[Sequence[Point]], hw: cm.Hardware, pipelined: bo
 
 def _plan_groups(layers, hw: cm.Hardware, pipelined: bool, cap: int) -> Plan:
     total_banks = cap // hw.pes_per_bank
-    # per-layer capacity: a layer must fit next to at least the smallest neighbour (pipelined)
-    # or alone (sequential); choose the point minimising energy + reload.
-    if pipelined:
-        layer_cap = (total_banks // 2) * hw.pes_per_bank
-    else:
-        layer_cap = cap
+    # every layer must fit the chip on its own; choose the point minimising energy + reload
+    layer_cap = cap
     choice: List[int] = []
     for l, c in enumerate(layers):
         ok = [j for j, p in enumerate(c) if p.pe <= layer_cap]
@@ -220,10 +218,13 @@ def _plan_groups(layers, hw: cm.Hardware, pipelined: bool, cap: int) -> Plan:
     def fits_alone_f(i, j):
         return gbanks(i, j) <= total_banks
 
+    def overlap_ok(g, nxt):
+        return pipelined and gbanks(*g) + gbanks(*nxt) <= total_banks
+
     def step(g, nxt):
         i, j = g
         a, b = nxt
-        if pipelined:
+        if overlap_ok(g, nxt):  # D19: the reload writes only into banks that are idle
             return gsum(i, j, "t_io") + max(gsum(i, j, "t_compute"), t_reload(a, b))
         return gsum(i, j, "latency") + t_reload(a, b)
 
@@ -245,8 +246,6 @@ def _plan_groups(layers, hw: cm.Hardware, pipelined: bool, cap: int) -> Plan:
                 for k in range(j + 1, n + 1):
                     if not fits_alone_f(j, k):
                         break
-                    if pipelined and gbanks(i, j) + gbanks(j, k) > total_banks:
-                        continue
                     v = dp[g][0] + step(g, (j, k))
                     if (j, k) not in dp or v < dp[(j, k)][0]:
                         if (j, k) not in dp:
@@ -255,8 +254,6 @@ def _plan_groups(layers, hw: cm.Hardware, pipelined: bool, cap: int) -> Plan:
             frontier = new
         for g, (v, _prev) in dp.items():
             if g[1] != n or g == g0:
-                continue
-            if pipelined and gbanks(*g) + gbanks(*g0) > total_banks:
                 continue
             tot = v + step(g, g0)
             if tot < best[0]:
