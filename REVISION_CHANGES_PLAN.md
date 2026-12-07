@@ -198,7 +198,7 @@ Paths: `GA/` = `GA-Mapping/Genetic_Algorithm/`, `MS/` = `MILP-Scheduling/code/`.
 | A2 | The PE cap is not enforced (COMPASS, HEUR) | `GA/layout_metrics.py:103`, `GA/milp_analytical.py:285,290` | One check `N_PE ≤ arch.num_pe` in `evaluate_genome` for all mappers. Delete the `262144*16` constants |
 | A3 | `num_banks` in the MLIR files is inconsistent (85,536 … 99,194,304) | `nn_models/*/single_layers/*.mlir` | Ignore it; take capacity from `dram.json` only |
 | A4 | Energies truncated to int (3013.34→3013) | `GA/ga_optimizer.py:481-485`, `ArchAnalytical` | Make them `float` |
-| A5 | Fitness knob weights (3.98) differ from evaluation (1.0) | `knobs.json`, `ablation_study.py:91-150` | Remove the knobs from energy. Use physical parameters (pJ/bit) in `dram.json` |
+| A5 | The I/O energy per bit (3.98) is used by the fitness, but some evaluation paths default to 1.0 | `knobs.json`, `ablation_study.py:91-150` | Keep 3.98 as the physical `E_data` (pJ/bit) in `dram.json` with a source, and use it everywhere |
 | A6 | Depthwise conv modelled as dense; ConvTranspose replaced by Conv2d | `GA/mlir_parser.py:86-102`, `unet/single_layers_mlir_gen.py:60` | Parse `linalg.depthwise_conv_2d_nchw_chw` (or `groups`), with C=1 per group. Transposed conv = conv over the zero-inserted input (stride→dilation of the input) |
 | A7 | `mutate()` builds a full trace and analytics for every child and never uses them (dead code, about 2× slower) | `GA/ga_optimizer.py:265-294` | Delete lines 265–294 |
 | A8 | MIP: `z` is continuous, and a fractional non-binding `z` is misread by `is_one` | `MS/OptimisationIterations.py:69,73,80` | `cat="Binary"` |
