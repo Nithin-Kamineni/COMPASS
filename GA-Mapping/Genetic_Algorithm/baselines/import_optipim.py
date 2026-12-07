@@ -319,18 +319,44 @@ def import_dir(log_root: str, level: str, arch_json: str, out_jsonl: str,
     return len(rows)
 
 
-if __name__ == "__main__":
-    import argparse
-    ap = argparse.ArgumentParser(description="Score OptiPIM logs with our model")
-    ap.add_argument("--logs", required=True)
-    ap.add_argument("--level", required=True,
-                    help="sub-folder of --logs: bank, subarray, asic_bank, asic_subarray")
-    ap.add_argument("--arch", required=True, help="our dram.json")
-    ap.add_argument("--substrate", default="majority", help="majority (SIM-DRAM) | magic")
-    ap.add_argument("--chip-pes", type=int, default=None)
-    ap.add_argument("--out", required=True)
-    a = ap.parse_args()
-    print(import_dir(a.logs, a.level, a.arch, a.out, a.substrate, a.chip_pes), "records")
+
+def import_heur(heur_root: str, variant: str, arch_json: str, out_jsonl: str,
+                substrate: str = "majority", chip_pes: Optional[int] = None) -> int:
+    """Score OptiPIM's shipped HEUR mappings on our layers.
+
+    ``heur_root`` = ``<OptiPIM>/baseline_mappings``; ``variant`` = "heuristic_1" or
+    "heuristic_2". A trace is matched to our layer by network and identical loop bounds
+    (their layer numbering differs from ours); layers with no matching trace are recorded
+    as "missing" (e.g. MobileNet-V2, EfficientNet-B0: not in OptiPIM's set).
+    """
+    from .optipim_run import MODELS, all_layers
+    from ..ga_optimizer import load_problem_mlir
+    by_shape: Dict[Tuple[str, Tuple[int, ...]], Tuple[str, str]] = {}
+    for tr in sorted(Path(heur_root, variant, "simdram_baseline").glob("*/0.trace")):
+        net = tr.parent.name.split("-")[2].lower()
+        t = parse_trace_file(tr.read_text())
+        by_shape.setdefault((net, tuple(t["problem"])), (tr.read_text(), tr.parent.name))
+    rows = []
+    for model, mlir in all_layers(MODELS):
+        prob = tuple(load_problem_mlir(str(mlir)).problem)
+        hit = by_shape.get((model, prob))
+        if hit is None:
+            rows.append({"model": model, "layer": mlir.name, "level": "bank", "mode": variant,
+                         "status": "missing", "note": "no OptiPIM HEUR trace with this shape"})
+            continue
+        res = trace_to_result(hit[0], model, mlir.name, level="bank")
+        res.mode = variant
+        try:
+            rec = score(res, str(mlir), arch_json, substrate, chip_pes)
+        except Exception as e:  # recorded, never dropped
+            rec = {"model": model, "layer": mlir.name, "level": "bank", "mode": variant,
+                   "status": "error", "note": f"{type(e).__name__}: {e}"}
+        rec["heur_trace"] = hit[1]
+        rows.append(rec)
+    tmp = Path(out_jsonl + ".tmp")
+    tmp.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    tmp.replace(out_jsonl)
+    return len(rows)
 
 
 # ------------------------------------------------- OptiPIM-repo trace files
@@ -410,3 +436,21 @@ def trace_to_result(text: str, model: str, layer: str, level: str = "bank") -> O
             res.status = "not_representable"
             return res
     return res
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser(description="Score OptiPIM logs with our model")
+    ap.add_argument("--logs", required=True,
+                    help="OptiPIM log root, or <OptiPIM>/baseline_mappings with --heur")
+    ap.add_argument("--heur", action="store_true",
+                    help="--level is heuristic_1 | heuristic_2 (OptiPIM's shipped HEUR traces)")
+    ap.add_argument("--level", required=True,
+                    help="sub-folder of --logs: bank, subarray, asic_bank, asic_subarray")
+    ap.add_argument("--arch", required=True, help="our dram.json")
+    ap.add_argument("--substrate", default="majority", help="majority (SIM-DRAM) | magic")
+    ap.add_argument("--chip-pes", type=int, default=None)
+    ap.add_argument("--out", required=True)
+    a = ap.parse_args()
+    fn = import_heur if a.heur else import_dir
+    print(fn(a.logs, a.level, a.arch, a.out, a.substrate, a.chip_pes), "records")

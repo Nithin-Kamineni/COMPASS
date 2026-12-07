@@ -228,5 +228,25 @@ class TestBankRuleWithCombs(unittest.TestCase):
         self.assertEqual(r.perf["numOutSys"], 0.5)
 
 
+
+class TestHeurImport(unittest.TestCase):
+    def test_heur_traces_scored_on_our_layers(self):
+        root = TestTraceImport.HEUR
+        if not root.exists():
+            self.skipTest("OptiPIM repo not cloned")
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            out = str(Path(td) / "h.jsonl")
+            imp.import_heur(str(root), "heuristic_1", ARCH, out)
+            rows = [json.loads(l) for l in open(out)]
+        from Genetic_Algorithm.baselines.optipim_run import MODELS, all_layers
+        self.assertEqual(len(rows), len(all_layers(MODELS)))      # every layer has a row
+        r = next(x for x in rows if x["layer"] == CONV.name)
+        self.assertEqual(r["status"], "ok")
+        self.assertGreater(r["vertical_spread"], 1)                # made for 8192-row banks
+        self.assertGreater(r["breakdown"]["e_intra"], 0.0)
+        self.assertTrue(all(x["status"] == "missing" for x in rows if x["model"] == "mobilenet_v2"))
+
+
 if __name__ == "__main__":
     unittest.main()
