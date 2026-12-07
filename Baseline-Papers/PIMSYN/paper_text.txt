@@ -1,0 +1,1018 @@
+This paper is published in 2024 Design, Automation and Test in Europe Conference (DATE’24)
+PIMSYN: Synthesizing Processing-in-memory
+CNN Accelerators
+Wanqian Li, Xiaotian Sun, Xinyu Wang, Lei Wang, Yinhe Han, Xiaoming Chen∗
+Institute of Computing Technology, Chinese Academy of Sciences
+University of Chinese Academy of Sciences
+∗Corresponding author: chenxiaoming@ict.ac.cn
+Abstract—Processing-in-memory architectures have been re-
+garded as a promising solution for CNN acceleration. Existing
+PIM accelerator designs rely heavily on the experience of experts
+and require significant manual design overhead. Manual design
+cannot effectively optimize and explore architecture implemen-
+tations. In this work, we develop an automatic framework
+PIMSYN for synthesizing PIM-based CNN accelerators, which
+greatly facilitates architecture design and helps generate energy-
+efficient accelerators. PIMSYN can automatically transform CNN
+applications into execution workflows and hardware construction
+of PIM accelerators. To systematically optimize the architecture,
+we embed an architectural exploration flow into the synthesis
+framework, providing a more comprehensive design space. Ex-
+periments demonstrate that PIMSYN improves the power effi-
+ciency by several times compared with existing works. PIMSYN
+can be obtained from https://github.com/lixixi-jook/PIMSYN-NN.
+Index Terms—Processing-in-memory, synthesis, neural net-
+work accelerators
+I. INTRODUCTION
+In recent years, processing-in-memory (PIM) has widely
+been studied for convolution neural network (CNN) inference
+for performance and power efficiency improvements, which
+remarkably reduces data accesses between arithmetic and
+storage components (e.g., [1]–[5]). Compared with traditional
+CNN accelerators, PIM-based accelerators improve the power
+efficiency by 2-3 orders of magnitude [4]. Plenty of works
+implement PIM accelerators based on crossbars composed of
+ReRAM devices. The crossbar structure can perform an in-situ
+analog matrix-vector multiplication (MVM) within O(1) time,
+which not only eliminates the data accesses for CNN weights
+but also exploits high parallelism of CNN computation.
+PIM-based CNN accelerator design has the following char-
+acteristics and challenges which are distinct from conventional
+CMOS-based CNN accelerators. 1) Inter-layer pipelining. In-
+stead of layer-by-layer execution and transferring both weights
+and activations for every layer in CMOS-based accelerators,
+a PIM accelerator stores the entire CNN’s weights within
+ReRAM cells and fulfills inter-layer pipelining. PIM acceler-
+ators involve a concept of weight duplication, which means
+storing a layer’s weights for multiple copies. Duplicating
+weights enhances computation throughput but greatly expands
+the design space of both hardware architecture and dataflow
+scheduling. 2) Communication bottleneck. PIM accelera-
+tors are typically organized by macros (a macro is typically
+composed of crossbars and necessary peripheral components),
+interconnected via a network-on-chip (NoC) or bus. Although
+PIM alleviates weight access, the demand for communicating
+activations and intermediate results persists within and be-
+tween macros. Particularly when weights are duplicated, as
+computation parallelism increasing, communication emerges
+as the bottleneck of the accelerator performance. 3) Energy-
+intensive peripheral components. In PIM accelerators, pe-
+ripheral components, like ADCs and DACs, consume over
+60% of the total power [2], playing a critical role in optimizing
+the power efficiency of PIM architectures.
+To develop power-efficient PIM-based CNN accelerators,
+these factors must be explored to comprehensively optimize
+power, performance and area (PPA), which greatly ampli-
+fies the difficulty of PIM architecture design. Existing PIM-
+based CNN accelerators are mostly manually designed, which
+requires both experienced developers and substantial human
+efforts. It is almost impossible to create PPA-optimized CNN
+accelerators depending solely on expert experience. Especially
+when the scale of the design space is extensive, existing works
+miss a thorough analysis about the mentioned characteristics.
+Therefore, developing EDA tools which can automatically
+generate PPA-optimized PIM accelerators is extremely useful.
+There are a few works involving the generation and ex-
+ploration of PIM-based CNN accelerators. Works [6], [7]
+simply enumerate the architecture parameters (e.g., crossbar
+size, ReRAM resolution, etc.) assuming a fixed architecture
+organization and a determined dataflow. AutoDCIM [8] opti-
+mizes solely at circuit-level and layout-level for digital PIM ar-
+chitectures, using a template-based generation approach. PIM-
+HLS [9] places more emphasis on solving memory distribution
+(SRAM and ReRAM) problems in heterogeneous architec-
+tures. But it lacks comprehensive optimization and exploration
+for homogeneous architectures. The limitation indicates that
+PIM-HLS cannot be directly applied to the more common
+practice based on the same device. None of the above succeeds
+in fulfilling a full-stack synthesis flow to automatically convert
+CNN tasks into homogeneous PIM architectures, as well as
+comprehensively considering accelerators’ design space.
+To address the above challenges, this work makes the
+following contributions.
+• We propose PIMSYN, a full-stack automatic synthesis
+framework for PIM-based CNN accelerators. PIMSYN
+realizes a one-click transformation from CNN applica-
+tions to PIM architectures.
+arXiv:2402.18114v1  [cs.AR]  28 Feb 2024
+Cb21
+Cb11
+Cb12
+Cb21
+Cb22
+Xb
+Xb
+Xb
+Xb
+Computation
+Block
+WKꞏWKꞏCI
+Crossbar
+Set
+Filter
+CO
+CO
+Input
+Output
+WtDup
+CI
+WK
+CO
+HO
+WO
+WK
+Fig. 1: Crossbar-accelerated convolution computation and
+weight duplication.
+• Given the CNN tasks and user-defined power constraint,
+PIMSYN performs a series of synthesis steps in which
+design space exploration (DSE) is performed to generate
+power-efficient PIM accelerators. The design space covers
+exploration on both dataflows and architectures.
+• By defining a set of PIM-friendly intermediate repre-
+sentations (IRs) to express various design choices, PIM-
+SYN greatly expands the accelerator design space and
+increases the architectural optimization opportunities.
+• Experiments demonstrate the superiority of PIMSYN.
+II. PRELIMINARY
+A. PIM-based CNN Acceleration
+Fig. 1 illustrates the scheme of crossbar-based hardware
+accelerating convolutions. Weights from one kernel filter are
+programmed into the same column of one or more crossbars. A
+convolution layer need CO columns and WK ×WK ×CI rows
+in total. Due to the limited size of crossbars and resolution
+of devices, mapping a layer’s weights often needs multiple
+crossbars, denoted as a crossbar set. The number of crossbars
+in one crossbar set can be calculated as
+set =
+WKWKCI
+XbSize
+
+×
+
+CO
+XbSize
+
+×
+ PrecWt
+ResRram
+
+,
+(1)
+where XbSize, PrecWt and ResRram are the crossbar size,
+weight precision and ReRAM cell resolution, respectively.
+After loading WK × WK × CI inputs to crossbars’ word
+lines, a crossbar set can calculate CO outputs in one step.
+By duplicating the weights of a layer by WtDup times,
+WtDup×CO outputs can be computed in parallel. This com-
+putation process with weights duplicated by WtDup times is
+denoted as a computation block. The inference performance
+is closely related to the weight duplication factors of layers,
+namely, ⌈WO × HO/WtDup⌉steps for completing a layer.
+If the input activation precision exceeds the DAC resolution,
+bit-level iterations will be introduced. Each iteration processes
+input bits equivalent to the DAC precision.
+B. Architecture Abstraction of PIM CNN Accelerators
+PIMSYN generates PIM-based CNN accelerators based on a
+PIM-oriented architecture abstraction (i.e., template), as shown
+in Fig. 2. It is composed of a three-level macro-PE-crossbar hi-
+erarchy, where macros are interconnected through a NoC. Dif-
+ferent layers are simultaneously executed in macros through
+Registers
+Scratchpad
+Memory
+ADC Bank
+ALU Units
+PE
+PE
+PE
+PE
+PE
+PE
+PE
+PE
+PE
+Control
+Macro
+Macro
+Macro
+Macro
+Macro
+Macro
+Macro
+Macro
+Macro
+Mux
+Input Register
+DAC
+DAC
+DAC
+S&H
+S&H
+S&H
+(a)
+(b)
+(c)
+Fig. 2: Architecture abstraction of PIM-based CNN accelera-
+tors. (a) Overall architecture. (b) Macro. (c) PE.
+pipelining. Communication between layers brings inter-macro
+synchronization. Each macro consists of a scratchpad memory,
+a PE array, an ADC bank, ALU components, register files
+and a controller. In PIMSYN, macros can be configured
+either identical or specialized for different layers. During CNN
+inference, PE performs MVM operations and produces analog
+outputs. A PE includes input registers, DACs, a crossbar,
+sample and hold (S&H) units and output multiplexers. Results
+from PE arrays are further converted by the ADC bank and
+calculated by ALUs which support vector operations (e.g.,
+shift-and-add, pooling, ReLU, etc.). The architecture abstrac-
+tion is compatible with most previous works, and provides
+enough flexibility for various implementations. In PIMSYN,
+all the above components are configurable and parameterizable
+to enable a comprehensive DSE.
+III. PIMSYN FRAMEWORK OVERVIEW
+Fig. 3 describes the overview of PIMSYN. The input of
+PIMSYN includes a CNN model structure described in the
+ONNX format [10], a total power constraint, and hardware
+setup parameters (e.g., ReRAM’s, ADC’s and DAC’s latency
+and power). Through a series of synthesis stages together with
+the integrated DSE flow, PIMSYN automatically generates the
+architecture of a PIM-based accelerator with maximized power
+efficiency. The generated solution also specifies the dataflow
+scheduling, i.e., when and where each computation task is
+performed. Since power constraint is an input, maximizing
+power efficiency is equivalent to maximizing performance. To
+be mentioned, the CNN model has well been designed, trained,
+and quantified, and is an input of PIMSYN. Hardware synthe-
+sis will not cause any accuracy loss for given CNN algorithms.
+To ensure that, in PIMSYN, we set the resolution of ADCs to
+satisfy the minimum resolution requirement according to [2].
+The synthesis process of PIMSYN is abstracted into four
+stages. 1) Weight duplication. It decides the weight duplica-
+tion factor for each layer. It determines layers’ parallelism and
+initializes the inter-layer pipeline. 2) Dataflow compilation. It
+transforms the CNN structural description into the proposed
+IRs. Dataflow is described by an IR-based directed acyclic
+graph (DAG), depicting the execution flow and relations
+between operations. Weight duplication can greatly influence
+the produced dataflow. 3) Macro partitioning. It distributes
+computation tasks of each layer to respective macros. It also
+determines data access patterns both within and between
+macros. 4) Components allocation. It assigns functional com-
+ponents inside each macro, such as ADCs, DACs and ALUs.
+Design Space Exploration
+Weight
+Duplication
+User Input: 
+NN model &
+Power constraint 
+& Hardware 
+setup parameters
+Traverse 
+PIM-related 
+Search Space
+Dataflow 
+Compilation
+Macro
+Partitioning
+Components 
+Allocation
+Architecture 
+Implementation
+Run 
+SA-based
+Filter
+Traverse 
+DAC
+Resolution
+Run 
+EA-based
+Explorer
+WtDup
+Candidates 
+MacAlloc
+Solution
+IR-based 
+DAG
+Inter-layer 
+Pipeline
+RatioRram
+ResRram
+XbSize
+#crossbar
+ResDAC
+Evaluated
+Performance
+EA
+Fig. 3: Overview of PIMSYN framework.
+TABLE I: Design space of PIM-based CNN accelerators.
+Design variable
+Definition
+Gibbon [6] NACIM [7]
+RatioRram Ratio of all ReRAMs’ power to total power,
+ranging from 0.1 to 0.4
+No
+No
+W tDup
+W tDupi, layer i’s weight duplication factor
+No
+No
+XbSize
+Size of crossbar, like 128, 256, 512
+Yes
+Yes
+ResRram
+ReRAM resolution, like 1, 2, 4
+Yes
+Yes
+ResDAC
+DAC resolution, like 1, 2, 4
+Yes
+Yes
+MacAlloc MacAlloci, # of macros assigned to layer i
+No
+Yes
+CompAlloc CompAlloci
+j, # of component j for layer i
+No
+No
+After completing this stage, the accelerator’s implementation
+details are finalized. Among the four stages, the first two stages
+optimize the dataflow, and the last two optimize the hardware
+implementation based on the dataflow.
+To comprehensively optimize PIM-based CNN accelerators,
+PIMSYN integrates an architectural exploration flow in the
+synthesis framework. As shown in Fig. 3, DSE is realized
+by iteratively exploring through the four synthesis stages. In
+each iteration, each stage provides a set of design variables
+for exploration. These design variables collectively determine
+the generated CNN accelerators. Through continuous iterations
+and performance evaluations, PIMSYN finds accelerator im-
+plementations with optimal power efficiency.
+The design space is summarized in Table I. Compared with
+existing architecture exploration works [6], [7], we expand
+the design space in several ways. For example, RatioRram
+and CompAlloc1 reflect the power distribution between dif-
+ferent resources and different layers, which greatly affect the
+accelerator performance. In existing works, they are manually
+determined. The scale of our defined design space can reach
+up to 1027 for VGG13 [11], making it impossible to traverse
+all cases. We adopt a simulated annealing (SA) process and an
+evolution algorithm (EA) to improve the exploration efficiency
+(see Section IV). Algorithm 1 shows the DSE flow embedded
+in the synthesis framework. It is a multi-loop based process
+to iteratively search for the optimal design variables listed in
+Table I, with embedded SA and EA for boosting the DSE flow.
+IV. PIMSYN SYNTHESIS STAGES
+A. Weight Duplication
+1) Problem Definition: Duplicating a layer’s weights to
+more crossbar sets increases parallelism. Different layers are
+executed in a pipelined way on a PIM accelerator, so limited
+1A bold variable denotes a vector containing the corresponding elements
+of all layers.
+Output: Accelerator implementation
+1 Best arch ←NULL;
+2 Best perf ←0;
+3 for RatioRram ∈[0.1, 0.4] do
+4
+for ResRram ∈{1, 2, 4} do
+5
+for XbSize ∈{128, 256, 512} do
+6
+W tDupCandi ←top 30 solutions of SA-based filter;
+7
+for W tDup ∈W tDupCandi do
+8
+for ResDAC ∈{1, 2, 4} do
+9
+Generate IR-based dataflow DAG;
+10
+MacAlloc, CompAlloc ←best solution of
+EA-based macro partitioning together with
+components allocation;
+11
+Evaluate performance of currently found best
+solution;
+12
+Update Best perf and Best arch;
+Algorithm 1: Design space exploration flow.
+crossbars should be properly distributed to all layers. The dis-
+tribution strategy decides weight duplication for each layer and
+impacts the overall performance. We formulate the decision of
+weight duplication as a constrained optimization problem as
+maximize
+W tDup
+Performance(W tDup)
+subject to
+XL
+i=1
+ WtDupi × seti
+≤#crossbar.
+(2)
+We use W tDup to symbolize the weight duplication strategy.
+L is the number of layers in the CNN model. WtDupi ×seti
+is the number of crossbars used for layer i, where seti is
+calculated by Eq. (1), which depends on two design variables
+XbSize and ResRram.
+Solving Eq. (2) also depends on #crossbar (total number
+of crossbars) #crossbar can be determined by the user given
+total power constraint (TotalPower), RatioRram, and the
+power of a single crossbar that depends on XbSize and
+ResRram. As described in Fig. 3, #crossbar is specified by
+three design variables, RatioRram, XbSize and ResRram:
+#crossbar =
+TotalPower × RatioRram
+CrossbarPower(XbSize, ResRram) .
+(3)
+The three design variables are explored through traversing
+them in the PIM-related design space, as shown in lines 3-5
+in Alg. 1. They provide #crossbar for the weight duplication
+stage and affect the subsequent synthesis stages. The design
+space of RatioRram, ranging from 0.1 to 0.4, is derived from
+our prior knowledge.
+2) SA-based
+Weight
+Duplication
+Filter:
+The
+size
+of
+W tDup’s exploration space is the number of all possible
+positive integer solutions of the problem of Eq. (2). It is
+typically an astronomical search space. Since W tDup sig-
+nificantly influences the accelerator’s performance, solutions
+that underperform in this stage are unlikely to become the
+final optimal solutions found by the DSE flow, which offers
+the opportunity for design space pruning. To shorten the DSE
+time, we integrate an SA-based filter in this stage to select 30
+weight duplication candidates with the lowest energy-function
+values (line 6), which will be traversed in the future synthesis
+stages (line 7). Given a specific power constraint, the energy-
+function of SA is the accelerator’s performance. Nonetheless,
+precisely assessing the accelerator’s performance needs the in-
+corporation of subsequent synthesis stages, which complicates
+the synthesis process. Instead, we devise a straightforward
+energy-function to represent the performance, which is
+EnergySA= stdev
+i=1,··· ,L
+ 
+W i
+OHi
+O
+WtDupi
+!
++ α· stdev
+i=1,··· ,L(AccessV olumei)
+AccessV olumei = WtDupi × (W i
+K × W i
+K × Ci
+I + Ci
+O),
+(4)
+where α is an empirical parameter. AccessV olumei is the data
+access volume of layer i. Performance-optimal accelerators
+need to balance computation workload and data access latency
+for each layer. The SA-based filter selects weight duplication
+candidates with the smallest EnergySA values that try to
+balance computation and data access for each layer.
+B. Dataflow Compilation
+This stage translates the CNN structural description into
+an IR-based dataflow DAG (line 9), which provides a unified
+representation of the CNN for the subsequent synthesis stages.
+The compilation needs the weight duplication strategy from
+the previous stage and ResDAC as inputs. In the IR-based
+DAG, nodes represent operations and edges depict the depen-
+dencies between operations. IR acts as the interface between
+high-level algorithms and low-level implementations. Table II
+lists the defined IRs, including three categories: computation,
+intra-macro communication and inter-macro communication.
+The dataflow compilation has three steps.
+First, we translate each layer’s computation into a set of
+IRs. As depicted in Fig. 1 and Section II-A, in PIM-based
+accelerators, parallelism exists in two levels: computation
+block level and input bit level. Any computation operation
+of a layer can be denoted by three indices: layer, cnt and bit
+(see Table II for the meanings of the notations). In PIMSYN,
+we complement the computation IRs with the three parameters
+as shown in Table II. We can specify the detailed operations
+of each layer, when W tDup and ResDAC are provided.
+Second, We establish the dependencies between IRs, in-
+cluding inter-layer, inter-block, inter-bit, and inter-operation
+dependencies, as shown in Fig. 4. Inter-layer dependency
+is decided by a fine-grained pipeline, which means that a
+layer can start computation as soon as the previous layer
+has produced sufficient outputs. Computations of different
+computation blocks and different bits are also performed in
+1
+2
+1
+1
+2
+2
+1
+2
+1
+1
+1
+1
+1
+1
+1
+Inter-block 
+pipeline
+Inter-bit
+pipeline
+Load:   layer, cnt
+MVM: layer, cnt+1, bit
+ADC:  layer, cnt, bit
+1
+2
+MVM: layer, cnt, bit+1
+1
+1
+1
+ALU:  s&a, layer, cnt, bit
+Inter-layer pipeline
+Store
+layer 1
+cnt=5
+Layer 1: 
+WtDup = 3,WK=3
+Layer 2: 
+WtDup = 2,WK=3
+Load
+layer 2
+cnt=3
+Fig. 4: Dependency relationship between IRs.
+a pipelined manner. Inter-operation dependency indicates the
+order of operations executed within a computation block.
+Finally, we generate the IR-based DAG. Different from
+PUMA [5], our IRs can intuitively reflect the computing
+process of each layer as well as the status of the inter-layer
+pipeline, which specify the dataflow scheduling. As each IR
+corresponds to a specific hardware intrinsic, hardware explo-
+ration is equivalent to find the optimal resource allocation for
+IRs. As a result, the performance of synthesized accelerators
+can be estimated by the depth of the IR-based DAG and the
+IRs’ latencies, which will be discussed in Section IV-D.
+C. Macro Partitioning
+The high parallelism of PIM-based accelerators brings
+tremendous pressure to communication. If the resources of
+a layer are concentrated within a single macro, the com-
+munication overhead may be intolerable. Taking ISAAC [2]
+accelerating conv3 of VGG16 as an example, the weight
+duplication of conv3 is 64, so the amount of inputs loaded
+once is about 64KB, taking 20 cycles. To alleviate the stress,
+we can partition a layer’s resources into multiple macros, and
+they exchange data through the NoC. However, as the number
+of macros increases, communication between macros becomes
+complicated, introducing new challenges. The increase in
+macros also leads to a higher demand for storage resources
+and peripheral components, especially ADCs. In this stage,
+we implement an EA-based explorer to search for the macro
+partitioning solution with the optimal performance, denoted as
+MacAlloc. This stage further supplements communication-
+related IRs to the dataflow DAG.
+1) Rules of Macro Partitioning: PIMSYN supports two
+scenarios of macro implementations: identical macros across
+all layers and customized macros for different layers. We
+stipulate several rules to limit the feasible exploration space
+of macro partitioning.
+a) A layer can occupy one or more macros.
+b) Two layers can share the same set of macros.
+c) Layer i’s crossbars can be partitioned to at most WtDupi×
+W i
+KW i
+KCi
+I
+XbSize
+macros (a macro must have at least one crossbar).
+We introduce the opportunity of two layers sharing the same
+set of macros (rule b). Through macro sharing, two layers
+reuse the peripheral components, especially ADCs, at different
+times. We add the macro partitioning choice inspired by the
+following observation. In PIM-based CNN accelerators, ADCs
+consume over 60% of total power [2]. To reduce ADC power,
+most studies adopt intra-layer ADC reuse among columns of
+a crossbar [2]. However, we find that different layers can
+TABLE II: List of intermediate representations.
+Category
+IR
+Parameters
+Parameter Explanation
+Computation
+MVMa
+layer, cnt, bit, xb num
+cnt: which computation block is currently being calculated
+ADC
+layer, cnt, bit, vec width
+layer: which layer the IR belongs to
+ALU
+aluop, layer, cnt, bit, vec width
+bit: which bit is currently being calculated in computation block
+Intra-Macro
+Communication
+load
+layer, cnt, vec width
+xb num: number of crossbars allocated to the layer
+store
+layer, cnt, vec width
+vec width: length of the operand
+Inter-Macro
+Communication
+merge
+layer, macro num, vec width
+aluop: vector arithmetic/logical/non-linear operations
+transfer
+layer, src, dst, vec width
+macro num: number of macros partitioned to the layer
+a MVM involves DAC and sample-hold. Due to the analog properties, the three operations cannot be divided into different control steps.
+Fig. 5: (a) Normalized delay caused by inter-layer ADC reuse.
+(b) Normalized number of reduced ADCs after reuse.
+Output: Best macro partitioning solution
+1 Randomly initialize the MacAlloc population;
+2 Evaluate each gene;
+3 while iter < MaxEAIterations do
+4
+Select parents based on their fitness;
+5
+Apply mutation related to #macros of each layer;
+6
+Apply mutation related to macro-sharing;
+7
+Evaluate new children;
+8
+Insert the children to population;
+9 Return the best solution found;
+Algorithm 2: EA-based macro partitioning explorer.
+stagger their times for using ADCs, which offers the possibility
+of inter-layer ADC reuse. Fig. 5 shows ADC reuse between
+different layers in an example accelerator. When two layers
+are relatively far apart, ADC reuse hardly brings delay penalty,
+but it decreases the requirement of ADCs, which can improve
+power efficiency potentially. Therefore, through searching for
+the suitable pairs of macro-sharing layers, power efficiency of
+accelerators can be further optimized.
+Although the aforementioned rules can prune part of the
+MacAlloc design space, it is still impossible to traverse all
+the design choices. To address that, we propose an EA-based
+explorer for improving the DSE efficiency.
+2) EA-based Macro Partitioning Explorer: In EA, a gene
+represents a macro partitioning candidate. MacAlloc is
+encoded by an integer vector, where MacAlloci is denoted by
+i × 1000 + #macroi. If layers j and i share the same macros
+(j < i), MacAlloci is changed to j×1000+#macroi. Alg. 2
+shows the EA-based explorer, executed on line 10 of Alg. 1.
+To efficiently explore macro partitioning, we present two
+mutation mechanisms in EA: mutate num is to mutate the
+number of macros assigned to each layer, and mutate share is
+to change the status of macro-sharing between layers. During
+the mutation, the generated children always obey the defined
+rules (Section IV-C1).
+We use accelerator performance as the fitness function in the
+EA-based explorer. As shown in Fig. 3, in each EA iteration,
+the generated children are passed to the components allocation
+stage, which will fulfill the architecture implementation and
+return the performance evaluation result to the EA-based ex-
+plorer. After multiple iterations, we find a MacAlloc that op-
+timizes the accelerator performance. Meanwhile, MacAlloc
+specifies the latencies of the communication-related IRs and
+further completes the IR-based DAG.
+D. Components Allocation
+This stage accomplishes mapping between IRs and hard-
+ware resources. To maximize power efficiency, we need to
+optimally distribute power among IRs. Different IRs can be
+assigned to the same physical resource if and only if each
+pair of these IRs does not have usage conflict. Resource
+allocation for the MVM IR and communication-related IRs
+are determined before. We develop a heuristic to determine the
+peripheral components allocation for solving CompAlloc.
+Peripherals are components outside the PE array, such as the
+ADC bank and various ALU units (see Fig. 2), which consume
+a large proportion of total power. The latency of each IR is
+the ratio of the IR’s workload to the amount of its assigned
+resources. As the pipeline period depends on the most time-
+consuming step, we model the resource allocation problem as
+min
+max
+1≤i≤L,
+c∈components
+Wli
+c
+Freqc · CompAllocic
+,
+subject to
+L
+X
+i=1
+X
+c∈components
+Pc · CompAlloci
+c
+= (1 −RatioRram) × TotalPower,
+(5)
+where CompAlloci
+c is the number of functional unit c al-
+located to layer i. Wli
+c is to the amount of workload that
+component c needs to perform for layer i. Freqc and Pc
+are the frequency and power of component c, respectively.
+Eq. (5) minimizes the maximum delay under the power limit
+of the functional units. It is obvious that the best components
+allocation should balance the delays of all steps. Thus, the
+solution is (∀l ∈{1, · · · , L} and ∀p ∈components)
+(CompAllocl
+p)opt ×
+L
+X
+i=1
+X
+c∈components
+Pc × Wli
+c
+Freqc
+= (1 −RatioRram) × TotalPower ×
+Wll
+p
+Freqp
+.
+(6)
+V. EXPERIMENTAL RESULTS
+We compare the auto-synthsized accelerators with five
+manually-designed PIM accelerators [1]–[5]. We further com-
+pare PIMSYN with the recent model and architectural
+co-exploration work, Gibbon [6]. The benchmarks include
+TABLE III: Part of evaluation and exploration parameters.
+Component
+Parameters
+Values
+Power
+eDRAM
+size, bus width
+64KB, 256b
+20.7mW
+NoC
+flit size, num port
+32, 8
+42mW
+ReRAM
+crossbar size
+128, 256, 512
+0.3-4.8mW
+precision
+1, 2, 4
+DAC
+resolution
+1, 2, 4
+4-30µW
+ADC
+resolution
+7, 8, · · · , 14
+2-54mW
+TABLE IV: Peak power efficiency comparison.
+PIMSYN PipeLayer ISAAC PRIMEa PUMA Atomlayer
+[3]
+[2]
+[4]
+[5]
+[1]
+TOPS/W
+3.07
+0.14
+0.63
+0.5
+0.84
+0.68
+Improvement
+21.45×
+4.83×
+6.11×
+3.65×
+4.51×
+a Projected to 16-bit quantification as PRIME uses 8-bit quantification.
+0
+0.5
+1
+Power Efficiency
+TOPS/W
+ISAAC
+PIMSYN
+0
+10
+20
+30
+Throughput 
+TOPS/s
+ISAAC
+PIMSYN
+Fig. 6: Effective power efficiency and throughput comparisons
+with ISAAC.
+AlexNet [12], VGG13 [11], VGG16 [11], MSRA [13] and
+ResNet18 [14] with 16-bit quantification. Some setup pa-
+rameters in PIMSYN are listed in Table III, together with
+some exploration parameters during DSE (defined in Table I).
+Table III only lists key parameters, and other parameters are
+provided by ISAAC [2] and MNSIM [15]. The synthesized ac-
+celerators are evaluated by a cycle-accurate IR-based behavior-
+level simulator. PIMSYN is implemented in Python and it
+takes about 4 hours to complete a synthesis process.
+A. Comparisons with Manually-Designed Architectures
+Peak Power Efficiency. As shown in Table IV, PIMSYN
+achieves 3.65-21.45× peak power efficiency improvements,
+8.11× on average, compared with the five state-of-the-art PIM-
+based CNN accelerators.
+Effective Power Efficiency. It means the achievable power
+efficiency when running a specific CNN model. Here only
+ISAAC [2] is compared, because only ISAAC offers detailed
+parameters to assess the effective power efficiency. Fig. 6
+shows that PIMSYN outperforms ISAAC for all five models,
+with 1.4-5.8× improvements in power efficiency (3.9× on
+average). The improvement comes from the better power dis-
+tribution among hardware components. ISAAC has a large por-
+tion of power (>80%) consumed by peripheral components,
+decreasing crossbars’ power and computation parallelism.
+Throughput. As shown in Fig. 6, PIMSYN achieves 2.30-
+6.45× (3.4× on average) higher throughput than ISAAC. The
+reason of the higher throughput is the same as that of the
+power efficiency improvement.
+B. Comparisons with Architectural Exploration Work
+Here we compare PIMSYN with Gibbon [6], which fulfills
+a co-exploration flow of CNN models and architectures. As
+TABLE V: Comparisons with Gibbon for CIFAR-10/CIFAR-
+100 datasets.
+EDP (ms×mJ)
+Energy (mJ)
+Latency (ms)
+AlexNet
+Gibbon
+0.38/0.38
+0.38/0.38
+0.99/0.99
+PIMSYN
+0.024/0.024
+0.119/0.119
+0.197/0.197
+VGG16
+Gibbon
+17.22/17.25
+2.68/2.68
+6.43/6.44
+PIMSYN
+7.94/7.95
+2.98/2.99
+2.66/2.66
+ResNet18
+Gibbon
+4.75/4.76
+1.33/1.33
+3.58/3.58
+PIMSYN
+3.76/3.78
+2.34/2.35
+1.61/1.61
+0
+1
+2
+3
+4
+5
+Power Efficiency
+Normalized to ISAAC
+SA-based
+Heuristic
+No Duplication
+0
+4
+8
+12
+Throughput
+Normalized to ISAAC
+SA-based
+Heuristic
+No Duplication
+Fig. 7: Power efficiency and throughput improvements brought
+by different weight duplication methods.
+PIMSYN does not involve model exploration, we take CNN
+models which are trained by Gibbon as inputs. Table V shows
+that PIMSYN finds better architectures with an average of
+56% decrease on energy-delay product (EDP), compared with
+Gibbon, for CIFAR-10/CIFAR-100 datesets.
+C. Effectiveness of Enlarged Design Space
+Here we demonstrate the effectiveness of the enlarged
+design space in PIMSYN, as listed in Table I.
+1) SA Selected Weight Duplication: In PIMSYN, W tDup
+is selected by the SA-based filter. Previous works [2], [3]
+use a heuristic WOHO-proportional method (layers’ weight
+duplication factors are proportional to layers’ WOHO). Fig. 7
+compares the two methods. PIMSYN achieves 19% power
+efficiency improvement and 27% throughput improvement.
+The heuristic decides W tDup based on layers’ workloads,
+which intuitively tries to balance layers’ computation latencies.
+However, it usually requires a large number of crossbars and
+sufficient bandwidth to support high computation parallelism.
+In contrast, PIMSYN can be applied to various scenarios, even
+for power-constrained and bandwidth-limited conditions.
+Existing architectural exploration works [6], [7] do not
+involve weight duplication. In such a case, the power efficiency
+and throughput are tens of times lower (Fig. 7), indicating the
+necessity of weight duplication in the designs of PIM-based
+CNN accelerators and the corresponding workload mapping.
+2) Specialized Macro Design: The above results are all
+for specialized macros. Fig. 8 compares between synthesized
+accelerators with identical and specialized macros. It show that
+the specialized macro design realizes 13% power efficiency
+improvement and 31% throughput improvement. The advan-
+tages come from the decrease of the macros’ number, which
+reduces the memory power and inter-macro communication.
+3) Inter-layer Macro Sharing: Fig. 9 compares between
+synthesized accelerators with and without inter-layer macro
+reuse. Macros in both cases are specialized. Inter-layer ADC
+reuse makes the effective number of ADCs allocated to the
+shared layers more than before. It shortens the inference time
+0
+2
+4
+6
+Power Efficiency
+Normalized to ISAAC
+Identical Macro
+Specialized Macro
+0
+2
+4
+6
+Throughput 
+Normalized to ISAAC
+Identical Macro
+Specialized Macro
+Fig. 8: Power efficiency and throughput improvements brought
+by specialized macro design.
+0
+2
+4
+6
+Power Efficiency
+Normalized to ISAAC
+With Reuse
+Without Reuse
+0
+2
+4
+Throughput
+Normalized to ISACC
+With Reuse
+Without Reuse
+Fig. 9: Power efficiency and throughput improvements brought
+by inter-layer macro sharing.
+if the pipeline period is dominated by ADCs. Inter-layer macro
+sharing increases 8% and 15% in the overall power efficiency
+and throughput, respectively.
+VI. CONCLUSION
+This work develops an automatic synthesis framework for
+generating PIM-based CNN accelerators, which frees architec-
+ture designers from the complexity of manual design. Given
+CNN models and power constraints, PIMSYN synthesizes
+the dataflows and architectures of power-efficient accelerators.
+Compared with previous works, PIMSYN greatly enhances
+the potential of CNN acceleration by PIM. PIMSYN actually
+does not rely on the specific device, like ReRAMs. It uses
+the abstract architecture template that needs some device
+parameters (e.g., read power and latency). PIMSYN can be
+used to synthesize any crossbar-based PIM CNN accelerators.
+REFERENCES
+[1] X. Qiao et al., “Atomlayer: A universal reram-based cnn accelerator
+with atomic layer computation,” in DAC, 2018, pp. 1–6.
+[2] A. Shafiee et al., “Isaac: A convolutional neural network accelerator
+with in-situ analog arithmetic in crossbars,” in ISCA, 2016, pp. 14–26.
+[3] L. Song et al., “Pipelayer: A pipelined reram-based accelerator for deep
+learning,” in HPCA, 2017, pp. 541–552.
+[4] P. Chi et al., “Prime: A novel processing-in-memory architecture for
+neural network computation in reram-based main memory,” in ISCA,
+2016.
+[5] A. Ankit et al., “Puma: A programmable ultra-efficient memristor-based
+accelerator for machine learning inference,” in ASPLOS, 2019.
+[6] H. Sun et al., “Gibbon: An efficient co-exploration framework of nn
+model and processing-in-memory architecture,” IEEE TCAD, 2023.
+[7] W.
+Jiang
+et
+al.,
+“Device-circuit-architecture
+co-exploration
+for
+computing-in-memory neural accelerators,” IEEE TC.
+[8] J. Chen et al., “Autodcim: An automated digital cim compiler,” in DAC,
+2023.
+[9] Y. Zhu et al., “Pim-hls: An automatic hardware generation tool for het-
+erogeneous processing-in-memory-based neural network accelerators,”
+in DAC, 2023.
+[10] J. Bai et al., “Onnx: Open neural network exchange,” https://github.com/
+onnx/onnx, 2019.
+[11] K. Simonyan and A. Zisserman, “Very deep convolutional networks for
+large-scale image recognition,” in ICLR, 2015, pp. 1–14.
+[12] A. Krizhevsky et al., “Imagenet classification with deep convolutional
+neural networks,” Commun. ACM, vol. 60, pp. 84–90, may 2017.
+[13] K. He et al., “Delving deep into rectifiers: Surpassing human-level
+performance on imagenet classification,” in ICCV, 2015, pp. 1026–1034.
+[14] ——, “Deep residual learning for image recognition,” in CVPR, 2016.
+[15] Z. Zhu et al., “Mnsim 2.0: A behavior-level modeling tool for
+processing-in-memory architectures,” IEEE TCAD, pp. 1–1, 2023.
