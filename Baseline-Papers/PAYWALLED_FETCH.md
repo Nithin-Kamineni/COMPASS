@@ -1,5 +1,7 @@
 # Papers to fetch by hand (not on arXiv; IEEE/ACM are blocked from HiPerGator)
 
+**Status 2026-12-07: done.** The PACT'21 PDF was uploaded and `PIM-DL-PACT21/GUIDE.md` is written. Its genetic algorithm only places layers onto memory blocks (3000 generations); per-layer layouts come from two dynamic programs (§IV). OptiPIM's per-operator "PIMDL" GA is OptiPIM's own adaptation.
+
 | Folder | Paper | Why it is needed | Where to get it |
 |---|---|---|---|
 | `PIM-DL-PACT21/` | Zhou, Chen, Imani, Gupta, Zhang, Rosing. *PIM-DL: Boosting DNN Inference on Digital Processing In-Memory Architectures via Data Layout Optimizations.* PACT 2021 (bib key `pimdlGA`) | OptiPIM's "PIMDL" baseline (its ref [65], §6.4.2: a genetic algorithm, capped at 1 h per operator) is **this** paper, not the ASPLOS'24 PIM-DL in `PIM-DL/` (Li et al., an exhaustive search with no GA). Session C's PIM-DL baseline needs this paper's GA settings (genes, population, generations, operators, objective) | IEEE Xplore (PACT 2021 proceedings), via the UF library proxy |
