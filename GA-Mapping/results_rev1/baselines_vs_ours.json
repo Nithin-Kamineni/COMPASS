@@ -1,12 +1,12 @@
 {
- "git": "bb47fede501d684fc3a720861abffda80bca55b4",
+ "git": "dbae5ef6bd5e17e90d4c3a455adc9427118ff2ee",
  "rows": [
   {
    "baseline": "OptiPIM",
    "model": "alexnet",
    "substrate": "magic",
    "gib": 8,
-   "energy": 59625704107.64929,
+   "energy": 73919725098.21567,
    "latency": 4444262.524891493,
    "ours_energy": 43847800859.808,
    "ours_latency": 1091240.6068359374
@@ -16,7 +16,7 @@
    "model": "alexnet",
    "substrate": "magic",
    "gib": 2,
-   "energy": 59625704107.64929,
+   "energy": 73919725098.21567,
    "latency": 3320689.171418368,
    "ours_energy": 43847800859.808,
    "ours_latency": 1281623.0068359373
@@ -26,7 +26,7 @@
    "model": "vgg16",
    "substrate": "magic",
    "gib": 8,
-   "energy": 814537670216.8115,
+   "energy": 1101194384041.477,
    "latency": 46269138.22280315,
    "ours_energy": 962049843892.864,
    "ours_latency": 21630550.58359375
@@ -36,7 +36,7 @@
    "model": "vgg16",
    "substrate": "magic",
    "gib": 2,
-   "energy": 814537670216.8115,
+   "energy": 1101194384041.477,
    "latency": 45418496.17152109,
    "ours_energy": 961259232180.4545,
    "ours_latency": 31707029.583593745
@@ -46,7 +46,7 @@
    "model": "resnet50",
    "substrate": "magic",
    "gib": 8,
-   "energy": 394932984778.4104,
+   "energy": 449239297016.28546,
    "latency": 24673944.82546325,
    "ours_energy": 255180109341.39523,
    "ours_latency": 8179091.253710934
@@ -56,7 +56,7 @@
    "model": "resnet50",
    "substrate": "magic",
    "gib": 2,
-   "energy": 394932984778.4104,
+   "energy": 449239297016.28546,
    "latency": 23495941.077354226,
    "ours_energy": 255231551537.87524,
    "ours_latency": 16417471.053710952
@@ -66,7 +66,7 @@
    "model": "resnet152",
    "substrate": "magic",
    "gib": 8,
-   "energy": 1126917167104.4756,
+   "energy": 1273150027527.4412,
    "latency": 70073915.72916703,
    "ours_energy": 716722379278.6503,
    "ours_latency": 36964042.65371099
@@ -76,7 +76,7 @@
    "model": "resnet152",
    "substrate": "magic",
    "gib": 2,
-   "energy": 1126917167104.4756,
+   "energy": 1273150027527.4412,
    "latency": 66950406.79587272,
    "ours_energy": 717229584297.8885,
    "ours_latency": 111491629.25371091
@@ -86,7 +86,7 @@
    "model": "mobilenet_v2",
    "substrate": "magic",
    "gib": 8,
-   "energy": 37136803321.87263,
+   "energy": 38747555030.85184,
    "latency": 4855013.989995658,
    "ours_energy": 19182877292.908802,
    "ours_latency": 1781845.0302734363
@@ -96,7 +96,7 @@
    "model": "mobilenet_v2",
    "substrate": "magic",
    "gib": 2,
-   "energy": 37136803321.87263,
+   "energy": 38747555030.85184,
    "latency": 4130692.8259744956,
    "ours_energy": 19182877292.908802,
    "ours_latency": 1781845.0302734363
@@ -106,7 +106,7 @@
    "model": "efficientnet_b0",
    "substrate": "magic",
    "gib": 8,
-   "energy": 47478834872.6541,
+   "energy": 49904570357.6845,
    "latency": 5984975.186176213,
    "ours_energy": 24420080028.831997,
    "ours_latency": 1880517.5646484361
@@ -116,7 +116,7 @@
    "model": "efficientnet_b0",
    "substrate": "magic",
    "gib": 2,
-   "energy": 47478834872.6541,
+   "energy": 49904570357.6845,
    "latency": 5183645.977607006,
    "ours_energy": 24419090277.126396,
    "ours_latency": 1880517.5646484361
@@ -126,7 +126,7 @@
    "model": "unet",
    "substrate": "magic",
    "gib": 8,
-   "energy": 572651471211.5455,
+   "energy": 736708993059.8657,
    "latency": 32577555.54470487,
    "ours_energy": 574712656991.6672,
    "ours_latency": 13830783.858593749
@@ -136,7 +136,7 @@
    "model": "unet",
    "substrate": "magic",
    "gib": 2,
-   "energy": 572651471211.5455,
+   "energy": 736708993059.8657,
    "latency": 31685182.211371537,
    "ours_energy": 574877984583.5007,
    "ours_latency": 21024604.658593748
@@ -286,7 +286,7 @@
    "model": "alexnet",
    "substrate": "magic",
    "gib": 8,
-   "energy": 68467171838.22465,
+   "energy": 81151490309.18787,
    "latency": 5282486.210605778,
    "ours_energy": 43847800859.808,
    "ours_latency": 1091240.6068359374
@@ -296,7 +296,7 @@
    "model": "alexnet",
    "substrate": "magic",
    "gib": 2,
-   "energy": 68467171838.22465,
+   "energy": 81151490309.18787,
    "latency": 4312233.637178006,
    "ours_energy": 43847800859.808,
    "ours_latency": 1281623.0068359373
@@ -306,7 +306,7 @@
    "model": "vgg16",
    "substrate": "magic",
    "gib": 8,
-   "energy": 1398908137226.7979,
+   "energy": 1685515763460.2444,
    "latency": 93951521.06909087,
    "ours_energy": 962049843892.864,
    "ours_latency": 21630550.58359375
@@ -316,7 +316,7 @@
    "model": "resnet50",
    "substrate": "magic",
    "gib": 8,
-   "energy": 431846387372.3459,
+   "energy": 492766519300.40985,
    "latency": 44386408.801889144,
    "ours_energy": 255180109341.39523,
    "ours_latency": 8179091.253710934
@@ -326,7 +326,7 @@
    "model": "resnet50",
    "substrate": "magic",
    "gib": 2,
-   "energy": 431846387372.3459,
+   "energy": 492766519300.40985,
    "latency": 43431908.60523829,
    "ours_energy": 255231551537.87524,
    "ours_latency": 16417471.053710952
@@ -336,7 +336,7 @@
    "model": "resnet152",
    "substrate": "magic",
    "gib": 8,
-   "energy": 1092640682976.0375,
+   "energy": 1267305716841.664,
    "latency": 177955240.564852,
    "ours_energy": 716722379278.6503,
    "ours_latency": 36964042.65371099
@@ -346,7 +346,7 @@
    "model": "resnet152",
    "substrate": "magic",
    "gib": 2,
-   "energy": 1092640682976.0375,
+   "energy": 1267305716841.664,
    "latency": 174305534.44227532,
    "ours_energy": 717229584297.8885,
    "ours_latency": 111491629.25371091
@@ -356,7 +356,7 @@
    "model": "mobilenet_v2",
    "substrate": "magic",
    "gib": 8,
-   "energy": 36887615286.2067,
+   "energy": 38328540620.12032,
    "latency": 5210397.767773437,
    "ours_energy": 19182877292.908802,
    "ours_latency": 1781845.0302734363
@@ -366,7 +366,7 @@
    "model": "mobilenet_v2",
    "substrate": "magic",
    "gib": 2,
-   "energy": 36887615286.2067,
+   "energy": 38328540620.12032,
    "latency": 4592779.011492681,
    "ours_energy": 19182877292.908802,
    "ours_latency": 1781845.0302734363
@@ -376,7 +376,7 @@
    "model": "efficientnet_b0",
    "substrate": "magic",
    "gib": 8,
-   "energy": 46462939708.25854,
+   "energy": 49904300156.97534,
    "latency": 7926086.830620659,
    "ours_energy": 24420080028.831997,
    "ours_latency": 1880517.5646484361
@@ -386,7 +386,7 @@
    "model": "efficientnet_b0",
    "substrate": "magic",
    "gib": 2,
-   "energy": 46462939708.25854,
+   "energy": 49904300156.97534,
    "latency": 7245853.794952621,
    "ours_energy": 24419090277.126396,
    "ours_latency": 1880517.5646484361
@@ -396,7 +396,7 @@
    "model": "unet",
    "substrate": "magic",
    "gib": 8,
-   "energy": 846231531827.1847,
+   "energy": 1011355396694.8198,
    "latency": 50581988.66116423,
    "ours_energy": 574712656991.6672,
    "ours_latency": 13830783.858593749
@@ -406,7 +406,7 @@
    "model": "unet",
    "substrate": "magic",
    "gib": 2,
-   "energy": 846231531827.1847,
+   "energy": 1011355396694.8198,
    "latency": 50020387.00956991,
    "ours_energy": 574877984583.5007,
    "ours_latency": 21024604.658593748
@@ -546,7 +546,7 @@
    "model": "alexnet",
    "substrate": "magic",
    "gib": 8,
-   "energy": 71906024381.20576,
+   "energy": 88189366314.97856,
    "latency": 20362387.13940203,
    "ours_energy": 43847800859.808,
    "ours_latency": 1091240.6068359374
@@ -556,7 +556,7 @@
    "model": "alexnet",
    "substrate": "magic",
    "gib": 2,
-   "energy": 71906024381.20576,
+   "energy": 88189366314.97856,
    "latency": 19074458.474743083,
    "ours_energy": 43847800859.808,
    "ours_latency": 1281623.0068359373
@@ -566,7 +566,7 @@
    "model": "vgg16",
    "substrate": "magic",
    "gib": 8,
-   "energy": 920698507559.6337,
+   "energy": 1216007295245.42,
    "latency": 582808110.5862353,
    "ours_energy": 962049843892.864,
    "ours_latency": 21630550.58359375
@@ -576,7 +576,7 @@
    "model": "vgg16",
    "substrate": "magic",
    "gib": 2,
-   "energy": 920698507559.6337,
+   "energy": 1216007295245.42,
    "latency": 580869872.1381952,
    "ours_energy": 961259232180.4545,
    "ours_latency": 31707029.583593745
@@ -586,7 +586,7 @@
    "model": "resnet50",
    "substrate": "magic",
    "gib": 8,
-   "energy": 367212605298.3054,
+   "energy": 452750202813.6717,
    "latency": 159720381.53318632,
    "ours_energy": 255180109341.39523,
    "ours_latency": 8179091.253710934
@@ -596,7 +596,7 @@
    "model": "resnet50",
    "substrate": "magic",
    "gib": 2,
-   "energy": 367212605298.3054,
+   "energy": 452750202813.6717,
    "latency": 151846451.1692851,
    "ours_energy": 255231551537.87524,
    "ours_latency": 16417471.053710952
@@ -606,7 +606,7 @@
    "model": "resnet152",
    "substrate": "magic",
    "gib": 8,
-   "energy": 1062928770590.1729,
+   "energy": 1307799132117.2656,
    "latency": 449966400.5998519,
    "ours_energy": 716722379278.6503,
    "ours_latency": 36964042.65371099
@@ -616,7 +616,7 @@
    "model": "resnet152",
    "substrate": "magic",
    "gib": 2,
-   "energy": 1062928770590.1729,
+   "energy": 1307799132117.2656,
    "latency": 425173028.74425215,
    "ours_energy": 717229584297.8885,
    "ours_latency": 111491629.25371091
@@ -706,7 +706,7 @@
    "model": "alexnet",
    "substrate": "magic",
    "gib": 8,
-   "energy": 56720522330.47169,
+   "energy": 71385594570.70206,
    "latency": 55579272.03970383,
    "ours_energy": 43847800859.808,
    "ours_latency": 1091240.6068359374
@@ -716,7 +716,7 @@
    "model": "alexnet",
    "substrate": "magic",
    "gib": 2,
-   "energy": 56720522330.47169,
+   "energy": 71385594570.70206,
    "latency": 55069632.76395012,
    "ours_energy": 43847800859.808,
    "ours_latency": 1281623.0068359373
@@ -726,7 +726,7 @@
    "model": "vgg16",
    "substrate": "magic",
    "gib": 8,
-   "energy": 1074612491761.1575,
+   "energy": 1370799607730.076,
    "latency": 250138725.64525503,
    "ours_energy": 962049843892.864,
    "ours_latency": 21630550.58359375
@@ -736,7 +736,7 @@
    "model": "resnet50",
    "substrate": "magic",
    "gib": 8,
-   "energy": 336576373335.18976,
+   "energy": 418829655961.9545,
    "latency": 179089194.64025688,
    "ours_energy": 255180109341.39523,
    "ours_latency": 8179091.253710934
@@ -746,7 +746,7 @@
    "model": "resnet50",
    "substrate": "magic",
    "gib": 2,
-   "energy": 336576373335.18976,
+   "energy": 418829655961.9545,
    "latency": 173168346.29655778,
    "ours_energy": 255231551537.87524,
    "ours_latency": 16417471.053710952
@@ -756,7 +756,7 @@
    "model": "resnet152",
    "substrate": "magic",
    "gib": 8,
-   "energy": 941017566815.0515,
+   "energy": 1173198554466.7417,
    "latency": 570777706.6847011,
    "ours_energy": 716722379278.6503,
    "ours_latency": 36964042.65371099
@@ -766,7 +766,7 @@
    "model": "resnet152",
    "substrate": "magic",
    "gib": 2,
-   "energy": 941017566815.0515,
+   "energy": 1173198554466.7417,
    "latency": 552759344.9301109,
    "ours_energy": 717229584297.8885,
    "ours_latency": 111491629.25371091

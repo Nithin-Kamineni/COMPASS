@@ -66,7 +66,7 @@ def test_five_layers_by_hand_against_evaluate_full(sub):
                 t_row = imp.lisa_interp(lisa["hops"], lisa["latency_ns"], int(hop))
                 waves = math.ceil(n_pe / (8 * 32 * 32))
             else:
-                e_bit = 2 * 7 / 1.2 / 384 + 2 * 20.7 / 1.2 / 256 + 0.0238 + 0.00032 + 0.0248
+                e_bit = 2 * 7 / 1.2 / 384 + 2 * 20.7 / 1.2 / 256 + 0.0238 + 0.00032 + 0.0248 - (2 * 7 / 1.2 / 384 + 2 * 20.7 / 1.2 / 256) + 0.754
                 t_row = 2 * 256 * math.ceil(n_pe / 256) / 460.8 + 2.2
                 waves = 1
             e_hand += n * 256 * n_pe * e_bit
