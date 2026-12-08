@@ -31,7 +31,6 @@ TIMING_NS = {
     "tRAS":  (29.0, "S12 [OCONNOR17] Table 2"),
     "tRC":   (45.0, "S12 [OCONNOR17] Table 2"),
     "tWR":   (16.0, "W3 [OCONNOR17] Table 2"),
-    "tCCDS": (2.0, "C5-T1 [OCONNOR17] Table 2 (tCCDS)"),
     "tCCDL": (4.0, "W2 [OCONNOR17] Table 2 / Sec. 2.3"),
     "tRRDS": (2.0, "W6 [OCONNOR17] Table 2 (tRRD)"),
     "tRRDL": (2.0, "W6 [OCONNOR17] Table 2 (one tRRD for both)"),
@@ -43,6 +42,7 @@ TIMING_NS = {
     "tREFI": (3900.0, "C5-T4 [OLGUN24] Sec. II (JESD235D)"),
 }
 TIMING_CYCLES = {
+    "nCCDS": (2, "C5-T1 [HBM-PIM] Sec. III-B: tCCD_S = 2 tCK (= one BL4 burst; [OCONNOR17] Table 2's 2 ns is 2 tCK of its 1 GHz HBM2 clock)"),
     "nBL":  (2, "W1 [MICRON-HBM2E] p.4: a BL4 burst lasts two clock cycles"),
     "nCWL": (2, "W3 [OCONNOR17] Table 2: tWL = 2 clks"),
 }
@@ -65,10 +65,15 @@ MECHANISMS = {
     "activation": "activation limits tRRD, tFAW (off: 0)",
     "address_map": "host data placed by Ramulator's ChRaBaRoCo mapping (off: every burst a row hit, banks in turn)",
 }
+# Not a non-ideality switch but a design alternative, reported once (C5-4b sensitivity): with
+# compute_mode "per_bank" every bank gets its own AAP commands, serialised by the channel's single
+# command bus; the default "all_bank" (HBM-PIM all-bank mode) issues each AAP once per channel.
+COMPUTE_MODE = ("all_bank", "[HBM-PIM] Lee et al. ISCA'21 Sec. III-B: all-bank mode, one command to all banks")
 QUEUE_ON, QUEUE_OFF = 32, 1024
 
 
-def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=(), trfc_ns=None) -> dict:
+def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=(), trfc_ns=None,
+          compute_mode: str = COMPUTE_MODE[0]) -> dict:
     d = json.load(open(DRAM_JSON))
     geo, io = d["geometry"], d["io"]
     maj = d["substrates"]["majority"]
@@ -95,7 +100,7 @@ def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=(), 
     assert off <= set(MECHANISMS), off
     burst_ns = TIMING_CYCLES["nBL"][0] * tck_ns
     if "bus" in off:
-        timing.update(bus_turnaround=False, tWTRS=0.0, tWTRL=0.0, tCCDS=burst_ns, tCCDL=burst_ns)
+        timing.update(bus_turnaround=False, tWTRS=0.0, tWTRL=0.0, tCCDL=burst_ns)
     if "activation" in off:
         timing.update(tRRDS=0.0, tRRDL=0.0, tFAW=0.0)
     if refresh:
@@ -109,7 +114,8 @@ def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=(), 
                                     "chip_channels": nch, "lanes_per_pe": ncol,
                                     "mul_aaps": mul_aaps, "add_aaps": add_aaps,
                                     "inst_budget": inst_budget,
-                                    "host_map": "interleave" if "address_map" in off else "ChRaBaRoCo"}},
+                                    "host_map": "interleave" if "address_map" in off else "ChRaBaRoCo",
+                                    "compute_mode": compute_mode}},
         "MemorySystem": {
             "impl": "PimDRAM", "clock_ratio": 3,
             "DRAM": {"impl": "HBM3_PIM",
@@ -131,7 +137,7 @@ def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=(), 
     meta = {
         "capacity_GiB": gib, "pes_per_bank": ppb, "rows_per_bank": rows_per_bank, "subarrays_per_bank": sub,
         "channels_chip": nch, "channels_simulated": 1, "banks_per_channel": bpc, "tCK_ns": tck_ns,
-        "refresh": bool(refresh), "tRFC_ns": (float(trfc_ns) if refresh else None), "mechanisms_off": sorted(off), "add_aaps": add_aaps, "add_aaps_formula": ADD_AAPS_FORMULA,
+        "refresh": bool(refresh), "tRFC_ns": (float(trfc_ns) if refresh else None), "mechanisms_off": sorted(off), "compute_mode": compute_mode, "add_aaps": add_aaps, "add_aaps_formula": ADD_AAPS_FORMULA,
         "mul_aaps": mul_aaps, "mul_aaps_formula": f"mulAsAdds ({d['mulAsAdds']}) x add_aaps",
         "E_aap_row_pJ": maj["E_add_pJ_per_lane"] / add_aaps * COLS * DQ,
         "E_aap_row_formula": "E_add_pJ_per_lane / add_aaps x 8192 lanes (a row command drives the whole 1 KB row, G7)",

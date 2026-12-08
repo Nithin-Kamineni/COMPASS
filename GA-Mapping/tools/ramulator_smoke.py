@@ -37,7 +37,7 @@ def hand_check(P, pts, budget):
         spec = P.spec_for(pt)
         exp = rt.expected_counts(spec, pt["genome"])
         s = rc.simulate(pt, spec, budget)
-        st, ld = s["steps"], s["load"]
+        st, ld, io_ = s["compute"], s["load"], s["io"]
         D = 16
         waves_sum = 0
         pes_ch = int(st["pes_ch"])
@@ -47,15 +47,17 @@ def hand_check(P, pts, budget):
             waves_sum += math.ceil(slots / ppr)
         T = exp["steps"]
         acc = exp["n_red"] * exp["passes"]          # accumulating steps (lockstep columns)
-        bkrd = (T * 2064 + acc * 129) * waves_sum
+        bkrd = (T * 2064 + acc * 129) * waves_sum            # per-bank equivalent
         sampled = st["step_scale"] > 1
         row = dict(layer=pt["layer"], genome=pt["genome"], expected=exp,
                    sim_counts=dict(in_col=st["in_col_max"], fil_col=st["fil_col_max"], out_col=st["out_col_max"],
                                    acc_steps=st["acc_steps"], total_steps=st["total_steps"], n_pe=st["n_pe"],
                                    col_pe=st["col_pe"]),
-                   bkrd_expected=bkrd, bkrd_sim_scaled=st["cmds"].get("BKRD", 0) * st["step_scale"],
-                   rd_expected=st["out_events"] * D * pes_ch, rd_sim_scaled=st["cmds"].get("RD", 0) * st["step_scale"],
-                   bkwr_expected=st["in_events"] * D * pes_ch, bkwr_sim_scaled=st["cmds"].get("BKWR", 0) * st["step_scale"],
+                   bkrd_expected=bkrd, bkrd_sim_scaled=st["cmds"].get("BKRD", 0) * st["step_scale"] * st.get("compute_bank_mult", 1.0),
+                   rd_expected=st["out_events"] * D * pes_ch, rd_sim_scaled=io_["cmds"].get("RD", 0) * io_["io_scale"],
+                   bkwr_expected=st["in_events"] * D * pes_ch, bkwr_sim_scaled=io_["cmds"].get("BKWR", 0) * io_["io_scale"],
+                   t_parts=dict(load=s["t_load"], io=s["t_io"], compute=s["t_compute"]),
+                   ns_per_aap_wave=s["t_compute"] / max(1.0, (T * 2064 + acc * 129) * max(1, int(st['max_waves']))),
                    wr_expected=ld["host_wr_in"], wr_sim_scaled=ld["cmds"].get("WR", 0) * ld["load_scale"],
                    sampled=sampled, sim=dict(latency=s["latency"], energy=s["energy"]), analytical=pt["analytical"])
         ok = (row["sim_counts"]["fil_col"] == exp["fil_col"] and row["sim_counts"]["out_col"] == exp["out_col"] * exp["passes"]
@@ -65,7 +67,8 @@ def hand_check(P, pts, budget):
         log(f"hand {pt['layer']}: counts_ok={ok} BKRD {row['bkrd_sim_scaled']:.4g} vs {bkrd:.4g}  RD "
             f"{row['rd_sim_scaled']:.4g} vs {row['rd_expected']:.4g}  BKWR {row['bkwr_sim_scaled']:.4g} vs "
             f"{row['bkwr_expected']:.4g}  WR {row['wr_sim_scaled']:.4g} vs {row['wr_expected']:.4g}  "
-            f"lat sim/ana {s['latency'] / pt['analytical']['latency']:.3f}  E sim/ana {s['energy'] / pt['analytical']['energy']:.3f}")
+            f"t load/io/compute {s['t_load']:.4g}/{s['t_io']:.4g}/{s['t_compute']:.4g} vs ana t_compute {pt['analytical']['t_compute']:.4g} "
+            f"ns per AAP {row['ns_per_aap_wave']:.1f} (model 49)  lat sim/ana {s['latency'] / pt['analytical']['latency']:.3f}  E sim/ana {s['energy'] / pt['analytical']['energy']:.3f}")
         out.append(row)
     return out
 
@@ -83,6 +86,13 @@ def main():
             pick.append(pt)
     pick = [pick[i] for i in sorted({0, len(pick) // 4, len(pick) // 2, 3 * len(pick) // 4, len(pick) - 1})]
     res["hand_check"] = hand_check(P, pick, budget)
+    if "--with-variants" not in sys.argv:
+        fn = os.path.join(rc.OUT, "smoke.json")
+        os.makedirs(rc.OUT, exist_ok=True)
+        json.dump(res, open(fn + ".tmp", "w"), indent=1, default=str)
+        os.replace(fn + ".tmp", fn)
+        print(fn)
+        return
     variants = ["all"] + [f"no_{m}" for m in rcfg["mechanisms"]]
     target = pick[len(pick) // 2]["key"]
     res["smoke"] = []

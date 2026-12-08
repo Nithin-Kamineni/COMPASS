@@ -30,29 +30,30 @@ OUT = os.path.join(ROOT, "results_rev1", "ramulator")
 def sim_parts(r):
     """Simulated energy and latency split into the analytical model's terms."""
     s, m = r["sim"], r["sim"]["config_meta"]
-    ld, st = s["load"], s["steps"]
-    n_ch = st["n_ch"]
+    ld, io_, cp = s["load"], s["io"], s["compute"]
+    n_ch = cp["n_ch"]
     b = m["burst_bits"]
     ed, el = m["E_data_pJ_per_bit"], m["E_local_pJ_per_bit"]
     lw = ld["cmds"].get("WR", 0)
     hin, hw = ld.get("host_wr_in", 0), (ld.get("host_wr_w", 0) if r["weight_load"] else 0)
     f_in = hin / (hin + hw) if hin + hw else 0.0
-    ls, ss = ld["load_scale"], st["step_scale"]
-    e = {"inputs": n_ch * (lw * f_in * ls * b * (ed - el) + st["cmds"].get("BKWR", 0) * ss * b * el),
+    ls, isc, cs = ld["load_scale"], io_["io_scale"], cp["step_scale"]
+    e = {"inputs": n_ch * (lw * f_in * ls * b * (ed - el) + io_["cmds"].get("BKWR", 0) * isc * b * el),
          "weights": n_ch * (lw * (1 - f_in) * ls * b * (ed - el) + ld["cmds"].get("BKWR", 0) * ls * b * el),
-         "outputs": n_ch * st["cmds"].get("RD", 0) * ss * b * ed,
-         "compute": n_ch * st["cmds"].get("BKRD", 0) * ss * m["E_aap_row_pJ"]}
-    t = {"load": s["t_load"], "steps": s["t_steps"]}
+         "outputs": n_ch * io_["cmds"].get("RD", 0) * isc * b * ed,
+         "compute": n_ch * cp["cmds"].get("BKRD", 0) * cs * cp.get("compute_bank_mult", 1.0) * m["E_aap_row_pJ"]}
+    t = {"load": s["t_load"], "copies+outputs": s["t_io"], "compute": s["t_compute"]}
     return e, t
 
 
 def ana_parts(r):
     a = r["analytical"]
     bw = min(8, a["n_pe"]) * 409.6
-    # t_io = (unique inputs + outputs [+ act operand]) / bw; the output share is bits_out / bw
+    # t_io = (unique inputs + outputs [+ act operand]) / bw; the output share is bits_out / bw.
+    # Copies of inputs into PE rows take no time in the analytical model (A-2: energy only).
     t_out = a["passes"] * a["n_pe"] * a["col_pe"] * a["out_col"] * 16 / bw
     e = {"inputs": a["e_in"], "weights": a["e_load"], "outputs": a["e_out"], "compute": a["e_mul"] + a["e_red"]}
-    t = {"load": a["t_io"] - t_out + a["t_load"], "steps": a["t_compute"] + t_out}
+    t = {"load": a["t_io"] - t_out + a["t_load"], "copies+outputs": t_out, "compute": a["t_compute"]}
     return e, t
 
 
@@ -98,10 +99,11 @@ def main(argv=None):
                          lat_a=an["latency"], lat_s=sm["latency"], en_a=an["energy"],
                          en_s=sm["energy"], edp_a=an["latency"] * an["energy"], edp_s=sm["latency"] * sm["energy"],
                          e_terms_a=ea, e_terms_s=es, t_terms_a=ta, t_terms_s=ts,
-                         step_scale=sm["steps"]["step_scale"], load_scale=sm["load"]["load_scale"],
-                         sampled=sm["steps"]["step_scale"] > 1 or sm["load"]["load_scale"] > 1,
-                         counts_sim=dict(in_col=sm["steps"]["in_col_max"], fil_col=sm["steps"]["fil_col_max"],
-                                         out_col=sm["steps"]["out_col_max"], acc_steps=sm["steps"]["acc_steps"]),
+                         step_scale=sm["compute"]["step_scale"], load_scale=sm["load"]["load_scale"],
+                         sampled=sm["compute"]["step_scale"] > 1.0001 or sm["load"]["load_scale"] > 1.0001
+                         or sm["io"]["io_scale"] > 1.0001,
+                         counts_sim=dict(in_col=sm["compute"]["in_col_max"], fil_col=sm["compute"]["fil_col_max"],
+                                         out_col=sm["compute"]["out_col_max"], acc_steps=sm["compute"]["acc_steps"]),
                          counts_ana=dict(in_col=an["in_col"] * an["passes"], fil_col=an["fil_col"],
                                          out_col=an["out_col"] * an["passes"], acc_steps=an["n_red"] * an["passes"]),
                          layers=len(r.get("layers", [1]))))

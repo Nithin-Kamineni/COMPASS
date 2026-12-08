@@ -251,7 +251,7 @@ and 32 columns per 1 KB row (W1, G4), 32 banks per channel (G3), 512-row subarra
 
 | # | Parameter | Value | Unit | Source (exact location) | Pub./derived | Use |
 |---|---|---|---|---|---|---|
-| C5-T1 | tCCD_S | 2 | ns | [OCONNOR17] Table 2 ("tCCDS 2", HBM2 column) | Published | column commands to different bank groups |
+| C5-T1 | tCCD_S | 2 | tCK (1.25 ns at 3.2 Gb/s) | [HBM-PIM] Sec. III-B ("tCCD S (2 tCK) is typically a half of tCCD L (4 tCK)"); [OCONNOR17] Table 2 prints 2 ns for its 1 GHz HBM2 clock, i.e. also 2 tCK | Published | column commands to different bank groups; = one BL4 burst (W1), so a pseudo-channel streams at its full 204.8 bit/ns. Taking O'Connor's 2 ns at our 0.625 ns clock instead would cap a channel at about 205 bit/ns, half of S16 |
 | C5-T2 | tWTR_S / tWTR_L | 3 / 8 | ns | [OCONNOR17] Table 2 ("tWTRl=8, tWTRs=3"); same in [CHATTERJEE17] Table II | Published | write-to-read turnaround |
 | C5-T3 | tRTP_S / tRTP_L | 3 / 4 | ns | [CHATTERJEE17] Table II ("tRTPl=4, tRTPs=3") | Published | read to precharge |
 | C5-T4 | tREFI | 3.9 | µs | [OLGUN24] H. Olgun et al., "Read Disturbance in High Bandwidth Memory: A Detailed Experimental Study on HBM2 DRAM Chips", DSN 2024, Sec. II p.3 ("issue a REF command on average every 3.9μs"), citing JESD235D | Published | refresh interval (only if refresh is on) |

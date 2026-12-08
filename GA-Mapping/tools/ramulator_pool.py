@@ -82,6 +82,12 @@ def main(argv=None):
     rc = P.rcfg
     pts = all_points(P, rc)
     chosen = pts if a.all else sample(pts, int(rc["pool_size"]), int(rc["pool_seed"]))
+    # C5-4b mechanism subset: the first drawn point of each method (one per method), simulated also
+    # with each mechanism off and with per-bank commands; the rest run with everything on only
+    got = set()
+    for p in chosen:
+        p["mech_subset"] = p["method"] not in got
+        got.add(p["method"])
     rec = dict(git=cfg.git_hash(), ramulator=rc, n_unique_points=len(pts), n_points=len(chosen),
                strata_counts={}, points=chosen)
     for p in chosen:

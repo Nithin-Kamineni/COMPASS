@@ -25,8 +25,10 @@
 //
 // phase = "load": the one-time host transfer of the unique inputs and (weight_load = true) the weight
 //                 load (host WR of unique weights + BKWR of every stored copy), D27 baselines.
-// phase = "steps": the in-layer steps. Steps (and, if one step is too large, waves) are sampled to stay
-//                 under inst_budget; the scale factor is printed and applied outside the simulator.
+// phase = "io":    every input copy (BKWR) and output read (RD) of the layer, in step order (waves
+//                 thinned only above inst_budget).
+// phase = "compute": the AAP stream; whole steps (and, if one step is too large, waves) are sampled
+//                 to stay under inst_budget; the op-count scale is printed and applied outside.
 // Printed statistics start with "PW " (parsed by tools/ramulator_check.py).
 
 #include <unordered_set>
@@ -44,6 +46,12 @@ class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
   private:
     std::string m_phase;
     std::string m_host_map;
+    // compute_mode = "all_bank": one row command drives the same row in every bank of the channel
+    // (HBM-PIM's all-bank mode, Lee et al. ISCA'21 Sec. III-B), so the AAP stream is issued once per
+    // channel (bank 0 stands for all banks; energy is multiplied by the banks active in each wave).
+    // "per_bank": every bank gets its own PRE/ACT/SASEL/BKRD, which the channel's single command bus
+    // serialises (C5-4b sensitivity).
+    std::string m_compute_mode;
     bool m_weight_load;
     int m_chip_channels, m_mul_aaps, m_add_aaps, m_lanes_per_pe;
     long m_inst_budget;
@@ -101,9 +109,10 @@ class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
     long emit_compute(std::vector<Trace>& ins, int ops, int w_lo, int w_step, bool emit) {
       long n = 0;
       int D = m_dram->m_organization.m_pe_bits;
+      int nb = (m_compute_mode == "all_bank") ? 1 : m_banks;
       for (int w = w_lo; w < m_max_waves; w += w_step) {
         for (int op = 0; op < ops; op++) {
-          for (int b = 0; b < m_banks; b++) {
+          for (int b = 0; b < nb; b++) {
             if (w >= m_waves[b]) continue;
             n++;
             if (emit) ins.push_back({"bank-read", bank_addr(b, 0, w * 64 + 32 + (op % D), 0)});
@@ -147,8 +156,13 @@ class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
 
   public:
     void init() override {
-      m_phase = param<std::string>("phase").default_val("steps");
+      m_phase = param<std::string>("phase").default_val("compute");
+      if (m_phase != "load" && m_phase != "io" && m_phase != "compute")
+        throw ConfigurationError("PimWeave phase must be load, io or compute");
       m_host_map = param<std::string>("host_map").default_val("interleave");
+      m_compute_mode = param<std::string>("compute_mode").default_val("per_bank");
+      if (m_compute_mode != "per_bank" && m_compute_mode != "all_bank")
+        throw ConfigurationError("PimWeave compute_mode must be per_bank or all_bank");
       if (m_host_map != "interleave" && m_host_map != "ChRaBaRoCo")
         throw ConfigurationError("PimWeave host_map must be interleave or ChRaBaRoCo");
       m_weight_load = param<bool>("weight_load").default_val(false);
@@ -284,32 +298,59 @@ class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
         return;
       }
 
-      // ---- steps phase ---------------------------------------------------------------------------
-      long per_wave_ops = (long)m_mul_aaps + m_add_aaps;
-      long rows_io = 2L * D * m_pes_ch;                 // worst case BKWR + RD of one step
-      long per_step = per_wave_ops * [&]{ long s = 0; for (int b = 0; b < m_banks; b++) s += m_waves[b]; return s; }() + rows_io;
-      long step_stride = 1, wave_step = 1;
+      // ---- io phase: every input-copy and output-read event of the layer (not sampled by step:
+      // events are irregular, so step sampling would miss or over-count them); whole waves are
+      // thinned only if the events alone exceed the budget ----------------------------------------
+      if (m_phase == "io") {
+        long ev_rows = (in_events + out_events) * (long)D * m_pes_ch;
+        int wave_step = (int)std::min<long>(std::max(1, m_max_waves), std::max<long>(1, (ev_rows + m_inst_budget - 1) / m_inst_budget));
+        long waves_sim = 0;
+        for (int w = 0; w < m_max_waves; w += wave_step) waves_sim++;
+        long cnt_bkwr = 0, cnt_rd = 0;
+        for (long tid = 0; tid < T; tid++) {
+          if (in_new[tid]) cnt_bkwr += emit_rows(ins, D, 128, false, 0, wave_step, true);
+          if (out_done[tid]) cnt_rd += emit_rows(ins, D, 192, true, 0, wave_step, true);
+        }
+        double scale = ev_rows ? (double)ev_rows / std::max<long>(1, cnt_bkwr + cnt_rd) : 1.0;
+        std::cout << "PW io_wave_step " << wave_step << "\nPW io_waves_sim " << waves_sim
+                  << "\nPW sim_bkwr " << cnt_bkwr << "\nPW sim_rd " << cnt_rd << "\nPW io_rows_total " << ev_rows
+                  << "\nPW io_scale " << scale << std::endl;
+        return;
+      }
+
+      // ---- compute phase: the AAP stream of every step; whole steps are sampled (every step runs
+      // the same multiply, plus the add when it accumulates), and whole waves if one step is too big
+      long waves_total = 0;
+      for (int b = 0; b < m_banks; b++) waves_total += m_waves[b];
+      long per_step = ((long)m_mul_aaps + m_add_aaps) * ((m_compute_mode == "all_bank") ? m_max_waves : waves_total);
+      long step_stride = 1;
+      int wave_step = 1;
       if (per_step > m_inst_budget) {
-        step_stride = T;  // one step only (step 0 has new inputs and starts outputs)
+        step_stride = T;
         wave_step = (int)std::min<long>(m_max_waves, (per_step + m_inst_budget - 1) / m_inst_budget);
       } else {
         long steps_fit = std::max<long>(1, m_inst_budget / per_step);
         step_stride = std::max<long>(1, (T + steps_fit - 1) / steps_fit);
       }
-      long sim_steps = 0, waves_sim = 0;
+      // exact op total, so the scale is ops (not steps): accumulating steps carry add_aaps more
+      long ops_total = 0;
+      for (long t = 0; t < T; t++) ops_total += (long)m_mul_aaps + (acc[t] ? m_add_aaps : 0);
+      bool all_bank = (m_compute_mode == "all_bank");
+      long issue_waves = all_bank ? m_max_waves : waves_total;      // bank 0 has the most waves
+      ops_total *= issue_waves;
+      long sim_steps = 0, cnt_bkrd = 0, waves_sim = 0;
       for (int w = 0; w < m_max_waves; w += wave_step) waves_sim++;
-      long cnt_bkwr = 0, cnt_rd = 0, cnt_bkrd = 0;
       for (long tid = 0; tid < T; tid += step_stride) {
         sim_steps++;
-        if (in_new[tid]) cnt_bkwr += emit_rows(ins, D, 128, false, 0, wave_step, true);
         cnt_bkrd += emit_compute(ins, m_mul_aaps + (acc[tid] ? m_add_aaps : 0), 0, wave_step, true);
-        if (out_done[tid]) cnt_rd += emit_rows(ins, D, 192, true, 0, wave_step, true);
       }
-      double scale = (double)T / sim_steps * (double)m_max_waves / waves_sim;
+      double scale = (double)ops_total / std::max<long>(1, cnt_bkrd);
       std::cout << "PW step_stride " << step_stride << "\nPW sim_steps " << sim_steps
                 << "\nPW wave_step " << wave_step << "\nPW waves_sim " << waves_sim
-                << "\nPW sim_bkwr " << cnt_bkwr << "\nPW sim_rd " << cnt_rd << "\nPW sim_bkrd " << cnt_bkrd
-                << "\nPW step_scale " << scale << std::endl;
+                << "\nPW sim_bkrd " << cnt_bkrd << "\nPW bkrd_total " << ops_total
+                << "\nPW step_scale " << scale
+                << "\nPW compute_mode " << m_compute_mode
+                << "\nPW compute_bank_mult " << (all_bank ? (double)waves_total / std::max(1, m_max_waves) : 1.0) << std::endl;
     }
 
     void codegen_kernel(std::vector<std::vector<std::string>> tokens_list, std::vector<Trace>& instructions) override {

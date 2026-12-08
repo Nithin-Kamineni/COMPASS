@@ -103,10 +103,10 @@ def parse_cmds(path):
     return c
 
 
-def run_phase(desc, cfg_meta, gib, phase, weight_load, work, budget, off=()):
-    tag = "_".join(sorted(off)) or "all"
+def run_phase(desc, cfg_meta, gib, phase, weight_load, work, budget, off=(), compute_mode=mc.COMPUTE_MODE[0]):
+    tag = ("_".join(sorted(off)) or "all") + "_" + compute_mode
     yml = os.path.join(work, f"cfg_{phase}_{tag}.yaml")
-    b = mc.build(gib, cfg_meta["refresh"], budget, yml + ".cmds", off)
+    b = mc.build(gib, cfg_meta["refresh"], budget, yml + ".cmds", off, compute_mode=compute_mode)
     b["config"]["Frontend"]["path"] = os.path.join(work, "desc.trace")
     b["config"]["Frontend"]["PimCodeGen"].update(phase=phase, weight_load=bool(weight_load))
     open(yml, "w").write(mc.to_yaml(b["config"]) + "\n")
@@ -129,21 +129,29 @@ def energy_of(cmds, meta, scale, n_ch):
     return {k: v * scale * n_ch for k, v in e.items()}
 
 
-def simulate(pt, spec, budget, refresh=False, off=()):
-    meta = mc.build(pt["gib"], refresh, budget, "x", off)["meta"]
+def simulate(pt, spec, budget, refresh=False, off=(), compute_mode=mc.COMPUTE_MODE[0]):
+    """Three simulator runs: load (one-time host transfer + D27 weight load), io (every input copy
+    and output read), compute (AAP stream, sampled by whole steps). Latency adds the three (each
+    bank keeps program order, so the phases do not overlap in the analytical model either)."""
+    meta = mc.build(pt["gib"], refresh, budget, "x", off, compute_mode=compute_mode)["meta"]
     desc = rt.descriptor(spec, pt["genome"])
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as work:
         open(os.path.join(work, "desc.trace"), "w").write(desc)
-        ld = run_phase(desc, meta, pt["gib"], "load", pt["weight_load"], work, budget, off)
-        st = run_phase(desc, meta, pt["gib"], "steps", False, work, budget, off)
-    n_ch = int(st["n_ch"])
-    t_load = ld["cycles"] * ld["load_scale"] * meta["tCK_ns"]
-    t_steps = st["cycles"] * st["step_scale"] * meta["tCK_ns"]
-    el = energy_of(ld["cmds"], meta, ld["load_scale"], n_ch)
-    es = energy_of(st["cmds"], meta, st["step_scale"], n_ch)
-    e_parts = {k: el.get(k, 0) + es.get(k, 0) for k in set(el) | set(es)}
-    return dict(latency=t_load + t_steps, t_load=t_load, t_steps=t_steps, energy=sum(e_parts.values()),
-                energy_parts=e_parts, load=ld, steps=st, descriptor=desc, config_meta=meta)
+        ld = run_phase(desc, meta, pt["gib"], "load", pt["weight_load"], work, budget, off, compute_mode)
+        io_ = run_phase(desc, meta, pt["gib"], "io", False, work, budget, off, compute_mode)
+        cp = run_phase(desc, meta, pt["gib"], "compute", False, work, budget, off, compute_mode)
+    n_ch = int(cp["n_ch"])
+    tck = meta["tCK_ns"]
+    t_load = ld["cycles"] * ld["load_scale"] * tck
+    t_io = io_["cycles"] * io_["io_scale"] * tck
+    t_comp = cp["cycles"] * cp["step_scale"] * tck
+    e_parts = {}
+    for ph, sc in ((ld, ld["load_scale"]), (io_, io_["io_scale"]), (cp, cp["step_scale"] * cp.get("compute_bank_mult", 1.0))):
+        for k, v in energy_of(ph["cmds"], meta, sc, n_ch).items():
+            e_parts[k] = e_parts.get(k, 0.0) + v
+    return dict(latency=t_load + t_io + t_comp, t_load=t_load, t_io=t_io, t_compute=t_comp,
+                energy=sum(e_parts.values()), energy_parts=e_parts, load=ld, io=io_, compute=cp,
+                descriptor=desc, config_meta=meta)
 
 
 def run_point(pt, spec, budget, refresh=False, out_dir=None, variants=("all",)):
@@ -162,6 +170,9 @@ def run_point(pt, spec, budget, refresh=False, out_dir=None, variants=("all",)):
             pass
     sims = {}
     for v in variants:
+        if v == "per_bank":       # design alternative: per-bank AAP commands (C5-4b sensitivity)
+            sims[v] = simulate(pt, spec, budget, refresh, (), "per_bank")
+            continue
         off = () if v == "all" else (v[len("no_"):],)
         sims[v] = simulate(pt, spec, budget, refresh, off)
     rec = dict(pt, sim=sims["all"], sim_variants={v: x for v, x in sims.items() if v != "all"},
@@ -187,7 +198,8 @@ def main(argv=None):
     log(f"shard {a.shard}: {len(mine)} points")
     for k, pt in enumerate(mine):
         t0 = time.time()
-        variants = ["all"] + [f"no_{m}" for m in exp["mechanisms"]]
+        # mechanism variants only on the pool's small mechanism subset (run-only-what-gives-insight)
+        variants = ["all"] + ([f"no_{m}" for m in exp["mechanisms"]] + ["per_bank"] if pt.get("mech_subset") else [])
         fn, hit = run_point(pt, P.spec_for(pt), int(exp["inst_budget"]), bool(exp["refresh"]), a.out, variants)
         log(f"{k + 1}/{len(mine)} {pt['label']} {pt['model']} l{pt['layer_index']} {pt['gib']}GiB "
             f"{'cached' if hit else 'ran'} {time.time() - t0:.0f}s -> {os.path.basename(fn)}")
