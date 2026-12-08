@@ -43,6 +43,7 @@
   "ramulator": {
     "inst_budget": 4000000,
     "refresh": false,
+    "refresh_tRFC_ns": 350,
     "pool_seed": 0,
     "pool_size": 160,
     "models": [
@@ -78,5 +79,5 @@
       "p95": 0.15
     }
   },
-  "_ramulator": "Session C5 (P7b) Ramulator check. inst_budget: most simulator commands per run (steps/waves are sampled above it, scale recorded per point); refresh: false because no citable HBM2 tRFC was found (dram.sources.md section 11); pool_*: the seeded random pool of DC5-5 (stratified over models, layer kinds and methods); substrates: SIM-DRAM first (MAGIC needs the ReRAM device model, DC5-1). mechanisms: the C5-4b non-idealities simulated at published values; each is also run switched off alone for the gap table (tools/ramulator/make_config.py MECHANISMS). band: DC5-6 agreement band per metric (median and p95 of |simulated - analytical| / analytical); outside it the analytical model gets a cited term for the mechanism, the simulator is never tuned"
+  "_ramulator": "Session C5 (P7b) Ramulator check. inst_budget: most simulator commands per run (steps/waves are sampled above it, scale recorded per point); refresh: false because no citable HBM2 tRFC was found (dram.sources.md section 11); pool_*: the seeded random pool of DC5-5 (stratified over models, layer kinds and methods); substrates: SIM-DRAM first (MAGIC needs the ReRAM device model, DC5-1). mechanisms: the C5-4b non-idealities simulated at published values; each is also run switched off alone for the gap table (tools/ramulator/make_config.py MECHANISMS). band: DC5-6 agreement band per metric (median and p95 of |simulated - analytical| / analytical); outside it the analytical model gets a cited term for the mechanism, the simulator is never tuned. refresh_tRFC_ns: all-bank refresh cycle time used only when refresh is true (350 ns for 8 Gb, secondary source: DRAMsim3 issue #66 quoting JESD235C Table 68; not citable, dram.sources.md C5-T5); tREFI 3.9 us is cited (C5-T4)"
 }

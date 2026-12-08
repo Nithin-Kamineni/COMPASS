@@ -68,7 +68,7 @@ MECHANISMS = {
 QUEUE_ON, QUEUE_OFF = 32, 1024
 
 
-def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=()) -> dict:
+def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=(), trfc_ns=None) -> dict:
     d = json.load(open(DRAM_JSON))
     geo, io = d["geometry"], d["io"]
     maj = d["substrates"]["majority"]
@@ -98,6 +98,10 @@ def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=()) 
         timing.update(bus_turnaround=False, tWTRS=0.0, tWTRL=0.0, tCCDS=burst_ns, tCCDL=burst_ns)
     if "activation" in off:
         timing.update(tRRDS=0.0, tRRDL=0.0, tFAW=0.0)
+    if refresh:
+        if trfc_ns is None:
+            trfc_ns = float(json.load(open(EXP_JSON))["ramulator"]["refresh_tRFC_ns"])
+        timing["tRFC"] = float(trfc_ns)     # explicit, not HBM3_PIM's density table (160 ns at 2 Gb/channel)
     # tRFC has no citable value (JESD235 Table 68 not readable): refresh runs only if asked
     cfg = {
         "Frontend": {"impl": "PimTrace", "clock_ratio": 8, "path": "UNSET",
@@ -127,7 +131,7 @@ def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=()) 
     meta = {
         "capacity_GiB": gib, "pes_per_bank": ppb, "rows_per_bank": rows_per_bank, "subarrays_per_bank": sub,
         "channels_chip": nch, "channels_simulated": 1, "banks_per_channel": bpc, "tCK_ns": tck_ns,
-        "refresh": bool(refresh), "mechanisms_off": sorted(off), "add_aaps": add_aaps, "add_aaps_formula": ADD_AAPS_FORMULA,
+        "refresh": bool(refresh), "tRFC_ns": (float(trfc_ns) if refresh else None), "mechanisms_off": sorted(off), "add_aaps": add_aaps, "add_aaps_formula": ADD_AAPS_FORMULA,
         "mul_aaps": mul_aaps, "mul_aaps_formula": f"mulAsAdds ({d['mulAsAdds']}) x add_aaps",
         "E_aap_row_pJ": maj["E_add_pJ_per_lane"] / add_aaps * COLS * DQ,
         "E_aap_row_formula": "E_add_pJ_per_lane / add_aaps x 8192 lanes (a row command drives the whole 1 KB row, G7)",

@@ -152,7 +152,8 @@ def main(argv=None):
             m = v[len("no_"):]
             L.append(f"| {m} | {mc.MECHANISMS.get(m, '')} | {sum(dl) / gl * 100 if gl else float('nan'):+.1f}% | {ml * 100:+.2f}% | "
                      f"{sum(de) / ge * 100 if ge else float('nan'):+.1f}% | {me * 100:+.2f}% |")
-        L.append("| refresh | not simulated: no citable HBM2 tRFC (dram.sources.md C5-T5) | - | - | - | - |")
+        L.append("| refresh | off by default (knob `ramulator.refresh` in experiment.json; tREFI 3.9 us cited, tRFC "
+                 "350 ns only from a secondary source, dram.sources.md C5-T5) | - | - | - | - |")
     L.append("\n## Per method\n")
     L.append("| Method | n | latency median err. | latency mean signed | energy median err. | energy mean signed | EDP median err. |")
     L.append("|---|---|---|---|---|---|---|")
