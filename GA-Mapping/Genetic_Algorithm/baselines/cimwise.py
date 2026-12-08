@@ -29,9 +29,10 @@ Not stated in the paper, chosen here and recorded in ``SETTINGS``: initial state
 uniform random genome (as our Random baseline); T0 = the standard deviation of the log cost of
 the first 50 outer neighbours of the initial state; geometric cooling alpha = 0.95 per
 temperature level down to T0 * 1e-3, the number of outer moves per level sized so the schedule
-spans the evaluation budget, then greedy at T0 * 1e-3 until the budget; inner temperature = outer
+spans the evaluation budget; the search stops when it is frozen (a whole level at T0 * 1e-3
+without a better mapping, the usual SA stop rule) or at the budget; inner temperature = outer
 temperature; inner run length 20 moves. Budget (D22): every distinct evaluation, inner and
-outer, counts; the search stops at the budget (``search_common.Exhausted``) or after
+outer, counts; the search also stops at the budget (``search_common.Exhausted``) or after
 ``MAX_CALLS_PER_EVAL`` x budget fitness calls (the space of a small layer is exhausted).
 """
 from __future__ import annotations
@@ -53,7 +54,7 @@ T_END_FRACTION = 1e-3
 MAX_CALLS_PER_EVAL = 20
 SETTINGS = {"algorithm": "nested simulated annealing (outer: L2 factors; inner: loop orders, L1/L0)",
             "inner_moves_per_outer_move": INNER_MOVES, "t0": f"std of log cost of the first {T0_SAMPLES} outer moves",
-            "cooling": f"geometric alpha={ALPHA} per level to {T_END_FRACTION:g} T0, levels spread over the budget",
+            "cooling": f"geometric alpha={ALPHA} per level to {T_END_FRACTION:g} T0, levels spread over the budget; stop when frozen (one level at the final temperature without improvement)",
             "inner_temperature": "= outer temperature", "initial": "repaired uniform random genome",
             "ping_pong": "inert (one weight tile per layer)", "passes": False,
             "max_calls_per_eval": MAX_CALLS_PER_EVAL}
@@ -144,7 +145,7 @@ def search(spec: ProblemSpec, fit, rng: random.Random) -> List[List[int]]:
     t_end = t0 * T_END_FRACTION
     levels = math.ceil(math.log(T_END_FRACTION) / math.log(ALPHA))
     per_level = max(1, budget // ((INNER_MOVES + 1) * levels))
-    temp, moves_at_level = t0, 0
+    temp, moves_at_level, c_level = t0, 0, c_best
     while fit.calls < max_calls:
         cand = outer_move(spec, cur, rng)
         if cand is None:
@@ -168,5 +169,8 @@ def search(spec: ProblemSpec, fit, rng: random.Random) -> List[List[int]]:
         moves_at_level += 1
         if moves_at_level >= per_level:
             moves_at_level = 0
+            if temp <= t_end and c_best >= c_level:
+                break                  # frozen: a whole level at the final temperature, no improvement
+            c_level = c_best
             temp = max(t_end, temp * ALPHA)
     return [best]
