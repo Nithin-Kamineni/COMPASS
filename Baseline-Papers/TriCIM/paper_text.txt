@@ -1,0 +1,442 @@
+IEEE TRANSACTIONS ON VERY LARGE SCALE INTEGRATION (VLSI) SYSTEMS, VOL. 34, NO. 7, JULY 2026
+
+2187
+
+TriCIM: A General CIM-Capacity-Aware Framework for Optimizing Model, Layer, and Tile-Stationary Dataflows in CIM Accelerators
+
+Jin Wang , Member, IEEE, Yufu Zhang, and Longyang Lin , Senior Member, IEEE
+
+Abstract--Compute-in-memory (CIM) has emerged as a promising paradigm for accelerating neural networks (NNs), offering high parallelism and superior energy efficiency. To fully leverage the potential of CIM accelerators for deploying NNs, it is essential to carefully optimize their mapping dataflows, which determine how computations and data are scheduled across CIM resources over space and time. However, the diversity of CIM architectures, with their varying hardware parameters and mapping constraints, makes it challenging to develop a unified framework that efficiently optimizes dataflows across different CIM systems. Most existing CIM dataflow frameworks are tailored to a limited range of architectures or dataflow types, and often neglect CIM-specific features such as weight-update scheduling, which limits their effectiveness and generality. In this work, we propose TriCIM, a general dataflow optimization framework designed to adapt to diverse CIM architectures. We begin by introducing a CIM-capacity-aware formulation that classifies the CIM dataflow space into three distinct regions, model-stationary, layer-stationary, and tile-stationary, based on the available CIM capacity and the model size. For each dataflow region, we identify specific bottlenecks and propose tailored optimization strategies, including load balancing, layer grouping, weight-update scheduling, tiling, and inter-tile ordering, to address region-specific bottlenecks and enhance dataflow efficiency. Our evaluation across various CIM accelerators and representative NN models demonstrates that TriCIM consistently finds optimal dataflows, achieving 1.1× to 13.2× runtime speedup compared to state-of-the-art frameworks.
+Index Terms--Compute-in-memory (CIM)-capacity-aware framework, dataflow optimization, layer grouping, load balance, neural network accelerator, weight-update scheduling.
+I. INTRODUCTION
+N EURAL networks (NNs) are widely used in applications like image detection [1], speech recognition [2], and
+Received 23 December 2025; revised 2 April 2026 and 20 April 2026; accepted 21 April 2026. Date of publication 7 May 2026; date of current version 11 June 2026. This work was supported in part by the National Key Research and Development Program of China under Grant 2025YFA1016400; in part by the National Natural Science Foundation of China under Grant 62274081; in part by Guangdong Project under Grant 2025B0101180002, Grant GDZX2503002, and Grant 2023QN10X177; and in part by Shenzhen Science and Technology Program under Grant KQTD20200820113051096. (Jin Wang and Yufu Zhang contributed equally to this work.) (Corresponding author: Longyang Lin.)
+Jin Wang and Yufu Zhang are with the School of Microelectronics, Southern University of Science and Technology, Shenzhen, Guangdong 518055, China.
+Longyang Lin is with the State Key Laboratory of Quantum Functional Materials, School of Microelectronics, Southern University of Science and Technology, Shenzhen, Guangdong 518055, China (e-mail: linly@sustech.edu.cn).
+Digital Object Identifier 10.1109/TVLSI.2026.3688907
+
+language translation [3], with the development of diverse models such as multilayer perceptron (MLP) [4], convolutional neural network (CNN) [1], [5], [6], recurrent neural network (RNN) [7], [8], and transformer-based large-language models (LLM) [9], [10], [11]. Their high computational parallelism and massive data demands necessitate the design of dedicated accelerators.
+Compute-in-memory (CIM) has emerged as a promising solution for NN acceleration, due to its inherent high parallelism and superior energy-/area-efficiency by performing multiply-accumulate (MAC) operations directly within memory arrays [12], [13], [14]. A wide range of CIM-based accelerators have been proposed [15], [16], [17], [18], [19], [20], [21], [22], [23], [24], which have demonstrated significant improvements in performance and energy efficiency over conventional digital NN accelerators [25], [26].
+CIM-based accelerators differ widely in hardware parameters, memory types, and mapping constraints, resulting in different mapping dataflows that determine how computations and data are scheduled across CIM resources over space and time. For example, ISAAC [15] employs a fully pipelined dataflow, where each crossbar is assigned to a specific network layer, enabling interlayer overlapping execution throughout the entire model. In contrast, AtomLayer [17] processes only one network layer at a time, employing time-multiplexing to handle multiple layers sequentially, which requires frequent weight updates during inference. The diversity in dataflow strategies, driven by the differences in CIM architectures, poses a significant challenge in developing a general dataflow optimization framework that can efficiently adapt to various hardware configurations and mapping constraints.
+While general-purpose dataflow frameworks exist for digital accelerators [27], [28], they cannot capture the circuit-level characteristics of CIM arrays or fully adapt to CIM-specific dataflow constraints in tiling, parallelism, and scheduling, due to the tightly coupled memory and computation in CIM architectures. Furthermore, existing CIM dataflow frameworks [29], [30], [31], [32], [33], [34], [35], [36], [37], [38] typically target only a narrow range of CIM architectures or specific dataflow types, making their optimization strategies constrained by predefined assumptions about how layers should be scheduled or how weights should be updated, therefore leading to inefficiencies when applied to diverse CIM architectures. For example, CiMLoop [29] only supports one-layer-at-a-time
+
+1063-8210 © 2026 IEEE. All rights reserved, including rights for text and data mining, and training of artificial intelligence and similar technologies. Personal use is permitted, but republication/redistribution requires IEEE permission. See https://www.ieee.org/publications/rights/index.html for more information.
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+2188
+
+IEEE TRANSACTIONS ON VERY LARGE SCALE INTEGRATION (VLSI) SYSTEMS, VOL. 34, NO. 7, JULY 2026
+
+dataflows, focusing on tiling and intertile scheduling within a single layer, where different layers or tiles must be executed sequentially. OverlaPIM [31] extends CiMLoop by enabling interlayer pipelining through overlap analysis; however, it still struggles to effectively balance pipeline stages and cannot robustly handle partial pipelines when not all layers can be executed concurrently. Additionally, most prior frameworks largely overlook the CIM-specific issue of weight-update scheduling, despite the severe latency and energy penalties of frequent weight reloading during inference. As a result, existing solutions fall short of systematically capturing, analyzing, and optimizing the full spectrum of CIM dataflows across diverse CIM accelerators.
+To address these challenges, this work proposes TriCIM, a general dataflow optimization framework capable of adapting to a wide range of CIM accelerators. Our insight is that the full CIM dataflow space can be classified according to the available CIM capacity in a given architecture and the size of the model parameters. As shown in Fig. 1, this perspective naturally partitions the dataflow space into three regions, model-stationary, layer-stationary, and tile-stationary, each exhibiting distinct execution characteristics and performance bottlenecks. For each region, we develop tailored dataflow optimization strategies to alleviate its specific bottlenecks, thereby improving overall performance and efficiency. By combining CIM-capacity-aware classification with regionspecific optimizations, TriCIM can efficiently adapt to diverse CIM architectures. To the best of our knowledge, this is the first framework that systematically explores and optimizes the entire CIM dataflow space while explicitly accounting for weight update scheduling. The source code of TriCIM is publicly available at https://github.com/yf1024871763/TriCIM. In summary, our contributions are as follows.
+1) TriCIM introduces a CIM-capacity-aware formulation that systematically classifies the full CIM dataflow space into three regions.
+2) For the model-stationary dataflow region, where workloads fit entirely within CIM resources, TriCIM constructs a spatial-temporal dataset to quantitatively analyze interlayer overlap, and applies a three-step load-balancing algorithm with a cross-layer scheduling strategy to balance pipeline stages and maximize interlayer execution efficiency.
+3) For the layer-stationary dataflow region, where multiple layers, but not the entire model, reside on-chip, TriCIM employs a layer-grouping algorithm to enhance pipeline efficiency within each group, along with overlapped weight reloading to minimize intergroup weight update overhead.
+4) For the ttile-stationary dataflow region, where a layer is partitioned into smaller tiles to fit limited CIM capacity, TriCIM provides flexible CIM-specific tiling and intertile scheduling to maximize parallelism and on-chip data reuse, along with adaptive weight update scheduling to minimize intertile weight reloading overhead.
+Our evaluation across various CIM accelerators and representative NN models demonstrates that TriCIM consistently identifies superior dataflows, achieving 1.1× to 13.2× runtime
+
+Fig. 1. Classification of CIM dataflow space into three regions, modelstationary, layer-stationary, and tile-stationary, based on CIM capacity and model size.
+Fig. 2. CIM architecture abstraction. (a) Hierarchical spatial architecture of CIM-based accelerators, comprising CIM macro, core, tile, and chip levels. (b) Variations in CIM hardware parameters, resulting in different on-chip CIM capacities across implementations.
+speedup compared to state-of-the-art CIM dataflow frameworks. These results highlight TriCIM's effectiveness and generality across diverse CIM architectures. The rest of this article is organized as follows. Section II provides background and motivation. Section III presents the overview of TriCIM. The optimizations for the three dataflow regions are described in Sections IV­VI, respectively. Section VII details the experimental setup, and Section VIII presents evaluation results, comparisons, and analysis. Section IX concludes this article.
+II. BACKGROUND AND MOTIVATION A. CIM-Capacity-Aware Dataflow in CIM Architectures
+CIM-based accelerators [15], [16], [17], [18], [19], [20], [21], [22], [23], [24] typically employ a hierarchical architecture (macro, core, tile, and chip), as shown in Fig. 2(a). However, real-world hardware implementations exhibit significant variations, leading to considerable differences in on-chip CIM capacity [see Fig. 2(b)], ranging from compact edge devices [18] to high-throughput architectures [15]. Since memory and computation are tightly coupled in CIM, this available capacity fundamentally dictates the dataflow behavior, directly determining the frequency of weight updates, the concurrency of inter-layer scheduling, and the efficiency of feature access.
+Consequently, based on the available CIM capacity (CCIM) relative to the total model weights (Wmodel) and individual
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+WANG et al.: TriCIM: GENERAL CIM-CAPACITY-AWARE FRAMEWORK
+TABLE I COMPARISON OF THE GENERALITY OF THIS WORK AND THE EXISTING WORKS
+
+2189
+
+layer weights (Wlayer), we classify the CIM dataflow space into three distinct regions, each requiring tailored optimizations [see Fig. 3].
+1) Model-Stationary (CCIM  Wmodel): All weights are loaded on-chip before inference, enabling fully pipelined execution across all layers with interlayer feature reuse. The primary optimization focus here is pipeline balancing to ensure efficient overlap of computations across layers.
+2) Layer-Stationary (Wmodel > CCIM  Wlayer): The capacity holds subsets of layers. The model is partitioned into groups of layers: layers within a group are pipelined, while different groups execute sequentially. This requires explicit layer grouping and weight-update scheduling to maximize parallelism while minimizing reloading overhead.
+3) Tile-Stationary (CCIM < Wlayer): The capacity cannot accommodate even a single layer, necessitating the processing of layers in sequential partitions. Optimizations in this region focus on tiling, intertile ordering, and mitigating the severe latency and energy overheads of frequent weight updates.
+B. Limitations of Existing CIM Dataflow Framework
+Different models mapped onto various CIM architectures fall into distinct dataflow regions, each requiring tailored optimization strategies. However, existing CIM dataflow frameworks typically focus on a single region and lack unified support across the full three-region space, as summarized in Table I. This limitation prevents them from adapting to diverse CIM architectures, leading to suboptimal workload mapping and degraded overall system performance. For example, CiMLoop [29] and ARES [30] focus solely on tile-stationary dataflow, optimizing tiling strategies, and intertile scheduling. To support pipelined execution across multiple layers, frameworks like OverlaPIM [31], PIMCOMP [32], and MNSim [33] integrate the overlap analysis and support model-stationary dataflow. However, their pipeline optimization remains insufficient, with limited efforts in pipeline balancing and cross-layer scheduling consistency, leading to frequent pipeline stalls. Additionally, none of these frameworks adequately handles layer-stationary dataflow, which requires explicit layer grouping strategies. Furthermore, these frameworks consistently neglect weight update overheads, which account for a significant portion of latency and energy consumption in the
+
+layer- and tile-stationary regions. These limitations motivate a unified CIM-capacity-aware dataflow framework that enables region-specific optimizations for all three dataflow regions.
+III. OVERVIEW OF THE PROPOSED TRICIM FRAMEWORK
+To address these challenges, we propose TriCIM, a general CIM dataflow framework that systematically optimizes CIM-capacity-aware dataflow across all three regions (modelstationary, layer-stationary, and tile-stationary), thereby enabling efficient execution of diverse workloads on different CIM architectures. TriCIM is built on CiMLoop [29], an open-source framework for modeling and evaluating the performance of CIM architectures. However, while CiMLoop focuses solely on tile-stationary dataflow optimizations, TriCIM extends its capability to support optimizations across the entire dataflow space.
+Fig. 4 presents an overview of the proposed TriCIM framework. The inputs to TriCIM consist of two components: 1) NN model characterization, which specifies the computational dimensions and loop permutation and 2) CIM architecture abstraction, which defines hardware parameters (e.g., CIM type, macro size, and the number of macros, cores, and tiles) as well as mapping constraints (e.g., CIM parallelism modes and memory reuse schemes). Based on these inputs, TriCIM first determines the appropriate dataflow region through a detection algorithm, as shown on the right side of Fig. 4. Specifically, it compares the CIM capacity (CCIM) with the weight size of the entire model (Wmodel) and, if necessary, performs a layer-wise scan to identify layers exceeding the CIM capacity. Contiguous layers that fit within the capacity are assigned to the layer-stationary region, while oversized layers are assigned to the tile-stationary region. Once the region is identified, region-specific dataflow optimizations are applied for the model-, layer-, and tile-stationary regions, as summarized in the central block of Fig. 4. Finally, TriCIM derives the optimal dataflow configuration based on multiple optimization objectives, such as latency, energy consumption, area, and hardware utilization.
+IV. MODEL-STATIONARY DATAFLOW OPTIMIZATION
+This section presents the dataflow optimizations for the model-stationary region, where the entire model can fit within the CIM architecture. We first construct a spatial-temporal dataset to enable quantitative analysis of interlayer overlap. We then develop a load-balancing algorithm and a cross-layer scheduling strategy to optimize inter-layer overlap efficiency.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+2190
+
+IEEE TRANSACTIONS ON VERY LARGE SCALE INTEGRATION (VLSI) SYSTEMS, VOL. 34, NO. 7, JULY 2026
+
+Fig. 3. CIM-capacity-aware dataflow partitioned into three regions, model-stationary, layer-stationary, and tile-stationary, based on available CIM capacity (CCIM) and model size (Wmodel) or layer size (Wlayer). Each region exhibits unique dataflow characteristics and requires specific optimizations.
+Fig. 4. Overview workflow of TriCIM.
+
+Fig. 5. Quantitative analysis of interlayer overlapping in the model-stationary dataflow region. (a) Proposed spatial-temporal dataset representing the spatial input and output data along with corresponding timestamps. (b) Resulting pipeline diagram from the analysis visualizing the overlap between layers.
+
+A. Interlayer Overlap Analysis
+To quantitatively analyze the performance of interlayer overlapping, we construct a spatial-temporal dataset that characterizes the spatial input data being processed and the corresponding output data generated at each time step. As shown in Fig. 5(a), this dataset consists of two components:
+
+a fine-grained dataspace and the associated timestamps. Formally, it is represented as
+
+S = {(Xl, tX) | Xl  D, tX  T }
+
+(1)
+
+where the dataspace Xl of layer l is defined as (2), as shown at the bottom of the page, here, OUT represents the produced
+
+Xl = {IN, OUT} =
+
+IN [l, Bmin : Bmax, Cmin : Cmax, Hmin : Hmax, Wmin : Wmax] OUT [l, Bmin : Bmax, Cmin : Cmax, Hmin : Hmax, Wmin : Wmax]
+
+(2)
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+WANG et al.: TriCIM: GENERAL CIM-CAPACITY-AWARE FRAMEWORK
+
+2191
+
+Fig. 6. Load balance optimization for efficient interlayer overlapping. (a) Heterogeneous characteristics across different layers (the values are independently normalized). (b) Pipeline imbalance resulting from suboptimal CIM tile allocation based solely on weight size. (c) Proposed a three-step load-balancing algorithm that allocates CIM tiles with consideration of both weight size and MAC intensity. (d) Resulting balanced pipeline, reducing pipeline bubbles, and improving overall throughput. Note that values in the bar graphs of (b) and (d) represent the absolute number of physical CIM tiles allocated to each layer under a 20-tile budget.
+
+output data and IN denotes the required input data. Both IN and OUT can be expressed as ranges along the batch (B), channel (C), height (H), and width (W) dimensions of the feature maps. The range of OUT corresponds to the granularity of Xl, which is determined by the spatial parallelism of the underlying CIM architecture. Finer granularity enables earlier initiation of downstream computations, increasing interlayer overlap and reducing on-chip buffer requirements. However, excessively fine granularity can introduce higher control and synchronization overhead, and frequent triggering of downstream layers may limit overall performance benefits.
+The associated timestamp tX records the time at which OUT in Xl is generated. During interlayer overlap analysis, tX is determined by the availability of all required input data in Xl, which corresponds to the production time of the related output data in the previous layer l-1. In practice, the overlap analysis can be simplified into two steps: first, comparing IN of Xl with OUT of Xl-1; and second, identifying the latest generation time of IN in Xl, which determines when computation in Xl can start. Fig. 5(b) shows the pipeline diagram generated from this analysis, which visualizes interlayer overlap and quantifies pipeline stalls.
+Furthermore, this overlap analysis enables the quantitative modeling of interlayer activation memory behavior. By systematically tracking the production and last-consumption times of IN in Xl, TriCIM derives its lifetime between layer l - 1 and layer l, thus evaluating the concurrent buffer occupancy during overlapping execution. This allows TriCIM to identify potential on-chip buffer overflow and to quantitatively account for the additional off-chip memory access overhead when scratchpad spillover occurs.
+B. Load Balance Optimization
+Achieving efficient interlayer overlap is challenging due to workload imbalance across layers. For example, in CNNs, different layers exhibit highly heterogeneous characteristics:
+
+TABLE II ABLATION STUDY ON INFERENCE LATENCY AND SEARCH OVERHEAD
+
+early layers typically have small weight sizes but high MAC intensity (the number of MAC operations), while later layers often contain large weight sizes but low MAC intensity, as shown in Fig. 6(a). When CIM resources are allocated solely based on weight size, this heterogeneity across layers leads to severe pipeline imbalance: early layers with high MAC intensity are mapped to only a few CIM tiles, leaving them heavily loaded; while later layers with low MAC intensity consume many CIM tiles, leaving them underutilized. As shown in the pipeline diagram of Fig. 6(b), this imbalance leads to significant pipeline bubbles with under-utilized CIM resources and degraded overall performance.
+To address this issue, we propose a three-step loadbalancing algorithm that optimizes CIM hardware allocation by jointly considering both weight size and computational intensity of each layer, ensuring that high-MAC-intensity layers are not under-provisioned and low-MAC-intensity layers do not overconsume resources. As illustrated in Fig. 6(c), the proposed algorithm consists of three key steps.
+1) Minimum CIM Allocation Based on Weight Size: For each layer l, the minimum number of CIM tiles required (min tilel) is computed solely based on the weight size
+
+2 Ci · Kh · Kw × Co 3
+
+min
+
+tilel
+
+=
+
+6 6
+
+6
+
+row
+
+col 7 7
+
+(3)
+
+Ncore × Nmacro
+
+7
+
+6
+
+7
+
+6
+
+7
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+2192
+
+IEEE TRANSACTIONS ON VERY LARGE SCALE INTEGRATION (VLSI) SYSTEMS, VOL. 34, NO. 7, JULY 2026
+
+Fig. 7. Pipeline efficiency under different cross-layer scheduling strategies. (a) Misaligned execution orders cause severe pipeline stalls and idle CIM resources. (b) Fixed unified order still suffers from bubbles due to spatial computation granularity mismatches. (c) Our proposed two-level cross-layer scheduling strategy aligns data generation with consumption, minimizing stalls and maximizing overlap.
+
+where row and col denote the number of rows and columns of a CIM macro, and Ci, Kh, Kw, and Co represent the dimension sizes of the weight. Ncore and Nmacro indicate the number of macros per core and the number of cores per tile, respectively. This allocation guarantees that all weights can be accommodated within the available CIM resources. 2) Greedy Expansion Based on Computation Intensity: After the minimum allocation, a greedy expansion strategy is applied to further distribute the remaining tiles according to each layer's MAC intensity. Let
+
+X
+
+Trem = Ttotal - min tilel
+
+(4)
+
+l
+
+denote the remaining tiles, where Ttotal is the total number of available CIM tiles. The greedy algorithm assigns a proportional share of the remaining tiles to each layer based on MAC intensity Il
+
+greedy
+
+tilel = min
+
+tilel +
+
+Il
+
+P
+k
+
+Ik
+
+·
+
+Trem
+
+.
+
+(5)
+
+This step allocates more additional tiles to high-MAC-
+
+intensity layers to prevent performance bottleneck, while
+
+ensuring that low-intensity layers do not overconsume
+
+resources.
+
+3) Bayesian Optimization: The greedy allocation serves as
+
+a high-quality heuristic initializer (i.e., a "warm-start")
+
+to set a bounded search space for the Bayesian optimizer,
+
+which iteratively explores and converges to the final opti-
+
+mal allocation. The search space for each layer is defined
+
+by the upper bounds (up bdl) and the lower bounds (lw bdl) derived from min tilel and greedy tilel
+
+up bdl = min greedy tilel + ×Ttotal, greedy tilel ×2
+
+(6)
+
+lw
+
+Â bdl = max min
+
+tilel,
+
+greedy 2
+
+tilel Ã
+
+(7)
+
+here, the parameter  controls the expansion of the search space based on greedy tilel. A smaller  keeps the range closer to the greedy allocation, focusing on fine-grained adjustments; while a larger  broadens the exploration range, allowing for more configurations at the cost of higher search complexity. In this work, we empirically set  = 0.2 to balance search accuracy and complexity. Our sensitivity analysis confirms that this setting consistently achieves optimal search efficiency and demonstrates robust applicability across various hardware architectures. Within this bounded search space, Bayesian optimization is driven by a Gaussian process (GP) surrogate model with a Mate´rn 5/2 kernel and an expected improvement (EI) acquisition function [39], iteratively converging to the optimal configuration opt tilel. As illustrated in Fig. 6(d), the proposed three-step loadbalancing algorithm achieves an efficient allocation: early high-MAC-intensity layers are assigned more CIM tiles to maximize throughput, while later low-intensity layers receive allocations close to min tilel. Furthermore, while Bayesian optimization incurs additional search runtime overhead, it reduces the end-to-end inference latency of Bert-base by up to 47.3% compared to the greedy-only baseline, as detailed in Table II. Such permanent improvements in real-time inference throughput fully justify the one-time offline compilation cost.
+C. Cross-Layer Scheduling Optimization
+In addition to load imbalance, inconsistent execution orders across different layers can also introduce pipeline bubbles. For example, in Fig. 7(a), layer l produces output data column by column, whereas layer l + 1 performs computations row by row. In this scenario, layer l + 1 cannot complete its first row until layer l has finished the last column, leading to limited overlap and numerous pipeline bubbles. These bubbles also force intermediate data to be buffered or written to off-chip memory, thereby increasing memory overhead.
+Even when a fixed unified traversal order is enforced across all layers, as shown in Fig. 7(b), pipeline bubbles can still arise due to spatial computation granularity mismatches between adjacent layers with varying kernel sizes, strides, feature map dimensions, and physical CIM mappings. In this case, layer l + 1 must stall until layer l produces sufficient contiguous output data to satisfy its input requirements. Additionally, the unforwarded intermediate data occupies on-chip buffer space, incurring additional external memory access (EMA) overhead.
+In contrast, Fig. 7(c) illustrates the case of our optimized cross-layer scheduling, where we establish a two-level scheduling strategy: 1) a fixed global traversal order for the outermost loop across all layers and 2) dynamic inner loop scheduling adjustments for each layer based on the mapping of adjacent layers. This approach ensures that the output generation order of each producer layer is spatially aligned with the input consumption pattern of its consumer layer, enabling immediate data forwarding, eliminating pipeline stalls, and reducing on-chip buffer pressure.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+WANG et al.: TriCIM: GENERAL CIM-CAPACITY-AWARE FRAMEWORK
+
+2193
+
+V. LAYER-STATIONARY DATAFLOW OPTIMIZATION
+In the layer-stationary region, CIM arrays can accommodate multiple layers simultaneously, but not the entire model. Therefore, explicit layer grouping is essential: layers within a group execute in a pipelined manner, while execution between groups proceeds sequentially. As shown in the baseline implementation [Fig. 8(a)], this dataflow suffers from two major performance bottlenecks.
+1) Intragroup Pipeline Bubbles: Na¨ive layer grouping based solely on weight sizes ignores varying computation intensities, leading to severe load imbalance and underutilized CIM tiles.
+2) Intergroup Staging Overhead: Sequential weight reloading between groups blocks computation and breaks pipeline continuity, significantly inflating overall latency.
+To address these inefficiencies, we first propose a layergrouping algorithm to maximize intragroup pipeline efficiency. Subsequently, we introduce an overlapped weight reloading strategy to minimize intergroup update overheads.
+A. Layer Grouping Optimization
+To resolve the intragroup pipeline imbalance caused by assigning tiles solely based on weight size, we propose a layer-grouping algorithm, as shown in Fig. 8(b), which jointly optimizes layer grouping and CIM tile allocation based on both weight size and computation intensity. Building upon the three-step load-balancing algorithm from Section IV-B, the layer-grouping algorithm follows four main steps.
+1) Minimum CIM Allocation Based on Weight Size: For each layer l, calculate the minimum number of CIM tiles min tilel required based on its weight size using (3).
+2) Constructing Grouping Space: Recursively generate the combination space of layer groupings using a depthfirst search (DFS) traversal. At each recursive step, the algorithm makes a binary decision for the next consecutive layer: either append it to the current group or terminate the current group to initialize a new one. To prevent combinatorial explosion (O(2L), where L is the total number of layers), we apply MACintensity boundary-driven heuristics (which constrain each group's accumulated computation intensity within a feasible range), and capacity-aware hierarchical pruning (which elevates search granularity from fine-grained layers to coarse-grained blocks or subblocks based on CIM capacity constraints). This effectively narrows the exploration space to a manageable O(cM) (where M  L is the reduced node count, and c < 2 is the average effective branching factor), enabling efficient scaling even for deep models like GPT-3.
+3) Greedy Expansion Based on Computation Intensity: For each candidate grouping, distribute the remaining CIM tiles using a greedy algorithm according to layer computation intensity, following (4) and (5).
+4) Bayesian Optimization: Iteratively refine candidate configurations using Bayesian optimization to minimize either the end-to-end network execution latency or
+
+the total energy consumption, thereby jointly tuning grouping and allocation decisions to converge toward a near-optimal configuration.
+Driven by this scalable layer-grouping algorithm, the corresponding timing diagram illustrates the improved performance, demonstrating enhanced pipeline efficiency across intragroup layers with reduced stalls.
+B. Overlapped Weight Reloading
+To mitigate the intergroup weight reloading overhead, we propose an overlapped weight reloading strategy: 1) once a layer's computation has been finished, its corresponding CIM tiles are released and can immediately be updated with the new weights of the subsequent group, without waiting for the current group's computation to finish and 2) once the weights of a layer have been updated, its computation can begin immediately as long as the required input data is available, without waiting for all weights in the group to be fully updated. For example, as shown in the timing diagram in Fig. 8(c), the weight update of CONV 4 starts as soon as CIM tiles from CONV 2 are released, without waiting for the full completion of the computation in Group 2. The computation of CONV 4 begins immediately once its weights are ready and the necessary input data is available, without waiting for all weights in Group 3 to be fully updated. To ensure hardware compatibility, the minimum reloading granularity is strictly enforced at the complete CIM tile level, where each CIM macro within a tile is updated using full-matrix programming without any partial updates, conforming to standard direct memory access (DMA) scheduling policies and distributed network-on-chip (NoC) flow control mechanisms.
+To quantitatively evaluate the performance of the overlapped weight reloading dataflow, we define the computation start time (TC) and the weight update start time (TW ) for each layer. The computation start time of layer i in Group K is determined by two factors: 1) the availability of its input data, which can be obtained from the interlayer overlap analysis introduced in Section IV-A using the spatial-temporal dataset and 2) the completion of the layer's weight update, which is determined by its weight update start time and the corresponding update latency. Formally, this relationship can be expressed as
+TC (i, K) = max °tX(i-1,K), TW (i, K) + TW (i, K)« (8)
+where tX(i-1,K) represents the availability time of the preceding layer's output, and TW (i, K) is the weight update latency. Rather than relying on deterministic memory bandwidth assumptions, TW (i, K) is dynamically evaluated by integrating BookSim [40], a cycle-accurate NoC simulator. This integration explicitly models system-level communication bottlenecks, capturing structural hazards at the memory controller, arbitration delays during concurrent weight-fetch requests, and nonuniform routing latencies across the physical NoC topology. It should be noted that macro-level uncertainties are abstracted in our current system-level modeling for weight update latency.
+The weight update start time TW (i, K) is achieved by monitoring the execution status of all layers in the preceding Group
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+2194
+
+IEEE TRANSACTIONS ON VERY LARGE SCALE INTEGRATION (VLSI) SYSTEMS, VOL. 34, NO. 7, JULY 2026
+
+Fig. 8. Layer-stationary dataflow and specific optimization strategies. (a) Workload and its dataflow timing diagram without the proposed optimizations. (b) Proposed layer-grouping algorithm jointly optimizes layer grouping and CIM tile allocation to improve interlayer overlap efficiency within each group. (c) Proposed overlapped weight reloading scheduling reduces weight update overhead between groups.
+
+K -1 and tracking the availability of CIM resources, as shown in Fig. 8(c). The process involves the following steps.
+1) Initialization: Initialize the available CIM tiles as Ava tiles = 0. The initial time counter is set to the t = TC( j, K - 1), representing the computation start time of the first layer in the preceding group K - 1.
+2) Monitoring Layers in the Preceding Group: At each time step, check whether layer j in Group K - 1 has finished computation. If no, increment the time counter t = t + 1 and recheck; if yes, proceed to the next step.
+3) Updating Available CIM Tiles: Once layer j has completed computation, the CIM tiles it occupied are released and added to the available pools (Ava tiles+ = T ile[ j, K - 1]). Then, increment the layer counter j = j + 1 to continue monitoring the next layer.
+4) Checking CIM Tile Sufficiency: When the available tiles meet the requirement for layer i in Group K (Ava tiles  T ile[i, K]), the weight update for this layer starts at time t: TW (i, K) = t. While this step assumes perfect synchronization between update and compute events, microarchitectural overheads such as DMA scheduling latency and control signal propagation delays are typically fixed and can be incorporated as a constant penalty term into TW . Afterward, the tile counter is updated as Ava tiles- = T ile[i, K] and moves to the next layer i = i + 1.
+5) Iteration: Repeat the above steps until all layers in Group K have their weight update times determined.
+
+Finally, the derived weight update start time, together with the computation start time from (8), enables the quantitative evaluation of the overlapped weight reloading dataflow. Additionally, the intergroup update overhead can be further amortized through batching, which reduces the frequency of weight reloads and improves overall hardware utilization. The impact of batching on the layer-stationary dataflow is evaluated in Section VIII-D.
+VI. TILE-STATIONARY DATAFLOW OPTIMIZATION
+In the tile-stationary region, limited CIM capacity requires partitioning a single layer into smaller tiles. We optimize tiling and intertile ordering to fully exploit CIM parallelism and maximize on-chip data reuse. In addition, we introduce an adaptive weight update scheduling strategy to minimize weight loading overheads.
+A. Tiling and Intertile Ordering
+CIM-aware tiling partitions a layer into sub-tiles (t) explicitly bounded by the CIM parallelism constraints (p) shown in Fig. 9. To maximize utilization, t is set equal to p when the layer dimension is sufficiently large. Each sub-tile is then mapped to CIM macros one at a time.
+After tiling, buffer-aware temporal looping sizes activation tiles to fit the on-chip activation buffer, preventing scratchpad overflow and enabling efficient reuse of activations across loop iterations. For example (top of Fig. 9), partial sums (Psums) generated by inner loops (x and y) can be temporarily stored in on-chip SRAM buffers and reused in outer loops (z­|),
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+WANG et al.: TriCIM: GENERAL CIM-CAPACITY-AWARE FRAMEWORK
+
+2195
+
+Fig. 9. CIM-aware tiling and buffer-aware intertile ordering in the tilestationary dataflow region.
+
+allowing each Psum to be transferred to DRAM only once. Limited SRAM capacity, however, may prevent all required input features (IF) from being retained on-chip, leading to repeated IF access in each iteration. Alternatively, reordering the OC loop (}) inside the IC loop (|) enables IF reuse, though at the cost of increased Psum movement. Off-chip memory overhead is formally evaluated by summing the tile transfers dictated by this loop ordering, with realistic memory contention latency captured by the integrated BookSim NoC simulator [40]. It should be noted that cycle-level on-chip memory bank conflicts are abstracted from our model, as compile-time static scheduling for structured DNN workloads renders their residual impact marginal during design space exploration.
+Compared to the original CiMLoop framework [29], which directly inherits tiling and inter-tile ordering from the conventional digital accelerator dataflow model, TimeLoop [27], TriCIM introduces three key distinctions. First, TriCIM treats the assignment of computation dimensions to CIM physical dimensions as part of the optimization search, rather than following a fixed predefined mapping, to accommodate diverse CIM hardware architectures. Second, TriCIM introduces a CIM-specific buffer model that explicitly excludes weight storage from SRAM occupancy calculation, since weights reside persistently within the CIM array itself rather than the on-chip SRAM buffer. This more accurate formulation expands the effective dataflow search space and enables reuse strategies that CiMLoop would incorrectly prune as infeasible. Third, building on the freed SRAM capacity, TriCIM further enables interlayer activation reuse by tracking activation lifetimes across layer boundaries, reducing repeated off-chip reads of large intermediate tensors such as attention score matrices.
+B. Adaptive Weight Update Scheduling
+Frequent weight updates in the tile-stationary dataflow significantly degrade overall performance. Existing frameworks [29], [30], [31], [32], [33], [34], [35], [36], [37], [38] largely overlook this overhead and do not optimize weight update
+
+Fig. 10. Adaptive weight update scheduling in the tile-stationary dataflow region. (a) Sequential mode, (b) ping-pong mode, and (c) pipeline mode, where the intermittent updates in Group 2 reflect data dependency on Group 1's MAC accumulation outputs.
+scheduling. To address this, TriCIM introduces an adaptive weight update scheduling strategy, supporting sequential, pingpong, and pipeline modes. This flexibility allows TriCIM to efficiently adapt to diverse workloads and hardware constraints, as shown in Fig. 10.
+In the sequential mode [see Fig. 10(a)], weight updates and CIM computations are performed one after another: after completing the computation of a tile, the weights for the next tile are loaded into the CIM arrays. This straightforward approach involves no overlap between weight updates and computation, which is suitable for layers with small weights.
+In the ping-pong mode [see Fig. 10(b)], CIM resources are partitioned into two groups. While one group performs computation, the other updates weights for the next tile. This overlapping hides the weight update latency at the cost of halving computation parallelism, making it more efficient for memory-bound layers (e.g., deep convolution layers with massive weights but low MAC intensity), where the penalty of halved parallelism is mathematically outweighed by the benefit of completely hiding the dominant weight update latency.
+In the pipeline mode [see Fig. 10(c)], CIM resources are also divided into two groups. Unlike the sequential and pingpong modes designed for static model weights fetched from off-chip memory, this mechanism is specifically tailored to dynamic weight scenarios. The computation output of one group is directly used as the weight for the next computation, and is stored in the CIM of the other group, as reflected by the intermittent update pattern of Group 2 in Fig. 10(c), where the idle intervals correspond to periods during which Group 1 is still performing MAC accumulation and the output data is not yet available. For example, in transformers, when one group computes K = X × WK, the generated K matrix is
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+2196
+
+IEEE TRANSACTIONS ON VERY LARGE SCALE INTEGRATION (VLSI) SYSTEMS, VOL. 34, NO. 7, JULY 2026
+
+TABLE III HARDWARE CONFIGURATIONS ACROSS DIFFERENT CIM ARCHITECTURES
+
+Fig. 11. Distinct dataflow regions when mapping different NN models onto various CIM architectures.
+
+immediately stored in the other group to serve as the weights for the subsequent computation A = Q × KT .
+To automatically determine the optimal scheduling mode for static weights, TriCIM employs a formalized decision mechanism based on the ratio of single-tile computation latency (Tcomp) to weight update latency (Twt). Specifically, a lowoverhead heuristic rule is first applied: ping-pong mode is selected when Tcomp/Twt < 0.5 (memory-bound), sequential mode when Tcomp/Twt > 2 (compute-bound), and a finegrained cost model is invoked for the intermediate region (0.5  Tcomp/Twt  2) to comprehensively evaluate the optimal strategy. This systematic approach, combined with the dynamic pipeline mode, ensures minimized weight reloading overhead across diverse workloads.
+VII. EXPERIMENTAL SETUP
+A. CIM Architectures
+To demonstrate the generality and efficiency of TriCIM across diverse CIM architectures, we conduct evaluations on different CIM accelerators, ISAAC [15] with its variants, and AdaPIM [20]. These architectures differ substantially in terms
+
+Fig. 12. Validation of the TriCIM framework using the fabricated AdaPIM chip. (a) Photograph of the fabricated AdaPIM chip. (b) Comparison between TriCIM-predicted latency and measured hardware results, demonstrating a strong correlation (R2 > 0.94).
+[5], such as VGG-16 [1] and ResNet-18 [6], as well as transformer models, such as Bert-base and Bert-large [10]. These models cover a broad range of parameter scales from 11.2M (ResNet-18) to 340M (Bert-large), which results in diverse dataflow behaviors. As shown in Fig. 11, on the same hardware architecture, different models fall into distinct dataflow regions due to variations in model size; while the same model also occupies different dataflow regions when mapped onto different architectures with distinct CIM capacity. Additionally, while the TriCIM framework natively supports parameterized precision scaling (e.g., INT8/INT4), all workloads in this evaluation are executed under 8-bit data precision for consistency.
+
+of CIM capacity, memory type, and mapping constraints. The
+
+key architectural characteristics are summarized in Table III. C. Baseline Dataflow Framework
+
+1) ISAAC Architecture and its Variants: ISAAC accelerator is constructed on high-density RRAM-based CIM. To investigate the impact of CIM capacity on dataflow, we evaluate three ISAAC variants with different scales: ISAAC-Large with 1344 CIM tiles and 504 MB CIM capacity, ISAAC-Medium with 168 tiles and 63 MB, and ISAAC-Small with 32 tiles and 12 MB. These configurations collectively span a wide range of CIM capacities, thereby enabling a comprehensive assessment of TriCIM.
+2) AdaPIM Architecture: AdaPIM is a representative digital SRAM-based CIM accelerator, consisting of a single tile with 0.72 MB CIM capacity. In addition, AdaPIM features a flexible architecture with adaptive dataflow, enabling dynamic CIM parallelism and on-chip buffer reuse, thereby providing more opportunities for dataflow optimization.
+
+We select three existing dataflow frameworks as baselines for comparison, which vary in their ability to support different dataflow scenarios and optimization strategies (Table I).
+1) CiMLoop [29]: CiMLoop is restricted to tile-stationary dataflow, where only a single layer can be mapped at a time. Interlayer overlapping computation is not supported, preventing the exploitation of the interlayer pipeline in model- and layer-stationary dataflows.
+2) OverlaPIM [31]: OverlaPIM extends CiMLoop by enabling overlapping computation across layers; however, it provides only limited optimization for the interlayer pipeline, leading to suboptimal model-stationary dataflow. Furthermore, OverlaPIM does not support layer-stationary dataflow, where the entire model cannot fit on-chip.
+3) MNSim [33]: MNSim supports model-, layer-, and tilestationary dataflows, but it does not incorporate essential
+
+B. Benchmarks
+
+optimizations such as load balancing or layer grouping, limiting its practical effectiveness.
+
+We choose diverse NN models as our benchmarks to Moreover, all three frameworks neglect weight update overdemonstrate the efficiency of TriCIM across a broad spectrum heads, which constitute a significant portion of latency and
+of workloads, including CNN models for ImageNet dataset energy consumption in the layer- and tile-stationary dataflows.
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+WANG et al.: TriCIM: GENERAL CIM-CAPACITY-AWARE FRAMEWORK
+
+2197
+
+Fig. 13. Comparison of latency and energy consumption between TriCIM and existing CIM dataflow frameworks across different CIM dataflow regions. (a) Model-stationary dataflow, (b) layer-stationary dataflow, and (c) tile-stationary dataflow.
+
+Fig. 14. Detailed breakdown of the performance gains achieved by our proposed region-specific optimizations when mapping Bert-base onto ISAAC-Large, ISAAC-Medium, and AdaPIM across different CIM dataflow regions.
+
+To provide a fair and accurate comparison, these overheads are included in the evaluated performance results.
+VIII. EVALUATION
+A. Validation of Dataflow Framework
+We validate our proposed dataflow framework using the fabricated AdaPIM chip, implemented in 22 nm CMOS technology [see Fig. 12(a)]. By evaluating various valid mappings of ResNet-18, VGG-16, and Bert-base on AdaPIM, we compare framework predictions against actual hardware performance. As shown in Fig. 12(b), TriCIM aligns closely with measured chip results, with the squared Pearson correlation coefficient (R2) exceeding 0.94.
+B. Comparison to Existing Frameworks
+Fig. 13 compares the overall latency and energy consumption of TriCIM against existing frameworks. Error bars are omitted as our bounded Bayesian optimization yields exceptionally stable convergence with sub-1% variance, which would be visually imperceptible on the logarithmic scales.
+1) Model-Stationary Dataflow on ISAAC-Large: Fig. 13(a) illustrates results for the model-stationary dataflow. Unlike CiMLoop, which maps only one layer at a time and incurs massive weight-update overheads, TriCIM enables fully pipelined execution with stationary on-chip weights. This paradigm shift achieves 2.8× to 13.2× speedup and 16.2× to 86.7× energy reduction over CiMLoop. Specifically, this massive energy savings is primarily driven by eliminating
+
+runtime weight-programming and off-chip weight transfers, alongside minimized activation DRAM accesses via interlayer forwarding. While OverlaPIM and MNSIM support interlayer pipelining, TriCIM still outperforms them by 1.2× to 3.4× due to its superior pipeline-balancing optimizations.
+2) Layer-Stationary Dataflow on ISAAC-Medium/Small: For workloads falling into the layer-stationary region [see Fig. 13(b)], TriCIM's multilayer pipelining yields 1.1× to 2.9× latency and 1.2× to 2.0× energy reductions over CiMLoop and OverlaPIM. While MNSIM also supports multilayer pipelining, its unoptimized layer grouping and weight reloading cause severe intragroup pipeline imbalance and intergroup staging, leading to 1.6× to 2.0× higher latency than TriCIM.
+3) Tile-Stationary Dataflow on AdaPIM: On AdaPIM [see Fig. 13(c)], TriCIM expands the search space for tiling and inter-tile ordering, and applies adaptive weight updates. This improves computation parallelism and minimizes transfer overheads, delivering 1.2× to 2.3× latency and 1.0× to 1.9× energy reductions over other frameworks.
+Fig. 14 further provides a detailed breakdown of the performance gains achieved by our region-specific optimizations over CiMLoop for Bert-base. On ISAAC-Large (modelstationary), overlap computation and load-balancing sequentially reduce latency by 2.3× and 4.0×. On ISAAC-Medium (layer-stationary), multilayer overlapping, layer grouping, and overlapped weight reloading cumulatively boost performance by 1.3×, 2.2×, and 2.9×. Finally, on AdaPIM (tile-stationary), CIM-aware tiling and dynamic weight updates reduce latency by 2.1× and 2.2×, respectively.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+2198
+
+IEEE TRANSACTIONS ON VERY LARGE SCALE INTEGRATION (VLSI) SYSTEMS, VOL. 34, NO. 7, JULY 2026
+
+Fig. 15. Timing diagrams illustrating the detailed dataflow of Bert-base on different CIM architectures. (a) Model-stationary dataflow on ISAAC-large, showing fully pipelined execution across transformer blocks and the impact of the proposed load-balancing optimization on pipeline efficiency. (b) Layer-stationary dataflow on ISAAC-Medium, demonstrating the baseline grouping strategy and the improvements achieved by layer grouping optimization and overlapped weight reloading. (c) Tile-stationary dataflow on AdaPIM, highlighting the sequential execution of tiles and the reduced latency through optimized tiling, intertile ordering, and weight updates.
+
+(A = Q × KT ); 3) weighted aggregation of values within each head (Z = A × V); 4) output projection that concatenates the results from all heads (O = Z × WO); and 5) a feed-forward network consisting of two fully connected layers (FFN1 and
+F F N 2).
+
+Fig. 16. Impact of batch size on the latency in layer-stationary dataflow, highlighting the effectiveness of TriCIM's optimizations and their superior scalability with batch size.
+C. Detailed Dataflow of Bert-Base
+To visualize these contributions, Fig. 15 illustrates the detailed timing diagrams of Bert-base. As a prerequisite, a transformer block involves: 1) linear projections for queries (Q), keys (K), and values (V); 2) attention score calculation
+
+1) Model-Stationary [see Fig. 15(a)]: While execution is pipelined across different transformer blocks, staging naturally occurs within a single block: Q, K, and V are generated in parallel, followed by pipeline staging prior to the computation of attention scores (A = Q × KT ). The zoomed-in view of a single block demonstrates how our load-balancing algorithm explicitly optimizes the allocation of CIM tiles for each layer [as depicted in the table of Fig. 15(a)], to minimize the intrablock pipeline bubbles.
+2) Layer-Stationary [see Fig. 15(b)]: The baseline strategy rigidly groups layers by transformer block boundaries, resulting in severe intragrouping staging before attention and intergrouping staging during sequential weight reloading. TriCIM reorganizes these groups
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+WANG et al.: TriCIM: GENERAL CIM-CAPACITY-AWARE FRAMEWORK
+
+2199
+
+by merging the attention and FFN of the preceding block with the QKV generation of the next block, enabling fully pipelined execution and reducing intragroup pipeline stalls. Additionally, overlapped weight reloading is adopted to hide intergroup staging overhead. 3) Tile-Stationary [Fig. 15(c)]: Layers are partitioned into smaller tiles executed sequentially with frequent weight updates. TriCIM's expanded search space for tiling and inter-tile ordering fully leverages AdaPIM's flexibility, maximizing spatial utilization and on-chip feature reuse. Furthermore, the pipelined weight reloading scheme is applied between QKV generation and attention calculation to mitigate the overhead of repeatedly accessing the dynamic weights (K and V). Two sets of CIM arrays are allocated for K and V: one set is used for attention computation, while the other stores the newly generated K and V matrices for the next computation.
+D. Batching
+Batching has a significant impact on layer- and tilestationary dataflows by amortizing the frequent weight reloads per input, thereby improving hardware utilization. Fig. 16 shows the impact of batch size on the latency of the layerstationary dataflow, with ResNet-18 mapped on ISAAC-Small. As the batch size increases, computation gradually dominates the execution time. TriCIM achieves progressively higher speedups over CiMLoop because its layer-grouping algorithm ensures efficient interlayer overlapping. Conversely, although MNSIM also supports layer-stationary dataflow, its lack of optimized grouping and CIM tile allocation leads to increasing pipeline imbalance and staging overhead. As a result, the speedup of MNSIM over CiMLoop diminishes as the batch size grows, and notably, MNSIM's performance even falls below that of CiMLoop. This trend highlights the effectiveness of the optimizations proposed in TriCIM and their superior scalability with batch size.
+E. Search Overhead and Scalability
+To evaluate the practical applicability of TriCIM, we profiled the complete joint search process on an Intel Core i5-14450HX CPU (2.40 GHz). The total search runtime remains highly manageable: the 96-layer Bert-base converges in approximately 25 min, while the exceptionally deep GPT-3 model on ISAAC-Large architecture completes in just 41 min (60 Bayesian optimization iterations). This high scalability is driven by our efficient pruning heuristics (as described in Sections IV-B and V-A), which strictly bound the exponential search space (e.g., reducing GPT-3's 2256 combinations to merely 5.7 × 106 valid configurations in the layer-stationary region). This sub-hour, one-time offline overhead is highly justified by the permanent inference performance gains.
+F. Potential for Training Dataflow Optimization
+Although TriCIM is primarily designed for inference, its CIM-capacity-aware formulation can be adapted to support training, which is similarly constrained by physical CIM
+
+capacity. Region-specific optimizations in TriCIM, such as load-balancing and overlapped weight reloading, can be directly applied to training dataflows to enhance pipeline efficiency and reduce the overhead of frequent weight thrashing. However, adapting TriCIM for full-scale training presents additional challenges. First, the lifetime of activations in training differs from inference, necessitating a redesigned memory model for persistent caching. Additionally, large-scale model training requires multichip architecture support, making it a future direction for TriCIM to optimize multichip dataflows, ensuring efficient inter-chip gradient synchronization and minimizing communication delays in distributed systems.
+IX. CONCLUSION
+We propose TriCIM, a general dataflow optimization framework that adapts to diverse CIM architectures. By introducing a CIM-capacity-aware formulation, TriCIM systematically classifies the full CIM dataflow space into model-stationary, layer-stationary, and tile-stationary regions. For each region, TriCIM incorporates tailored optimization strategies to address region-specific bottlenecks. Extensive evaluations across commonly used NNs and various CIM architectures show that TriCIM achieves 1.1× to 13.2× runtime speedup over stateof-the-art CIM dataflow frameworks. Furthermore, it reduces energy consumption by up to 86.7× in the model-stationary region by eliminating the redundant weight management overhead imposed by layer-wise mappings (e.g., CiMLoop). These results highlight TriCIM's generality, scalability, and practical value for emerging CIM-based AI systems.
+REFERENCES
+[1] K. Simonyan and A. Zisserman, "Very deep convolutional networks for large-scale image recognition," in Proc. Int. Conf. Learn. Represent., 2015. [Online]. Available: https://arxiv.org/abs/1409.1556
+[2] D. Amodei et al., "Deep speech 2: End-to-end speech recognition in English and Mandarin," 2015, arXiv:1512.02595.
+[3] Y. Wu et al., "Google's neural machine translation system: Bridging the gap between human and machine translation," 2016, arXiv:1609.08144.
+[4] D. C. Cires¸an, U. Meier, L. M. Gambardella, and J. Schmidhuber, "Deep, big, simple neural nets for handwritten digit recognition," Neural Comput., vol. 22, no. 12, pp. 3207­3220, Dec. 2010.
+[5] J. Deng, W. Dong, R. Socher, L.-J. Li, K. Li, and L. Fei-Fei, "ImageNet: A large-scale hierarchical image database," in Proc. IEEE Conf. Comput. Vis. Pattern Recognit., Jun. 2009, pp. 248­255.
+[6] K. He, X. Zhang, S. Ren, and J. Sun, "Deep residual learning for image recognition," in Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), Jun. 2016, pp. 770­778.
+[7] W. Zaremba, I. Sutskever, and O. Vinyals, "Recurrent neural network regularization," 2014, arXiv:1409.2329.
+[8] S. Hochreiter and J. Schmidhuber, "Long short-term memory," Neural Comput., vol. 9, no. 8, pp. 1735­1780, Nov. 1997.
+[9] A. Vaswani et al., "Attention is all you need," in Proc. NIPS, 2017, pp. 6000­6010.
+[10] J. Devlin, M.-W. Chang, K. Lee, and K. Toutanova, "BERT: Pre-training of deep bidirectional transformers for language understanding," 2018, arXiv:1810.04805.
+[11] H. Touvron et al., "LLaMA: Open and efficient foundation language models," 2023, arXiv:2302.13971.
+[12] M. Lou et al., "Area-efficient and low-power 8T compute-SRAM bitcell design for digital compute-in-memory macros in 22 nm CMOS," IEEE Trans. Circuits Syst. II, Exp. Briefs, vol. 72, no. 11, pp. 1605­1609, Nov. 2025.
+[13] H. Li et al., "A lossless and fully parallel spintronic compute-in-memory macro for artificial intelligence chips," Nature Electron., vol. 8, no. 11, pp. 1­13, Oct. 2025.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+2200
+
+IEEE TRANSACTIONS ON VERY LARGE SCALE INTEGRATION (VLSI) SYSTEMS, VOL. 34, NO. 7, JULY 2026
+
+[14] Y.-D. Chih et al., "16.4 An 89TOPS/W and 16.3TOPS/mm2 all-digital SRAM-based full-precision compute-in memory macro in 22 nm for machine-learning edge applications," in IEEE Int. Solid-State Circuits Conf. (ISSCC) Dig. Tech. Papers, vol. 64, San Francisco, CA, USA, Feb. 2021, pp. 252­254.
+[15] A. Shafiee et al., "ISAAC: A convolutional neural network accelerator with in-situ analog arithmetic in crossbars," in Proc. Int. Symp. Comput. Archit. (ISCA), Seoul, South Korea, 2016, pp. 14­26.
+[16] A. Ankit et al., "PUMA: A programmable ultra-efficient memristorbased accelerator for machine learning inference," in Proc. 24th Int. Conf. Architectural Support Program. Lang. Operating Syst., Apr. 2019, pp. 715­731.
+[17] X. Qiao, X. Cao, H. Yang, L. Song, and H. Li, "AtomLayer: A universal ReRAM-based CNN accelerator with atomic layer computation," in Proc. 55th ACM/ESDA/IEEE Design Autom. Conf. (DAC), Jun. 2018, pp. 1­6.
+[18] P. A. Hager et al., "11.3 metis AIPU: A 12 nm 15TOPS/W 209.6TOPS SoC for cost{-} and energy-efficient inference at the edge," in IEEE Int. Solid-State Circuits Conf. (ISSCC) Dig. Tech. Papers, Feb. 2024, pp. 212­214.
+[19] H. Jia et al., "Scalable and programmable neural network inference accelerator based on in-memory computing," IEEE J. Solid-State Circuits, vol. 57, no. 1, pp. 198­211, Jan. 2022.
+[20] J. Wang et al., "A 22 nm 29.3TOPS/W end-to-end CIM-utilization-aware accelerator with reconfigurable 4D-CIM mapping and adaptive feature reuse for diverse CNNs and transformers," in Proc. IEEE Custom Integr. Circuits Conf. (CICC), Apr. 2025, pp. 1­3.
+[21] J. Wang et al., "AdaPIM: A CIM-based general-purpose vision accelerator with adaptive inter-macro parallelism and multi-level feature reuse," IEEE J. Solid-State Circuits, early access, Jan. 28, 2026, doi: 10.1109/ JSSC.2026.3654682.
+[22] B. Zhang et al., "PIMCA: A programmable in-memory computing accelerator for energy-efficient DNN inference," IEEE J. Solid-State Circuits, vol. 58, no. 5, pp. 1436­1449, May 2023.
+[23] J. Wang, M. Lou, and L. Lin, "An energy-efficient SRAM-based CIM accelerator featuring adaptive kernel update and in-situ transpose," in Proc. IEEE Int. Conf. Integr. Circuits, Technol. Appl. (ICTA), Oct. 2025, pp. 127­128.
+[24] S. Jain et al., "A heterogeneous and programmable compute-in-memory accelerator architecture for analog-AI using dense 2-D mesh," IEEE Trans. Very Large Scale Integr. (VLSI) Syst., vol. 31, no. 1, pp. 114­127, Jan. 2023.
+[25] T. Chen et al., "DianNao: A small-footprint high-throughput accelerator for ubiquitous machine-learning," SIGARCH Comput. Archit. News, vol. 42, no. 1, pp. 269­284, Feb. 2014.
+[26] Y.-H. Chen, J. Emer, and V. Sze, "Eyeriss: A spatial architecture for energy-efficient dataflow for convolutional neural networks," in Proc. ACM/IEEE 43rd Annu. Int. Symp. Comput. Archit. (ISCA), Jun. 2016, pp. 367­379.
+
+[27] A. Parashar et al., "Timeloop: A systematic approach to DNN accelerator evaluation," in Proc. IEEE Int. Symp. Perform. Anal. Syst. Softw. (ISPASS), Mar. 2019, pp. 304­315.
+[28] H. Kwon, P. Chatarasi, M. Pellauer, A. Parashar, V. Sarkar, and T. Krishna, "Understanding reuse, performance, and hardware cost of DNN dataflow: A data-centric approach," in Proc. 52nd Annu. IEEE/ACM Int. Symp. Microarchitecture, Oct. 2019, pp. 754­768, doi: 10.1145/3352460.3358252.
+[29] T. Andrulis, J. S. Emer, and V. Sze, "CiMLoop: A flexible, accurate, and fast compute-in-memory modeling tool," in Proc. IEEE Int. Symp. Perform. Anal. Syst. Softw. (ISPASS), May 2024, pp. 10­23.
+[30] X. Cui, S. Zheng, T. Jia, L. Ye, and Y. Liang, "ARES: A mapping framework of DNNs towards diverse PIMs with general abstractions," in Proc. IEEE/ACM Int. Conf. Comput. Aided Design (ICCAD), Oct. 2023, pp. 1­9.
+[31] M. Zhou, X. Wang, and T. Rosing, "OverlaPIM: Overlap optimization for processing in-memory neural network acceleration," in Proc. Design, Autom. Test Eur. Conf. Exhib. (DATE), Apr. 2023, pp. 1­6.
+[32] X. Sun, X. Wang, W. Li, Y. Han, and X. Chen, "PIMCOMP: An endto-end DNN compiler for processing-in-memory accelerators," IEEE Trans. Comput.-Aided Design Integr. Circuits Syst., vol. 44, no. 5, pp. 1745­1759, May 2025.
+[33] Z. Zhu et al., "MNSIM 2.0: A behavior-level modeling tool for processing-in-memory architectures," IEEE Trans. Comput.-Aided Design Integr. Circuits Syst., vol. 42, no. 11, pp. 4112­4125, Nov. 2023.
+[34] X. Peng, S. Huang, H. Jiang, A. Lu, and S. Yu, "DNN+NeuroSim V2.0: An end-to-end benchmarking framework for compute-in-memory accelerators for on-chip training," IEEE Trans. Comput.-Aided Design Integr. Circuits Syst., vol. 40, no. 11, pp. 2306­2319, Nov. 2021.
+[35] S. Qu et al., "CIM-MLC: A multi-level compilation stack for computingin-memory accelerators," in Proc. 29th ACM Int. Conf. Architectural Support Program. Lang. Operating Syst., Apr. 2024, pp. 185­200.
+[36] W. Zhang, S. Ando, Y.-C. Chen, and K. Yoshioka, "ASiM: Modeling and analyzing inference accuracy of SRAM-based analog CiM circuits," IEEE Trans. Very Large Scale Integr. (VLSI) Syst., vol. 33, no. 10, pp. 2838­2851, Oct. 2025.
+[37] J. Liu, M. Zhou, Y. Pan, C.-Y. Yang, L. Josipovic´, and T. Rosing, "OptiPIM: Optimizing processing-in-memory acceleration using integer linear programming," in Proc. 52nd Annu. Int. Symp. Comput. Archit., Jun. 2025, pp. 867­883.
+[38] S. Li et al., "An LSGQ-FFS framework for adaptive optimization of hybrid INT-CIM architecture," IEEE Trans. Very Large Scale Integr. (VLSI) Syst., vol. 34, no. 2, pp. 1­5, Feb. 2026.
+[39] J. Snoek, H. Larochelle, and R.-P. Adams, "Practical Bayesian optimization of machine learning algorithms," in Proc. NIPS, 2012, pp. 2951­2959.
+[40] N. Jiang et al., "A detailed and flexible cycle-accurate network-onchip simulator," in Proc. IEEE Int. Symp. Perform. Anal. Syst. Softw. (ISPASS), Apr. 2013, pp. 86­96.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:19 UTC from IEEE Xplore. Restrictions apply.
+
+
