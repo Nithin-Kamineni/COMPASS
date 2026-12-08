@@ -1,0 +1,961 @@
+2025 IEEE/ACM International Conference On Computer Aided Design (ICCAD) | 979-8-3315-1560-7/25/$31.00 ©2025 IEEE | DOI: 10.1109/ICCAD66269.2025.11240989
+
+CIMWise: An IREE-based End-to-End AI Compiler with Auto-Tuning for CIM Processors
+
+Bo Mai*, Jin Wang*, Zhen Zhai, Liang Zhang, Yufu Zhang, Longyang Lin School of Microelectronics, Southern University of Science and Technology, Shenzhen, China
+
+Abstract--Computing-in-memory (CIM) processors have emerged as a promising approach for accelerating deep neural networks (DNNs). To unleash the potential of diverse CIM architectures, it is essential to develop a tailored compiler that is aware of both the architectural parameters of CIM processors (e.g., CIM array size, number of CIM units, on-chip buffer capacity) and their dataflow characteristics (e.g., CIM parallelism, dataflow scheduling, buffer allocation). However, existing CIM compilers primarily focus on hardware parameters, while neglecting the diversity of dataflow patterns across different architectures. In this paper, we propose CIMWise, a general, IREE-based, end-to-end AI compiler for CIM processors. At its core, an auto-tuning framework has been developed, comprising a comprehensive search space (including both hardware parameters and dataflow characteristics), an analytical cost model (integrating an adaptable on-chip memory model), and a twostage simulated annealing search algorithm, to explore optimal scheduling strategies for the target workload on CIM processors. Additionally, CIMWise leverages IREE's frontend for graphlevel optimization and implements a customized backend to perform operator-level optimization using the proposed autotuning framework, enabling seamless end-to-end deployment of neural networks on CIM processors. The proposed CIMWise is validated through actual hardware measurements. Experimental results show that CIMWise achieves up to a 58% reduction in energy consumption and a 19% decrease in latency compared to prior CIM compilers.
+Index Terms--CIM processors, auto-tuning, deep neural network, compiler
+I. INTRODUCTION
+With the rapid growth of artificial intelligence (AI) and big data applications, there is an increasing computational demand for deep neural networks (DNNs). Conventional AI accelerators, where data must frequently move between memory and processing units, face significant bottlenecks due to the limitations of memory access speeds and the high energy costs associated with data transfer. This challenge, commonly known as the memory wall, has driven the exploration of new paradigms, among which Computing-in-Memory (CIM) has emerged as a promising solution. CIM processors [1]­[10] integrate computational capabilities directly within memory cells, thereby allowing operations such as multiply-accumulate (MAC) and data aggregation to be executed where the data resides, significantly reducing data movement and improving energy efficiency. This architectural approach offers significant
+*Both authors contributed equally to this research. Corresponding author: linly@sustech.edu.cn This work was supported in part by the National Natural Science Foundation of China (Grant No. 62274081), Shenzhen Stable Support Plan Program for Higher Education Institutions Research Program No. 20231121110457002, and Grant No. 2023QN10X177.
+
+improvements in energy efficiency and performance, making it particularly advantageous for applications with heavy data requirements.
+The compiler is essential for unlocking the potential of CIM processors, acting as the bridge between high-level AI models and low-level hardware execution. It must handle hardware-aware workload mapping, dataflow scheduling, and code generation tailored to the unique characteristics of CIM architectures. By incorporating auto-tuning techniques, the compiler can explore trade-offs in energy, latency, and accuracy, making it a critical component for enabling efficient acceleration on CIM platforms.
+Several prior works [4], [11]­[16] have developed compilers specifically targeting CIM processors. Key architectural parameters, such as CIM array dimensions, the number of CIM units, and on-chip buffer capacities, are typically used as fundamental inputs for these compilers to optimize overall performance. However, diverse dataflow characteristics, such as variations in CIM parallelism, dataflow scheduling strategies, and dynamic buffer allocation, also differ significantly across various CIM architectures and are equally critical to the efficiency of CIM-based systems. Focusing solely on hardwarespecific parameters while neglecting dataflow diversity is insufficient for current CIM compilers, which limits both their flexibility and their optimization potential. For example, CIMMLC [12] ignores the flexibility of CIM parallelism. This coarse granularity prevents it from adapting to layers with highly variable feature map sizes and caps its ability to exploit duplication. PIMCOMP [11] lacks supports for defining tile execution order or dynamically allocating separate SRAM banks. They restrict optimization to fixed hardware parameters while disregarding the heterogeneity of dataflow patterns undermines the adaptability of contemporary CIM compilers and prevents them from fully realizing their performance and efficiency potential. Furthermore, they lack effective support for a fully automated end-to-end compilation flow from highlevel model representations to hardware-executable codes.
+In this paper, we present CIMWise, a general end-to-end AI compiler specifically designed for CIM processors, built on the open-source Intermediate Representation Execution Environment (IREE) compiler based on Multi-Level Intermediate Representation (MLIR). By integrating an auto-tuning framework, CIMWise addresses both hardware parameters and essential dataflow characteristics, enabling efficient hardwareaware mapping and scheduling on CIM processors. This dual focus allows CIMWise to adapt flexibly across various CIM architectures, supporting high-performance compilation for
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:52 UTC from IEEE Xplore. Restrictions apply.
+
+diverse DNN workloads. Additionally, CIMWise provides a complete compilation pipeline by customizing the backend of IREE, enabling full deployment of AI models on the underlying CIM processors and achieving true end-to-end integration.
+The contributions of this paper are summarized as below:
+· We developed an auto-tuning framework with a comprehensive search space that includes method space, scheduling space and buffer allocation space, considering both architectural parameters and dataflow characteristics across diverse CIM processors.
+· We developed an analytical cost model that integrates an on-chip memory model to accurately evaluate memory access and the corresponding overheads for each scheduling strategy within the search space, supporting three targeted compilation modes: energy-best, latencybest, and energy-delay product (EDP)-best.
+· We integrated the auto-tuning framework into the IREE compiler by customizing the backend pipelines, enabling end-to-end compilation from high-level AI models to low-level hardware execution code.
+
+S&A ADC S&H
+Control Unit DRAM
+
+II. BACKGROUND AND MOTIVATION
+
+A. CIM Architecture Abstraction
+
+On-Chip
+
+CIM
+
+CIM
+
+Core0 Core1
+
+Bus CIM
+Core2
+
+CIM Core3
+
+Bank Chout
+
+Bank Chin Bank0 Bank1 Bank2 Bank3
+
+Global Buffer (SRAM)
+
+DAC V1 V2
+
+CIM Array
+
+Fig. 1. CIM architecture abstraction.
+
+In recent years, numerous studies [1]­[7], [7]­[9] have pro-
+
+posed various designs for CIM processors. These architectures
+
+are characterized by diverse and specialized organizations,
+
+encompassing the design of individual computing units, the
+
+number and arrangement of crossbars within each unit, and
+
+the size and configuration of the crossbars. Despite these
+
+differences, CIM processors can be summarized and abstracted
+
+into a universal hardware model, as illustrated in Figure 1.
+
+This abstraction framework captures the fundamental com-
+
+ponents of CIM processors, which typically include DRAM,
+
+a global buffer (SRAM), and a control unit. The primary
+
+variation lies in the CIM array, which differs across systems.
+
+Within this abstraction, the CIM computing units on the chip
+
+are categorized into two hierarchical levels: the core level and
+
+the bank level. The bank level represents the fundamental com-
+
+putational unit, where we use Bank Chin and Bank Chout
+
+to denote the parallelism in the two dimensions of a CIM bank.
+
+Additionally, the number of banks and cores in the system can
+
+be determined as N umbank and N umcore, with Corer and
+
+Corec representing the dimensions of a CIM core.
+
+Furthermore, it is crucial to specify the capacity and band-
+
+width of the global buffer (SRAM) to fully characterize the
+
+architecture, which affects the process of data allocation. By employing this abstraction, the architecture can be comprehensively described, providing a robust foundation for the subsequent compilation process.
+B. CIM Compilation Framework
+AI compilers serve as the crucial bridge between high-level models and low-level CIM hardware, and their design and optimization have become a major research focus. On one hand, general-purpose frameworks such as TVM [17] have begun to integrate custom back-ends for CIM support. On the other hand, CIM-oriented compilation work like PUMA [2], CIM-MLC [12] and PIMCOMP [11] implement specialized, multi-stage pipelines covering layer partitioning, mapping, scheduling and code generation. Despite these advances, these solutions tend to focus narrowly on fixed hardware parameters and overlook the diversity of dataflow characteristics like variations in bank-level parallelism, execution order, and dynamic buffer allocation, which differ markedly across CIM architectures and are equally crucial to efficiency. Neglecting this dataflow diversity limits both the flexibility and the optimization potential of current CIM compilers. Therefore, a unified compilation framework that jointly explores the resource binding, dataflow scheduling, and buffer management is essential to fully unlock the performance and efficiency potential of CIM accelerators.
+III. AUTO-TUNING FRAMEWORK
+A. Overview of Auto-Tuning
+Figure 2 illustrates the overall architecture of our auto-tuning framework. At the outset, the user provides both a network description and a detailed hardware specification. Based on these inputs, the framework constructs a unified, multi-dimensional design space, comprising the method space (Section III-B1), the scheduling space (Section III-B2), and the buffer allocation space (Section III-B3) for each layer of the target model. For every point in the design space, the embedded simulator invokes a user-configured SRAM model to capture the detailed behavior of on-chip memory and to estimate memory access patterns along with the corresponding energy and latency costs. A two-layer simulated annealing algorithm then efficiently explores this composite space to identify the optimal configuration based on the chosen metrics. Finally, the selected configuration is emitted to the IREE backend for hardware deployment and execution.
+B. Construction of the Searching Space
+To fully unleash the potential of CIM architectures, our framework constructs a comprehensive multi-stage search space that incorporates all feasible modes and scheduling strategies, including method space, scheduling space, and buffer space.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:52 UTC from IEEE Xplore. Restrictions apply.
+
+01234
+)
+98
+7&
+5
+6789667
+
+##$$
+ÿÿ7ÿ
+66I#I7Iÿ6I&)&ÿÿ)6*
++
+6
+77
+
+"!6!
+
+7,++
+'
+7(8ÿ
+8
+
+8
+
+
+8ÿ6
+
+#6$76ÿ%
+6& 8-
+6 ,ÿ(,8
+
+
+!8
+
+
+
+8ÿ6
+
+6$67+ 667+ 5666
+
+
+7ÿ6ÿ6
+
+
+%$
+7
+
+%
+7
+
+(
+
+89:;<
+=6>6?ÿ
+A8B
+
+67
+
+ÿ!"
+!.
+78
+
+7
+0123 4567
+
+#ÿ8
+
+!
+87
++
+"6
+8
++
+
+CDEFG4ÿÿ 
+ÿ
+
+5678967
+
+#%6$&!
+!
+87
+
+Fig. 2. Auto-tuning framework overview.
+
+1) Method Space: In the method space, we introduce
+
+Encode: [Chin, Chout, duplicate level, ping-pong mode]
+
+three strategies to fully leverage the hardware's computational capacity, as shown in Figure 3. The first strategy is the CIM Bank Parallelism, where each CIM bank is regarded as an independent compute unit with inherent Bank Chin and
+
+Bank Chin
+
+CIM Core Bank Chout
+Bank0 Bank1 Bank2 Bank3
+
+CIM Bank Parallelism
+
+2
+
+1 Bank0 Bank1 Bank2 Bank3
+
+Encode: 1 : [1*Bank Chin, 4*Bank Chout, 1, 0] 2 : [4*Bank Chin, 1*Bank Chout, 1, 0]
+
+Bank0 Bank1 Bank2 Bank3
+
+Bank Chout parallelism. At the inter-bank level, different CIM Weight Duplication
+
+Ping-pong mode
+
+banks can be configured with distinct parallelization strategies;
+
+Weight 0 Weight 1
+
+Compute Load
+
+Load Compute
+
+for example, they may operate in parallel along the input-
+
+Weight 0 Weight 1
+
+Compute Load
+
+Load Compute
+
+channel dimension or along the output-channel dimension. By
+
+Encode:
+
+exhaustively enumerating these configurations, our auto-tuning [2*Bank Chin, 2*Bank Chout, 2, 0]
+
+Stage 0
+
+Stage 1
+
+Encode:
+
+[2*Bank Chin, 1*Bank Chout, 1, 1]
+
+framework constructs a comprehensive design space for inter-
+
+Fig. 3. Method space construction.
+
+bank parallelism.
+The second strategy is the Weight Duplication. We leverage weight replication to boost array utilization for layers with small kernel. Once a weight tile is loaded into one CIM bank, we multicast it over the on-chip bus to other banks. By mapping the same weight matrix across multiple banks, each can concurrently perform MAC operations on different input activations. This replication eliminates idle banks and effectively balances compute load across the cores.
+The third strategy is the design of Ping-pong mode. We employ a ping-pong method to overlap weight loading and computation. The total set of arrays is split into two groups: while Group A performs computation on the current weights, Group B prefetches the next weight block from DRAM. In the subsequent stage, the roles are swapped, thereby effectively hiding weight-loading latency and improving overall performance.
+Across these optimization strategies in method space, we adopt a unified four-level encoding to compactly describe these candidate configurations. Each configuration is represented by a 4-tuple sequence:
+[Chin, Chout, duplicate level, ping-pong mode] (1)
+
+Weight Flatten
+
+Tiling & Scheduling
+
+1
+4
+7
+IC
+
+K
+2 3 OC 56 89
+Chout
+
+Chin
+
+123 456 789
+
+123 456 789
+
+Input Stationary Output Stationary
+[1,2,3,4,5,6,7,8,9] [1,4,7,2,5,8,3,6,9]
+
+123 456 789
+
+Hamiltonian Path
+[1,4,7,8,9,6,3,2,5]
+
+Fig. 4. Scheduling space construction.
+
+2) Scheduling Space: Due to the limited capacity of onchip CIM arrays, weight matrices must be partitioned into smaller blocks, which is also called tiling. As illustrated in Figure 4, weight matrices are flattened to a 2D tensor according to the data mapping of the hardware. Then it is partitioned into smaller tiles by stepping with a stride of Chin along the IC axis and a stride of Chout along the OC axis. Each tile represents an individual computational block.
+When defining the scheduling space, our goal is to represent all the possible execution orders of tiles and determine one optimal order for all tiles. We assign each tile a natural linear index, as shown in Figure 4. Input stationary (IS) and
+
+where Chin is the degree of IC parallelism, Chout is the output stationary (OS) are two classic orders of execution
+
+degree of OC parallelism, duplicate level is the weight- for data reuse. To further exploit the temporal locality of the
+
+replication factor and ping-pong mode is the ping-pong mode upper-level hierarchy, we treat the tile grid as a graph whose
+
+flag. This compact 4-tuple succinctly and clearly represents vertices are tiles and whose edges connect neighboring tiles.
+
+every optimization strategy, streamlining the construction of A Hamiltonian path in this graph visits each vertex exactly
+
+method space.
+
+once. During its alternating changes in direction, redundant
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:52 UTC from IEEE Xplore. Restrictions apply.
+
+memory access can be optimized. So the problem to find the
+
+maximum of the data reuse is transferred to find the best
+
+Hamiltonian path over the tile grid. In practice, constructing an
+
+exact Hamiltonian solution is NP-complete, so we approximate
+
+it via perturbed snake-paths. The factor of perturbing is used
+
+for controlling the complexity of the snake path. By tuning this
+
+factor from zero up to its maximum, we can cover the spectrum
+
+of Hamiltonian path over the tile grid. When combined with
+
+the two cases of IS and OS, this family of execution orders
+
+spans the entire scheduling space S.
+
+3) Buffer Allocation Space: In the buffer allocation space,
+
+we enumerate every valid partition of the on-chip SRAM's
+
+banks between input and output buffering. Each configuration
+
+is represented by a pair (Bin, Bout) with
+
+Bin + Bout = N
+
+(2)
+
+where Bin banks stores input activations, Bout banks hold output feature and partial sums, N is the total number of the
+
+SRAM banks. The set of all such (Bin, Bout) pairs constitutes the buffer allocation space. Since different layers have differ-
+
+ent ratios between input activations and output feature, this
+
+dynamic allocation can adapt accordingly to optimize buffer
+
+utilization and improve data reuse.
+
+C. Estimation of the Cost Model
+1) Serialization of the Tiles: After constructing the search space, each candidate configuration Oi for a given workload can be compactly encoded as a single sequence that captures all its design choices, which can be represented as:
+Oi =< IC, OC, IH, IW, W H, W W, Stride, P ad,
+Chin, Chout, duplicate level, ping-pong mode,
+Order, Bin, Bout > (3)
+This expression includes the specific parameter of one computational layer and the execution order of the tiles.
+2) Memory Model: To determine the precise data flows, we initially configure each compute tile to fetch all required inputs from off-chip DRAM into on-chip SRAM and to write computed outputs back to SRAM. Next, we run a precise memory simulation driven by a configurable SRAM behavioral model to validate and refine our data transfers. Our default model captures bump-pointer allocation, multi-bank striping, FIFO eviction policies, partial-write handling and defragmentation. Users may substitute a custom SRAM model to reflect different bank-conflict behaviors, access-latency characteristics or coherence protocols. During simulation, each tile signals are dynamically adjusted in accordance with the behavioral model. For example, whenever an input operand is already resident in SRAM, the corresponding read from DRAM signal is automatically disabled to eliminate redundant memory access. Upon completion, we update each tile's data-flow to reflect the actual transfer behavior, ensuring that the entire set of data flows conforms to the real hardware situation.
+3) Energy Consumption Model: To estimate the total energy consumption for computation, we decompose consumption into three technology-driven components: CIM compute,
+
+on-chip SRAM access, and off-chip DRAM transfers, denoted ECIM ,ESRAM and EDRAM . These three parameters are determined by the underlying technology node and are configurable by user-defined inputs. The total energy is then obtained by accumulating each cost by its activity count: multiplying ECIM by the total number of MAC operations performed in the crossbar arrays, adding ESRAM times the number of SRAM accesses, and adding EDRAM times the number of DRAM accesses.
+4) Latency Consumption Model: Each tile's latency consists of several components: weight loading (dweight), feature map and partial sum fetching (dread feature), CIM computation (dcompute), peripheral operations (dperipheral) including DAC, ADC, and shift-adder accumulation, and output writeback (dwrite). The full expression is formulated as:
+
+dtile =dweight + (dread f eature + dcompute+
+
+dperipheral + dwrite)
+
+(4)
+
+Due to the pipelined execution in CIM hardware, dread feature and dwrite are overlapped with dcompute. Furthermore, we define a unified term dmac as the aggregated delay of dcompute and dperipheral, which allows the latency of a single tile to be expressed in a simplified form:
+
+dtile = dweight + dmac
+
+(5)
+
+In standard operation, the total latency is simply the sum of
+
+all dweight and dmac across every tile configurations. In ping-
+
+pong work mode, we overlap these two delays across adjacent
+
+tiles: while one tile is computing, the next tile's weights are
+
+preloaded into the CIM array. So the shorter delay is entirely
+
+hidden by the longer one. The total delay under ping-pong
+
+work mode is modified to:
+N -1
+
+dtotal = dw,1 +
+
+max(dmac,i, dw,i+1) + dmac,N (N  2)
+
+i=1
+(6)
+
+where N is the total number of tiles, dw,i and dmac,i refers to the dweight and dmac for the ith tile.
+Based on this cost model, our compiler offers three special-
+ized modes: energy-best mode, latency-best mode and energy-
+delay product (EDP)-best mode.
+
+D. Optimization of the Searching Algorithm
+Considering the lack of analytical gradients in the searching space and the risk of being trapped in local optima, a two-stage simulated annealing (SA) algorithm is adopted to implement the hierarchical combinatorial search for the best point. In the inner SA, we refine the execution order of tiles and the buffer allocation. Neighborhood moves alternate between small random perturbations of the tile permutation and tweaks to the buffer allocation. Each move is evaluated by the simulator that returns corresponding performance, and is accepted under the inner annealing criterion. The outer SA is for searching the best method. By decoupling the coarse-grain "Method Search" from the fine-grain "Schedule+Buffer Search", this two-tier drastically prunes the search space compared to a monolithic SA. In this muti-level approach, an outer stage guides an inner
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:52 UTC from IEEE Xplore. Restrictions apply.
+
+scheduling stage, enabling more optimal dataflow designs under faster compiling speed.
+
+IV. IREE-BASED IMPLEMENTATION
+
+To enable end-to-end compilation, we integrate our autotuning framework into IREE compiler with customized backend. IREE is an MLIR-based end-to-end compiler and runtime that lowers ML models to an object file, given a hardware backend [18]. It is an open-source project based on the popular MLIR compilation framework. Due to its popularity in industry, we choose to develop our custom compilation architecture based on IREE instead of creating our own endto-end compiler. In this section, we are going to introduce the IREE implementation of our compiler design features, which incorporates our custom features, including tiling, bufferization, and vectorization modifications.
+For an end-to-end compiler, to transform an inputting ML model into hardware executables involves translating ML model in high-level languages, like PyTorch in Python, into executables, usually in form of LLVM. To complete this complex task, sections of the IREE compiler is organized by passes. Each pass partially modifies, or lowers, the input ML model. Some passes are grouped sequentially to form a pass pipeline, which are grouped together to form the IREE compiler. Each pipeline represents a specific modification that the compiler wants to perform on the input model. Figure 5 shows a typical IREE end-to-end compilation flow. Each stage needs to accommodate the CIM hardware architecture, where we customized the tiling, bufferization, and vectorization pipelines based on the built-in auto-tuning framework.
+
+LLVM Executables
+
+Auto Tuning Result
+Method
+Scheduling Order Buffer
+Allocation
+
+Dialects
+
+Input Model Torch TF
+
+IREE Code Generation Tiling
+Bufferization Vectorization
+
+Tensor Tensor Vector Vector
+
+Arith Arith Arith Arith
+
+Linalg SCF SCF CF
+
+Fig. 5. IREE backend implementation in CIMWise.
+
+A. Tiling
+Tiling is a compilation technique to break large computations into blocks, improving data locality, enabling parallelism, and facilitating optimizations. The size of each tiling block is usually determined based on hardware architecture and optimization algorithm. In typical CPU hardware, data are processed one-by-one or in small vectors, whereas in CIM architectures, data are usually processed in larger tensors. Applying the existing IREE tiling algorithms directly to CIM hardware can result in resource underutilization and increased latency. By providing tiling-related parameters from the autotuning framework, our custom tiling pipeline aligns the ML model's data granularity with that of the CIM hardware.
+
+B. Bufferization
+In IREE, bufferization is the process of converting highlevel tensor operations into low-level memory-reference operations. It provides memory buffers to tensors and replaces obscure tensor operations with specific memory reads or writes. A typical tensor operation needs a different memory layout compared to a typical vector or scalar operation, due to the fact that a tensor is usually 3-dimensional while a vector is 2-dimensional. Therefore, CIM arrays demand specific placement at designated banks, rows, and columns with fixed strides. Based on our auto-tuning framework, we replace the original IREE bufferization pipeline with a custom version that rearranges the memory layout during the bufferization process according to the operator requirements and CIM hardware parameters.
+C. Vectorization
+In IREE code generation, vectorization is the last stage before generating executable codes, after tiling and bufferization. Vectorization is a process that transforms operations that handle single data into operations that handle multiple data. It also breaks large blocks of parallel data into smaller blocks to fit into hardware architecture. CIM excels at large tensor tiles but becomes inefficient with single vector rows or columns. Therefore, tensor-level operators like CONV and GEMM bypass the vectorization stage and are lowered directly to CIM micro-kernels. Element-wise or reduction ops that still need vectorization consult the layout metadata from the autotuner-generated data passed down from bufferization stage. We have replaced the original IREE vectorization pipeline with our custom vectorization pipeline to determine the optimal level of data granularity based on the hardware design.
+V. RESULTS
+A. Experiment Setup
+1) CIM Architecture Characteristics: To assess CIMWise's performance and generality, we integrated our compiler framework with three distinct hardware accelerators [1], [2], [10]. Each of them employs different dataflow characteristics and set of architectural parameters. Table.I summarizes their configurations, while all other resources (e.g., control-unit capacity and interconnect bandwidth) are idealized. Moreover, to highlight the impact of scheduling, we deliberately enlarge the on-chip SRAM buffer, clearly exposing the overall performance affected by scheduling strategies and buffer allocation.
+Among these three architectures, AdaPIM [10] uniquely supports more flexible dataflow patterns, providing sufficient optimization opportunities for the compiler. AdaPIM has been implemented in a fabricated chip using 22nm CMOS technology, as shown in Figure 6. The measurement setup of the AdaPIM accelerator is demonstrated in Figure 7, showcasing the full-stack testing flow. Leveraging the proposed CIMWise compiler, high-level AI models are compiled down to lowlevel execution code and deployed onto the FPGA host, which controls the operation of the AdaPIM chip. This procedure
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:52 UTC from IEEE Xplore. Restrictions apply.
+
+enables true end-to-end testing and validation of both the compiler and the underlying hardware. Furthermore, by comparing the measured results with the simulation output generated from CIMWise, the reliability and accuracy of the compiler's simulation framework can be further validated.
+
+TABLE I HARDWARE ARCHITECTURE CHARACTERISTICS
+
+Platform
+
+AdaPIM [10] ISAAC [1] PUMA [2]
+
+CIM Bank Size
+
+64x256
+
+128x128 128x128 (2bit/cell) (2bit/cell)
+
+# CIM Banks per Core
+
+9
+
+8
+
+2
+
+# CIM Cores
+
+4
+
+12
+
+8
+
+Global Buffer Capacity
+
+288KB
+
+320KB
+
+320KB
+
+# SRAM Banks
+
+36
+
+320
+
+320
+
+SRAM Bank Capacity
+
+256x32B
+
+1024B
+
+1024B
+
+Data Mapping Method Direct Mapping Img2col
+
+Img2col
+
+2) Benchmarks: To evaluate the effectiveness of our com-
+
+piler, we performed comprehensive tests on a diverse set
+
+of neural network models, including BERT-base/large [19],
+
+Resnet34/50 [20] and VGG19 [21]. These models were se-
+
+lected to cover a range of architectures with varying depths,
+
+topologies, and computational demands, ensuring a thorough
+
+assessment of the compiler's performance.
+
+3) Metrics: Our compiler supports three distinct compi-
+
+lation modes. To evaluate its performance, we adopt the
+
+energy-delay product (EDP) as our primary evaluation metric
+
+to compare with other compilation framework.
+
+2.565mm
+
+Process
+
+22nm CMOS
+
+Die Area
+
+6.58 mm2
+
+CIM CIM CIM CIM Core Core Core Core
+#0 #1 #2 #3
+
+CIM Type CIM Size Precision
+
+Digital SRAM CIM 72 KB
+INT4, INT8, INT16
+
+Frequency
+
+84-536 MHz
+
+Ctrl. Unit
+
+Global Buffer
+
+Throughput
+
+8.80 TOPS
+
+Area Efficiency 1.34 TOPS/mm2
+
+Energy Efficiency 63.9 TOPS/W
+
+Fig. 6. Die photo and chip summary of AdaPIM chip.
+
+Compiler-generated LLVM output
+
+ELF File
+
+Xilinx SDK Control the CPU core on FPGA
+
+Image
+
+UART
+
+AI Model
+High-Level Code
+IREE Importers
+Customized Compiler
+IREE Frontend Auto Tuning
+Code Generation LLVM Output
+Runtime
+
+Ctrl. & Data
+Result FPGA host Test PCB
+
+Image Input
+
+ELF File
+
+FPGA (w/ CPU & DDR)
+
+Config.
+
+Data
+
+Result
+
+AdaPIM Accelerator
+
+Fig. 7. Measurement setup of AdaPIM chip, from high level AI models to low-level hardware execution using the proposed CIMWise compiler.
+
+B. Results and Evaluation
+1) Searching Space: Figure 8 shows three searching space for AdaPIM. In Figure 8a, we plot the method-space as a 2D plane of Chin parallelism versus Chout parallelism. Since the on-chip CIM cores have a fixed total MAC throughput, every valid pair falls along an inverse-proportional contour.
+
+When Weight Duplication or Ping-pong mode is enabled, each tile only performs half of the full MAC operations. So their contours shift inward and are closer to the axes. Pingpong mode trades parallelism for tile numbers, which reduces latency on deeper layers but causes higher delay on initial layers. We observe that the energy-delay product can fluctuate by as much as 48% across different computation methods.
+Figure 8b visualizes every candidate tile execution order along a spectrum from the reference IS order to the reference OS order. We compute each schedule's edge-Jaccard distance to both IS and OS to determine its horizontal position, then paint each point by its measured EDP. A substantial fraction of Hamiltonian paths achieves lower EDP compared with IS order. Across different Hamiltonian path, the measured EDP spans a range from 0.63× up to 0.92×, reflecting a variation of up to 37% in efficiency across these path choices.
+Figure 8c plots the EDP for every valid (Bin, Bout) pair of the fixed SRAM bank number. Since Bin + Bout = N , allocating more banks to one side directly reduces the other, yielding a monotonic trend in EDP. Even with the same tile execution order and method, changing only the buffer allocation balance can swing EDP by 63%, which highlights that optimal buffer allocating is as important as scheduling and method optimization.
+2) Performance Comparison Across Diverse CIM Architectures: To evaluate the effectiveness and generality of our compiler, we apply CIMWise to multiple hardware architectures and compare its performance against each platform's native compiler. Experiments are conducted using the BERTBase1024 model, which consists of layers with varying dimensions. As shown in Figure 9a, we enable optimizations in two stages: method space construction, followed by the scheduling space and buffer allocation space construction. Additionally, to validate the reliability of the compiler simulation results, we also present the actual measured data of the AdaPIM chip in Figure 9a. By comparing the measurement results with the simulation outputs, it is evident that both show consistent growth trends.
+After method space exploration, CIMWise automatically selects the optimal compute configuration for each layer to balance energy consumption and latency. Across the three target architectures, exploring the method space alone yields latency reductions of 9%, 32% and 15%, respectively. The subsequent scheduling and buffer allocation optimization refine the execution order of tiles and the partitioning of SRAM banks to maximize data reuse. These final optimizations deliver further improvement on energy efficiency. Specifically, energy consumption falls from 0.82× to 0.59× on AdaPIM, from 0.61× to 0.56× on ISAAC, and from 0.54× to 0.37× on PUMA.
+3) Performance Comparison Across Different Compilers: To validate the efficiency of our proposed CIMWise compiler, we also conduct a comparative study against two representative prior works in CIM compilation: CIM-MLC [12] and PIMCOMP [11], which are all valuated on the same AdaPIM architecture for a fair comparison. As shown in Figure 9b,
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:52 UTC from IEEE Xplore. Restrictions apply.
+
+EDP Target (Normalized)
+EDP Target (Normalized) EDP Target (Normalized)
+EDP Target (Normalized) EDP Target (Normalized)
+EDP Target (Normalized)
+
+1.0 0.8 0.6 0.4 0.2 0.0
+C20h0o0u15t 0p0a1r0a0l0le5li0s0m 0
+
+1.0 0.9 0.8 0.7 0.6 0.5 1200
+0 2C00h4i0n06p0a0r8a0l0l1e0li0s0m
+
+1.0 0.8 0.6 0.4 0.2 0.0
+1D.0is0t.8to0.O6 S0._4o0r.d2e0r .0
+
+1.0
+
+0.9
+
+0.8
+
+0.7
+
+0.6
+
+0.5
+
+0.2
+0.0Dist
+
+t0o.4IS0_.6or0d.8e1r .0
+
+0.4
+
+1.0 0.8 0.6 0.4 0.2 0.0
+O3u5tp3u0t2B5 u2f0fe1r5N1u0mb5er
+
+1.0 0.8 0.6 0.4
+In5pu1t0B1u5ff2e0r N25u3m0b3e5r 0.2
+
+(a)
+
+(b)
+
+(c)
+
+Fig. 8. Searching space visualization for one layer on AdaPIM: (a) method space; (b) scheduling space; (c) buffer allocation space.
+
+Access Amount (x108)
+
+Latency
+Base Base+Method Base+Method +Schedule+Buffer
+0.0
+Base
+
+Energy
+
+Chip measurement
+
+AdaPIM
+1.00x 1.00x 1.00x
+0.91x 0.75x 0.82x
+
+0.91x 0.48x 0.59x 0.2 0.4 0.6 0.8 1.0 Normalized Value
+
+ISAAC
+
+11..0000xx
+
+Access Amount (x108)
+
+CIM-MLC [12]
+
+PIMCOMP [11]
+
+40 35
+
+1.00x
+
+1.00x DRAM Access 3.0
+
+30
+
+2.5
+
+25
+
+20
+
+15
+
+1.00x
+
+10 5
+
+1.00x 1.00x
+
+0.81x 0.58x
+
+0.67x
+
+0
+
+0.45x 0.30x
+
+2.0
+
+1.5
+
+1.0
+
+0.104.x12x1.000.x25x
+
+1.00x 0.56x 0.54x
+
+0.5
+
+0.25x
+
+0.0
+
+Access Amount (x108) Access Amount (x108)
+
+CIMWise
+
+Above: IFM, Below: OFM
+
+30
+
+0.98x1.00x 1.00×
+
+SRAM Access 2.5
+
+25
+
+0.79x
+
+2.0
+
+20
+
+15
+
+1.00x
+
+1.00x
+
+10
+
+0.60x 0.53x
+
+0.45x
+
+5 0.40x
+
+0
+
+1.5
+
+0.27x0.29x
+
+1.00x
+
+1.0
+
+0.200x.36x 0.400x.59x 0.5
+
+0.0
+
+Latency (x106 cycles)
+
+Base+Method
+Base+Method +Schedule+Buffer
+0.0
+
+0.68x 0.61x
+0.68x 0.56x 0.2 0.4 0.6 0.8 1.0 Normalized Value
+
+Base
+Base+Method Base+Method +Schedule+Buffer
+0.0
+
+PUMA
+
+11..0000xx
+
+0.85x 0.54x
+
+0.37x
+
+0.85x
+
+0.2 0.4 0.6 0.8 1.0 Normalized Value
+
+Energy (mJ)
+
+400
+
+1.00x
+
+1.00x
+
+Energy
+
+35
+
+350
+
+30
+
+300
+
+25
+
+250
+
+200
+
+0.46x
+
+150
+
+1.00x
+
+100 1.00x
+
+0.81x 0.60x
+
+50
+
+0.95x 0.65x
+
+0
+
+0.32x
+
+20
+
+15
+
+10
+
+0.14x
+
+1.00x
+
+0.12x1.00x 0.25x 0.26x
+
+0.55x 0.54x
+
+5
+
+0
+
+Energy (mJ) Latency (x106 cycles)
+
+30 25
+
+1.000.x89x
+
+1.00×
+
+0.88x
+
+Latency
+
+4.0
+
+3.5
+
+20
+
+1.00x
+
+15
+
+0.91x 0.91x
+
+1.00x
+
+10
+
+0.92x 0.92x
+
+5
+
+0.608.x66x
+
+3.0
+
+2.5
+
+2.0
+
+1.000.x704.x65x1.000.x802.x74x
+
+1.5 1.0
+
+0.5
+
+0
+
+0.0
+
+(a)
+
+Latency and diverse
+
+eCnIMe(ar)gayrcchoitmecptaurriesosn
+
+across
+
+(b) Memory access, energy, and latency c(obm) parison across diverse CIM frameworks
+
+Fig. 9. (a) Performance comparison of diverse CIM architectures using CIMWise; (b) Performance comparison on the AdaPIM architecture using diverse
+
+compilation frameworks: CIM-MLC [12], PIMCOMP [11], and CIMWise.
+
+across our six benchmarks, CIMWise reduces off-chip DRAM accesses by approximately 48% and on-chip SRAM accesses by 54% compared to CIM-MLC, resulting in a 58% reduction in overall energy consumption and a 19% decrease in latency. When compared to PIMCOMP, CIMWise still lowers both DRAM and SRAM traffic by around 33%, yielding a 34% reduction in energy consumption and an 8% improvement in performance.
+These performance gains stem directly from CIMWise's unified optimization approach, integrating method optimization, tile scheduling, and buffer allocation. For layers with large input-channel dimension, CIMWise dynamically shifts a portion of output-channel parallelism to input channels and allocates additional SRAM banks to the input buffer, thereby reducing both IFM and OFM DRAM accesses and improving SRAM reuse. For layers with small weight matrices but deep output channels, its fine-grained scheduling and optional ping-pong buffering effectively hide weight-update latency, allowing overlap between data loading and computation to enhance overall throughput.
+In contrast, CIM-MLC treats the CIM array as a monolithic unit and does not exploit bank-level parallelism. As a result, when applied to large networks such as BERT, where input feature dimensions vary widely, CIM-MLC cannot leverage weight duplication to its full advantage, and its lack of
+
+fine-grained parallelism control limits overall optimization potential. Therefore, the computational tiles repeatedly read the partial sum from DRAM and write the output from SRAM to DRAM. It results in a huge amount of access to DRAM in Bertlarge1024 and VGG19 network. PIMCOMP offers improved performance over CIM-MLC by supporting weight duplication and adaptive Chin/Chout parallelism. However, it lacks mechanisms for controlling tile execution order and partitioning buffer banks. Consequently, as IC parallelism increases, the pressure on the input buffer also rises, yet PIMCOMP is unable to rebalance SRAM allocations accordingly, thus limiting its energy-efficiency potential.
+VI. CONCLUSION
+Existing CIM compilers primarily focus on hardware parameters, neglecting the diversity of dataflows across different CIM architectures. To address this, we present CIMWise, a unified IREE-based end-to-end CIM compilation framework that integrates operator-level optimization with custom autotuning. CIMWise delivers superior performance over CIMMLC and PIMCOMP across diverse DNNs, validated through actual hardware measurements. Overall, CIMWise provides a practical solution for seamless and efficient DNN deloyment on CIM accelerators.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:52 UTC from IEEE Xplore. Restrictions apply.
+
+REFERENCES
+[1] A. Shafiee, A. Nag, N. Muralimanohar, R. Balasubramonian, J. P. Strachan, M. Hu, R. S. Williams, and V. Srikumar, "Isaac: A convolutional neural network accelerator with in-situ analog arithmetic in crossbars," in 2016 ACM/IEEE 43rd Annual International Symposium on Computer Architecture (ISCA), 2016, pp. 14­26.
+[2] A. Ankit, I. E. Hajj, S. R. Chalamalasetti, G. Ndu, M. Foltin, R. S. Williams, P. Faraboschi, W.-m. W. Hwu, J. P. Strachan, K. Roy, and D. S. Milojicic, "PUMA: A Programmable Ultra-efficient Memristorbased Accelerator for Machine Learning Inference," in Proceedings of the Twenty-Fourth International Conference on Architectural Support for Programming Languages and Operating Systems. Providence RI USA: ACM, Apr. 2019, pp. 715­731. [Online]. Available: https://dl.acm.org/doi/10.1145/3297858.3304049
+[3] A. Ankit, I. E. Hajj, S. R. Chalamalasetti, S. Agarwal, M. Marinella, M. Foltin, J. P. Strachan, D. Milojicic, W.-M. Hwu, and K. Roy, "Panther: A programmable architecture for neural network training harnessing energy-efficient reram," IEEE Trans. Comput., vol. 69, no. 8, p. 1128­1142, Aug. 2020. [Online]. Available: https://doi.org/10.1109/TC.2020.2998456
+[4] X. Qiao, X. Cao, H. Yang, L. Song, and H. Li, "AtomLayer: A Universal ReRAM-Based CNN Accelerator with Atomic Layer Computation," in 2018 55th ACM/ESDA/IEEE Design Automation Conference (DAC). San Francisco, CA: IEEE, Jun. 2018, pp. 1­6. [Online]. Available: https://ieeexplore.ieee.org/document/8465832/
+[5] W. Li, P. Xu, Y. Zhao, H. Li, Y. Xie, and Y. Lin, "Timely: Pushing Data Movements And Interfaces In Pim Accelerators Towards Local And In Time Domain," in 2020 ACM/IEEE 47th Annual International Symposium on Computer Architecture (ISCA), May 2020, pp. 832­845. [Online]. Available: https://ieeexplore.ieee.org/document/9138916
+[6] G. Yuan, P. Behnam, Z. Li, A. Shafiee, S. Lin, X. Ma, H. Liu, X. Qian, M. N. Bojnordi, Y. Wang, and C. Ding, "FORMS: Fine-grained Polarized ReRAM-based In-situ Computation for Mixed-signal DNN Accelerator," in 2021 ACM/IEEE 48th Annual International Symposium on Computer Architecture (ISCA), Jun. 2021, pp. 265­278, iSSN: 2575-713X. [Online]. Available: https://ieeexplore.ieee.org/document/9499856
+[7] P. Chen, M. Wu, Y. Ma, L. Ye, and R. Huang, "Rimac: An arraylevel adc/dac-free reram-based in-memory dnn processor with analog cache and computation," in 2023 28th Asia and South Pacific Design Automation Conference (ASP-DAC), 2023, pp. 1­6.
+[8] M. Le Gallo, R. Khaddam-Aljameh, M. Stanisavljevic, A. Vasilopoulos, B. Kersting, M. Dazzi, G. Karunaratne, M. Bra¨ndli, A. Singh, S. M. Mu¨ller, J. Bu¨chel, X. Timoneda, V. Joshi, M. J. Rasch, U. Egger, A. Garofalo, A. Petropoulos, T. Antonakopoulos, K. Brew, S. Choi, I. Ok, T. Philip, V. Chan, C. Silvestre, I. Ahsan, N. Saulnier, V. Narayanan, P. A. Francese, E. Eleftheriou, and A. Sebastian, "A 64-core mixed-signal in-memory compute chip based on phase-change memory for deep neural network inference," Nature Electronics, vol. 6, no. 9, pp. 680­693, Sep. 2023, publisher: Nature Publishing Group. [Online]. Available: https://www.nature.com/articles/s41928-023-010101
+[9] B. Zhang, S. Yin, M. Kim, J. Saikia, S. Kwon, S. Myung, H. Kim, S. J. Kim, J.-S. Seo, and M. Seok, "PIMCA: A Programmable In-Memory Computing Accelerator for Energy-Efficient DNN Inference," IEEE Journal of Solid-State Circuits, vol. 58, no. 5, pp. 1436­1449, May 2023, conference Name: IEEE Journal of Solid-State Circuits. [Online]. Available: https://ieeexplore.ieee.org/document/9923750
+[10] J. Wang, M. Lou, Z. Yanq, R. Peng, H. Li, W. Dong, H. Lyu, Y. Li, J. Li, H. Yu, J. Yoo, and L. Lin, "A 22nm 29.3tops/w end-to-end cimutilization-aware accelerator with reconfigurable 4d-cim mapping and adaptive feature reuse for diverse cnns and transformers," in 2025 IEEE Custom Integrated Circuits Conference (CICC), 2025, pp. 1­3.
+[11] X. Sun, X. Wang, W. Li, L. Wang, Y. Han, and X. Chen, "PIMCOMP: A Universal Compilation Framework for Crossbar-based PIM DNN Accelerators," in 2023 60th ACM/IEEE Design Automation Conference (DAC). San Francisco, CA, USA: IEEE, Jul. 2023, pp. 1­6. [Online]. Available: https://ieeexplore.ieee.org/document/10247928/
+[12] S. Qu, S. Zhao, B. Li, Y. He, X. Cai, L. Zhang, and Y. Wang, "CIMMLC: A Multi-level Compilation Stack for Computing-In-Memory Accelerators," in Proceedings of the 29th ACM International Conference on Architectural Support for Programming Languages and Operating
+
+Systems, Volume 2. La Jolla CA USA: ACM, Apr. 2024, pp. 185­200. [Online]. Available: https://dl.acm.org/doi/10.1145/3620665.3640359 [13] A. Drebes, L. Chelini, O. Zinenko, A. Cohen, H. Corporaal, T. Grosser, K. Vadivel, and N. Vasilache, "Tc-cim: Empowering tensor comprehensions for computing-in-memory," in IMPACT 2020 workshop (associated with HIPEAC 2020), 2020, informal proceedings. [14] J. Han, X. Fei, Z. Li, and Y. Zhang, "Polyhedral-based compilation framework for in-memory neural network accelerators," J. Emerg. Technol. Comput. Syst., vol. 18, no. 1, Sep. 2021. [Online]. Available: https://doi.org/10.1145/3469847 [15] T. Song, X. Chen, X. Zhang, and Y. Han, "Brahms: Beyond conventional rram-based neural network accelerators using hybrid analog memory system," in 2021 58th ACM/IEEE Design Automation Conference (DAC), 2021, pp. 1033­1038. [16] S. Jung, H. Lee, S. Myung, H. Kim, S. K. Yoon, S.-W. Kwon, Y. Ju, M. Kim, W. Yi, S. Han, B. Kwon, B. Seo, K. Lee, G.-H. Koh, K. Lee, Y. Song, C. Choi, D. Ham, and S. J. Kim, "A crossbar array of magnetoresistive memory devices for in-memory computing," Nature, vol. 601, no. 7892, pp. 211­216, Jan. 2022. [17] T. Chen, T. Moreau, Z. Jiang, H. Shen, E. Q. Yan, L. Wang, Y. Hu, L. Ceze, C. Guestrin, and A. Krishnamurthy, "TVM: end-to-end optimization stack for deep learning," CoRR, vol. abs/1802.04799, 2018. [Online]. Available: http://arxiv.org/abs/1802.04799 [18] The IREE Authors, "IREE," Sep. 2019. [Online]. Available: https://github.com/iree-org/iree [19] J. Devlin, M. Chang, K. Lee, and K. Toutanova, "BERT: pre-training of deep bidirectional transformers for language understanding," CoRR, vol. abs/1810.04805, 2018. [Online]. Available: http://arxiv.org/abs/1810.04805 [20] K. He, X. Zhang, S. Ren, and J. Sun, "Deep residual learning for image recognition," in 2016 IEEE Conference on Computer Vision and Pattern Recognition (CVPR), 2016, pp. 770­778. [21] K. Simonyan and A. Zisserman, "Very deep convolutional networks for large-scale image recognition," CoRR, vol. abs/1409.1556, 2014. [Online]. Available: https://api.semanticscholar.org/CorpusID:14124313 [22] W. A. Wulf and S. A. McKee, "Hitting the memory wall: implications of the obvious," SIGARCH Comput. Archit. News, vol. 23, no. 1, p. 20­24, Mar. 1995. [Online]. Available: https://doi.org/10.1145/216585.216588 [23] C. Lattner, J. A. Pienaar, M. Amini, U. Bondhugula, R. Riddle, A. Cohen, T. Shpeisman, A. Davis, N. Vasilache, and O. Zinenko, "MLIR: A compiler infrastructure for the end of moore's law," CoRR, vol. abs/2002.11054, 2020. [Online]. Available: https://arxiv.org/abs/2002.11054 [24] M. Le Gallo, R. Khaddam-Aljameh, M. Stanisavljevic, A. Vasilopoulos, B. Kersting, M. Dazzi, G. Karunaratne, M. Bra¨ndli, A. Singh, S. M. Mu¨ller, J. Bu¨chel, X. Timoneda, V. Joshi, M. J. Rasch, U. Egger, A. Garofalo, A. Petropoulos, T. Antonakopoulos, K. Brew, S. Choi, I. Ok, T. Philip, V. Chan, C. Silvestre, I. Ahsan, N. Saulnier, V. Narayanan, P. A. Francese, E. Eleftheriou, and A. Sebastian, "A 64-core mixed-signal in-memory compute chip based on phase-change memory for deep neural network inference," Nature Electronics, vol. 6, no. 9, p. 680­693, Aug. 2023. [Online]. Available: http://dx.doi.org/10.1038/s41928-023-01010-1 [25] H. Kwon, P. Chatarasi, M. Pellauer, A. Parashar, V. Sarkar, and T. Krishna, "Understanding Reuse, Performance, and Hardware Cost of DNN Dataflows: A Data-Centric Approach Using MAESTRO," May 2020, arXiv:1805.02566 [cs]. [Online]. Available: http://arxiv.org/abs/1805.02566 [26] A. A. Khan, H. Farzaneh, K. F. A. Friebel, C. Fournier, L. Chelini, and J. Castrillon, "CINM (Cinnamon): A Compilation Infrastructure for Heterogeneous Compute In-Memory and Compute Near-Memory Paradigms," May 2024, arXiv:2301.07486 [cs]. [Online]. Available: http://arxiv.org/abs/2301.07486
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:52 UTC from IEEE Xplore. Restrictions apply.
+
+

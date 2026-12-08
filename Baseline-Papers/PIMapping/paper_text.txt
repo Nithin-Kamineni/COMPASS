@@ -1,0 +1,1268 @@
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 6, JUNE 2026
+
+2569
+
+PIMapping: A Tile-Level Dataflow Optimization Framework for PIM Architecture
+Ziqian Zhu , Yifei Zhou , Jinsen Zhu , Yuxuan Wang , and Hongbing Pan
+
+Abstract-- Process-in-memory (PIM) accelerators demonstrate outstanding performance in accelerating matrix-vector multiplication (MVM) tasks in neural networks. To achieve better acceleration performance, extensive research has focused on the design of hierarchical tile-based PIM architectures, presenting challenges for the hardware deployment of algorithms. Multilayer parallelism in tile-based architectures requires the support of dataflow optimization techniques. However, existing research primarily performs dataflow analysis using computational models and performance metrics that are not suitable for tile-level dataflows. In this article, we propose an analytical framework, PIMapping, for tile-based PIM architectures that supports multilayer parallelism mapping and tile-level dataflow optimization. In this work, we first establish a general dataflow representation for tile-level dataflow, which serves as an intermediate representation (IR) for multilayer DNN mapping and scheduling tasks at the tile level. Next, based on the proposed representation, we introduce a data proximity-based mapping method aimed at minimizing the intertile communication overhead. Furthermore, we propose a congestion-aware scheduling algorithm to minimize intertile communication conflicts. Experimental case studies are conducted to map common DNN algorithms onto different PIM architectures. The results demonstrate significant improvements over the state-of-the-art mapping framework in terms of communication latency, required intertile bandwidth, and pipeline efficiency.
+Index Terms-- Dataflow analysis, design space exploration (DSE), multilayer parallelism, neural network mapping, process in memory (PIM).
+I. INTRODUCTION
+THE emerging process-in-memory (PIM) architectures alleviate memory bandwidth and power consumption bottlenecks through in situ computation, enabling significant
+benefits for compute-intensive tasks such as DNNs [1]. PIM
+architectures have evolved through device array [2], microar-
+chitecture [3], and processor-level [4] developments, forming a hierarchical system architecture. Currently, mainstream PIM architectures are transitioning from PE-based architectures with a single tile core to tile-based architectures consist-
+ing of multiple tile cores interconnected on-chip [5]. This shift leads to a broader and more complex design space
+Received 3 March 2025; revised 14 August 2025; accepted 11 October 2025. Date of publication 14 October 2025; date of current version 21 May 2026. This work was supported in part by the Key Research and Development Program of Jiangsu Province under Grant BE2023019-1. This article was recommended by Associate Editor P. Panda. (Corresponding authors: Yuxuan Wang; Hongbing Pan.)
+Ziqian Zhu, Yifei Zhou, and Jinsen Zhu are with the Nanjing University, Nanjing 210023, China (e-mail: zzqee@smail.nju.edu.cn; njuzyf@smail.nju.edu.cn; zhujinsen@smail.nju.edu.cn).
+Yuxuan Wang and Hongbing Pan are with the National Key Laboratory of Transient Impact, Nanjing University, Nanjing 210023, China (e-mail: wangyuxuan@nju. edu.cn; phb@nju.edu.cn).
+Digital Object Identifier 10.1109/TCAD.2025.3621513
+
+exploration (DSE) and optimization space, highlighting the need for analysis and optimization tools for tile-level algorithm mapping tasks.
+Dataflow analysis is one of the key methods for algorithm mapping and performance optimization. By treating the weights of the DNN as nodes and the data dependencies as edges, the algorithm's hardware mapping task can be viewed as a mapping problem from the algorithm dataflow graph (DFG) to the hardware topology, with its analysis and optimization based on the modeling of a weighted DFG. However, while this method is widely applied in various optimization frameworks [6], [7], [8], [9], [10], [11], [12], [13], [14], [15], [16], [17], [18], [19], [20], [21], [22], [23], [24], the evolution of PIM architectures also presents challenges for dataflow analysis and optimization tasks.
+First, existing methods still lack the capability to model tile-level dataflow characteristics. Due to the limitations of computational resources on a single tile, DNN operators need to be mapped across multiple tiles, resulting in intertile data dependencies. The communication latency between these intertiles often becomes a critical performance bottleneck [25], [26], which is often overlooked in PE-level dataflow analysis works [7], [8], [9], [10], [11]. Some state-of-the-art analysis frameworks [6], [13], [17] analyze tile-level dataflow based on assumptions such as uniform dataflow, direct communication pairs, and ideal communication bandwidth. However, these assumptions overly simplify the dataflow characteristics, making it impossible to accurately quantify and model tile-level dataflow. As a result, the performance analysis and optimization capabilities of these frameworks are limited, and they even fail to capture tile-level performance bottlenecks. Therefore, there is a need to propose a dataflow representation method that can accurately model and optimize PIM computational dataflow in both the spatial and temporal domains.
+Second, the absence of the general dataflow representation makes it difficult to achieve microarchitecture-independent optimization. Existing state-of-the-art optimization frameworks [15], [16], [18] often rely on specific microarchitectural parameters or customized ISAs to evaluate the performance of the mapping results. These optimizations, which are tightly coupled with microarchitectural details and do not effectively utilize dataflow information during the optimization process, make it challenging to generalize the optimization methods, leading to increased complexity and inefficiency in the optimization problem. To achieve microarchitecture-independent optimization, methods based on top-level dataflow characteristics, such as identifying and optimizing communication congestion [26], must be implemented.
+
+1937-4151 © 2025 IEEE. All rights reserved, including rights for text and data mining, and training of artificial intelligence and similar technologies. Personal use is permitted, but republication/redistribution requires IEEE permission. See https://www.ieee.org/publications/rights/index.html for more information.
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+2570
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 6, JUNE 2026
+
+Fig. 1. Tile-based PIM architecture and multilayer parallelism deployment task.
+
+In this article, we present PIMapping, a tile-level dataflow optimization framework designed to establish a general dataflow representation and optimize the deployment of multilayer parallelism for computational tasks in tile-based PIM architectures, as illustrated in Fig. 1. The framework provides a comprehensive dataflow analysis and DNN mapping process. Leveraging the characteristics of algorithmic dataflows and PIM architectures, we propose a high-level analysis and optimization approach for mapping algorithm dataflows to hardware computation resources and interconnection topologies. Our framework makes the following contributions.
+1) A dataflow representation for tile-based PIM architectures is proposed. The representation, which spans analysis granularity from the PIM crossbar to the chip, is augmented by methods for static mapping and dynamic computation graph representation and transformation. Using this representation, we provide a complete end-to-end analysis and optimization solution for algorithm mapping tasks across various PIM architectures.
+2) A data proximity-based mapping method is proposed. We introduce a phased, hierarchical mapping algorithm that enables node matching and mapping based on data relationships between the DFG of any algorithm and the connection graph of PIM hardware, aiming to minimize intertile communication overhead.
+3) A congestion-aware dataflow scheduling algorithm is proposed. We introduce a communication congestion metric based on the characteristics of PIM computation pipelines and transform the scheduling problem into a weighted shortest path problem, followed by the corresponding optimization algorithm. Combining all optimization methods, the resulting tile-level DNN mapping and dataflow scheduling scheme provides more favorable conditions for microarchitecture-level optimization.
+4) Experimental results show that PIMapping achieves significant improvements across various neural network architectures compared to the state-of-the-art framework, MNSIM2.0. For the selected workloads, the average latency is reduced by 57.5%, and throughput is accelerated by a factor of 3.17.
+
+Fig. 2. Exploration space of dataflow analysis methods. (a) Original DNN dataflow versus crossbar- and tile-level dataflow. The characteristics of dataflow vary significantly across these levels. (b) Naive uniform model versus DFG-based model. The uniform model failed to construct accurate data dependencies, leading to suboptimal mapping and scheduling decisions. (c) Microarchitectural optimization versus dataflow-based optimization. Overall performance improvements are achieved by co-optimizing hardware and dataflow efficiency.
+The remainder of this article is organized as follows. Section II explains the background and motivation for this work. Section III introduces the overview of our tile-level dataflow analysis and optimization framework. Section IV presents the phased dataflow representations for analysis and optimization. Section V provides the detailed explanations of the proposed mapping and scheduling techniques. Experimental results are presented in Section VI, and the conclusion is drawn in Section VII.
+II. BACKGROUND AND MOTIVATION
+In this section, we first introduce the general tile-based PIM architecture template and conclude their dataflow characteristics. Then, with the survey on the tile-level dataflow representations and corresponding mapping and scheduling strategy, we demonstrate the motivation of this article.
+A. Dataflow of Tile-Based PIM Architecture
+Tile-based PIM architectures are organized in a hierarchical manner. The basic computing elements are various volatile or nonvolatile memory devices [27]; the PIM computing macro consists of one or more device arrays, peripheral circuitry, auxiliary digital logic, and buffers. One or several PIM computing macros make up a PIM tile, which is the basic component capable of the deployment of DNN algorithms [28], [29]. To support on-chip execution efficiency and scalability, several tiles are connected via interconnection modules such as network-on-chip (NoC) [18], [30]. Tile-based PIM architecture template can be generalized in the manner above. When mapping DNN to such architectures, the on-chip dataflow characteristics, as shown in Fig. 2(a), are as follows.
+1) Hardware Featured Dependency: To fit the shape of the PIM device arrays, matrix-vector multiplication (MVM)
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+ZHU et al.: PIMapping: A TILE-LEVEL DATAFLOW OPTIMIZATION FRAMEWORK FOR PIM ARCHITECTURE
+
+2571
+
+operators must be decomposed into smaller components. Factors such as computational optimization strategies and data precision can also lead to changes in data dependency patterns. As a result, data dependency will follow the actual DNN deployment. 2) Spatiotemporal Transformation: Spatially, the partitioned MVM operators are deployed on tiles that have fixed interconnection resources, so the intertile communication paths should follow the hardware constraints. Temporally, the computation tasks are activated by the execution model. Only a subset of computation and communication tasks will be executed in one computation stage. 3) Imbalanced Interconnection Efficiency: The communication efficiency of interconnection resources is imbalanced at different levels of the PIM architecture. Communication within a tile is more efficient than communication between cores due to the more abundant interconnection resources and higher locality. Moreover, undetermined communication latency is one of the key differences between tile-based architectures and PE-level architectures. These new characteristics have brought challenges for the tile-level DNN dataflow analysis and optimization: 1) tile-level dataflow representation and 2) optimization methodologies, mainly involving mapping MVM operators to hardware and scheduling intertile communication path. The rest of this section will explain these aspects.
+B. Tile-Level Dataflow Representation
+Dataflow representation takes advantage of key attributes in algorithms and hardware to model the computation process. Timeloop [9], MAESTRO [19], [20], and TENET [21] capture attributes of computation, data, and their interrelationships, respectively. Based on dataflow representations, performance metrics such as data reuse [7], resource utilization [8], and scheduling efficiency [12] can be optimized. Although these methods provide thorough modeling of computations at the PE level, they primarily focus on intratile optimization and lack representation of tile-level dataflows. Additionally, these methods tend to describe systolic array-based computational pipelines, which are not well-suited for NoC-based tile-level architectures, where communication latency can account for up to 90% of the end-to-end delay [31].
+Tile-level DSE frameworks consider tile-level attributes, including intertile communication modeling [13], congestion analysis [25], and optimization [14]. To quantify these metrics, these frameworks make certain assumptions about tile-level dataflows. MNSIM2.0 [6] assumes that the data are evenly distributed between input and output nodes. PIMCOMP [15] and CIM-MLC [16] assume a fixed routing algorithm for all intertile communication. AERO [17] assumes a hop-relevant latency estimation method. These heuristic modeling approaches overly simplify the actual dataflow patterns, resulting in inaccurate quantification results and failing to leverage the information provided by dataflow representations, as exemplified in Fig. 2(b).
+
+In this article, we propose a tile-level dataflow representation that accurately captures both data dependencies and the physical attributes based on the target tile-based PIM hardware.
+C. Tile-Level Dataflow Optimization Strategy
+The goal of dataflow optimization strategy is to minimize the execution latency while maximizing the hardware resource utilization. Two stages are involved in the optimization process: physical mapping and data path routing. End-to-end heuristic approaches are widely adopted in the tile-level DSE frameworks to generate the optimal result [17], [22], [23], [24]. While suitable algorithms [32], [33] and supporting libraries [34] are adopted to simplify the optimization process, the useful optimization information contained in the dataflow is overlooked, which increases the complexity of the optimization task.
+Tile-level dataflow optimization mainly aims to reduce the intertile communication latency. Detailed and architecturedependent models are used to evaluate each candidate result. For example, PUMA [18] developed in-house compilation optimization tools, whereas ISAAC [35] relies on manual scheduling for optimization. These approaches rely on the specific hardware architecture and run-time statistics to determine a better result. However, evaluation methods that rely on specific microarchitectural parameters lack generality. Since computational behavior can be automatically driven by data dependencies, performance metrics can be directly obtained from dataflow analysis, leading to a more generalized analysis approach.
+In this article, we propose dataflow-based mapping and scheduling methodologies. The hierarchy of architecture- and dataflow-based optimization methods is shown in Fig. 2(c). Our approach aims to reduce the communication latency from high-level metrics that can be inferred from the dataflow, leaving the optimization of atomic communication behaviors to the microarchitecture level.
+III. PIMAPPING OVERVIEW
+PIMapping is an automated framework that generates cross-layer deployment solutions from ONNX-based DNN models and hardware specifications, as shown in Fig. 3. Implemented as a C++/Python hybrid system bridged by Pybind11, the framework leverages ONNX [36] for DNN parsing and Boost Graph Library (BGL) [37] for graph operations. Custom C++ classes are used to abstract the algorithm and hardware architecture, maintaining the properties of the tile-level dataflow representation mentioned in Section IV. Its workflow comprises three key phases: 1) progressively generating deployment notations for memristor crossbar mapping, tile-level allocation, and intertile scheduling through execution modeling and algorithmic optimization; 2) constructing dataflow models under full on-chip intermediate data transfer assumption via input feature map partitioning; and 3) evaluating performance metrics using backend analysis tools. The framework is designed to be extensible, allowing for the integration of new optimization algorithms and hardware models.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+2572
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 6, JUNE 2026
+
+Fig. 3. PIMapping overview.
+IV. TILE-LEVEL DATAFLOW REPRESENTATION
+PIMapping defines the dataflow representations at each analysis stage, inferred from the state of operator mapping, sequentially generating crossbar-level virtual dataflow (Section IV-A), tile-level virtual dataflow (Section IV-B), tilelevel physical nodes (Section IV-C), and tile-level physical edges (Section IV-D) to construct the corresponding DFG. Finally, we discuss the expressiveness of the framework (Section IV-E). The properties required for dataflow representation at each stage are generated based on input properties and the corresponding analysis or optimization targets.
+
+A. Crossbar-Level Virtual DFG
+
+Crossbar-level virtual DFG (C-VDFG) describes the data dependencies between operators after decomposition, as MVM kernels in the original DNN model should be split to accommodate the size of the PIM array. Two types of data dependencies are generated in this stage: intralayer accumulation and interlayer propagation, corresponding to operators split along the input and output dimensions, respectively. The notation of C-VDFG is represented as follows.
+Definition 1 (C-VDFG): Let Xbar denote the set of crossbars and Op represent the set of DNN operators. Using  as mapping operation, the node assignment ACN of C-VDFG CG(NC , EC ) is defined as follows:
+
+ACN Opi := Xi  Xbar|Opi  Xi .
+
+(1)
+
+Using  to represent data dependencies, the edge assignment ACE is defined as follows:
+ACE Opi  Op j
+:= xi , x j xi  ACN Opi , x j  ACN Op j . (2)
+
+Using Dep(·) to denote the complete set of dependency relations within the given set, the C-VDFG CG(NC , EC ) is defined as follows:
+
+CG(NC , EC ) := ACN (Op), ACE (Dep(Op)) .
+
+(3)
+
+Operator instance Opi is assigned to a crossbar set Xi . The number of crossbars needed for the operator deployment is HOp/WLXbar×WOp/BLXbar, where HOp and XOp represent
+
+the dimensions of the operator after being unfolded into an
+equivalent matrix and WLXbar and BLXbar represent the size of the crossbar. If tensor-level optimization is applied to
+operator decomposition, as mentioned in [7], denominators in the equation above are replaced by min(SizeXbar, Sizetensor), which represents the dimension constraints of the crossbar and
+the decomposed tensor operators, respectively. Then, NC = ACN (Op) = Xi serves as the nodes of the C-VDFG, and the properties of C-VDFG node (C-Node) are as follows:
+
+niC := (Li , Ifmi , Ofmi , Cii , Coi )
+
+(4)
+
+where Li refers to the layer in the DNN model where the node is located, I/Ofmi refers to the input/output data volume of the node, and Cii and Coi refer to the input/output channel indices in the original DNN operator to which the node belongs. Edges EC of the C-VDFG (C-Edge) can be constructed based on node properties and data dependencies of the DNN model, defined as follows:
+
+eCi (si , ti ) := Typei , Ci , Datai .
+
+(5)
+
+Properties for eCi are defined as follows:
+
+Typei =
+
+Psum, Prop,
+
+L si = L ti L si  L ti
+
+(6)
+
+Ci = Csi  Cti =
+
+Cosi  Coti , Cosi  Citi ,
+
+Typei = Psum Typei = Prop
+
+(7)
+
+Datai
+
+=
+
+Ofmsi
+
+×
+
+num(Ci ) num Cosi
+
+(8)
+
+where Typei determines the channel intersection Ci = Csi Cti and Datai is then derived based on the percentage of dependent
+
+data relative to Ofmi .
+
+In C-VDFG, intralayer partial sum accumulation Psum is
+
+the data dependency newly introduced when the operator
+
+is split along the input channel dimension across different
+
+crossbars, while interlayer result propagation Prop is a natural
+
+deduction from the DNN computation graph dependencies.
+
+The change from Fig. 4(a) and (b) illustrates this process. DNN
+
+operators A and B are mapped onto four and six crossbars,
+
+respectively. Each operator generates two sets of independent
+
+accumulation dependencies as a result of partitioning along
+
+the output channel dimension, and Ofm is transferred solely
+
+based on the node-level data dependencies.
+
+B. Tile-Level Virtual DFG
+
+Tile-level virtual DFG (T-VDFG) describes the data dependencies between subsets of C-Nodes, with each subset being mapped to a different tile. "Virtual" indicates that operators are only merged into tile-level nodes, but the physical location of the tile has not been determined. Notation of T-VDFG is represented as follows.
+Definition 2 (T-VDFG): Similar to the notation of CVDFG, given a CG(NC , EC ) and under the constraint of the crossbar number NumXbar within a tile, T-VDFG TG(NT , ET ) assignments are defined as follows:
+
+ATN NCi
+
+:=
+
+n
+
+j T
+
+ NT
+
+NCi
+
+ nTj
+
+(9)
+
+ATE eCi
+
+:=
+
+ACT (si ), ACT (ti )
+
+=
+
+niT
+
+,
+
+n
+
+j T
+
+.
+
+(10)
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+ZHU et al.: PIMapping: A TILE-LEVEL DATAFLOW OPTIMIZATION FRAMEWORK FOR PIM ARCHITECTURE
+
+2573
+
+Fig. 4. Tile-level dataflow representation. (a) Original DNN model. (b) C-VDFG. (c) T-VDFG. (d) Hardware connectivity graph. (e) Dynamic hardware connectivity graph.
+
+T-VDFG TG(NT , ET ) is defined as follows:
+
+TG(NT , ET ) := ATN (NC ), ATE (EC )
+
+(11)
+
+where ATN maps the set of CG nodes onto TG nodes, with each TG node corresponding to a tile with an undetermined physical location. No more than NumXbar C-Nodes can be merged into a single node in T-VDFG, from which tile-level data dependencies can be deduced. Properties of the T-VDFG node (T -Node) are as follows:
+
+niT := NCi , TAttri
+
+(12)
+
+where NCi is a subset of C-Nodes, consisting of elements
+
+satisfying
+
+nC
+
+
+
+NCi , AT (nC )
+
+=
+
+n
+
+i T
+
+.
+
+TAttri
+
+is
+
+the
+
+tile-level
+
+attribute set derived from NCi by merging nodes belonging to
+
+the same DNN operator into a new node while keeping unre-
+
+lated nodes unchanged. Edges in the T-VDFG (T -Edge) can
+
+then be formulated as follows, with notations and deduction
+
+methods similar to those in the C-VDFG, but incorporating tile-level dataflow properties:
+
+eiT (si , ti ) := Typei , Datai .
+
+(13)
+
+Compared with the C-Edge, a T -Edge eT (nsT , ntT ) describes
+
+the total communication data volume Datai for elements in
+
+C -Edges
+
+set
+
+{eC (nCs , nCt )
+
+
+
+EC | AT (nCs )
+
+=
+
+nsT
+
+,
+
+AT
+
+(n
+
+t C
+
+)
+
+=
+
+ntT }, and other detailed properties are filtered at this stage.
+
+An example is shown in Fig. 4(b) and (c). The C-Nodes of
+
+DNN operators A and B are merged into two T -Nodes. Only
+
+intertile data dependencies are preserved and become the new
+
+T -Edges, with the data volume being the superposition of the
+
+fused C-Edges.
+
+C. Hardware Connectivity Graph
+Hardware connectivity graph (HCG) describes the physical deployment of T-VDFG. Nodes are mapped onto the actual
+
+tiles, and data dependencies are implemented through hard-
+ware communication resources such as the NoC topology.
+Notably, in addition to the source and destination nodes, each
+data dependency path may also include relay nodes. Notation
+of HCG is represented as follows. Definition 3 (HCG): The topology of HCG HG(NH , EH )
+is defined by the given hardware template {Tile, Comm}. Using path = {tile1, tile2, . . . , tilen}, where tilei  Tile and pathi = (tilei , tilei+1)  Comm to denote physical path for data transmission, HCG HG(NH , EH ) assignments are defined as follows:
+
+A
+
+N H
+
+niT
+
+:=
+
+n
+
+j H
+
+ Tile
+
+niT
+
+
+
+niH
+
+(14)
+
+A
+
+E H
+
+eiT
+
+:=
+
+pathi  Path|Path  Comm .
+
+(15)
+
+HCG HG(NH , EH ) is defined as follows:
+
+HG(NH , EH ) =
+
+A
+
+N H
+
+(
+
+NT
+
+),
+
+A
+
+E H
+
+(
+
+E
+
+T
+
+)
+
+.
+
+(16)
+
+Node
+
+assignment
+
+A
+
+N H
+
+maps
+
+virtual
+
+node
+
+in
+
+TG
+
+onto
+
+HG.
+
+The physical location of virtual tiles is determined by this
+
+assignment.
+
+Edge
+
+assignment
+
+A
+
+E H
+
+initializes
+
+physical
+
+paths
+
+by
+
+default routing strategy such as XY routing [38]. The HCG
+
+node (H -Node) and edge (H -Edge) properties are defined as
+
+follows:
+
+n
+
+i H
+
+:=
+
+Tilei , niT , Ofmi
+
+(17)
+
+eiH (si , ti ) := (Pathi , Datai )
+
+(18)
+
+where Tilei , si , and ti are physical tiles on the given PIM architecture, with their locations determined by indices. niT is the virtual tile mapped onto Tilei , corresponding to niH . Ofmi is the property derived from mapped T -Nodes niT . Pathi is a subset of physical paths that pass through the on-chip interconnect resources eiH (si , ti ). Elements of the Pathi satisfy that {pathi  Pathi |eiH (si , ti )  Comm  eiH (si , ti )  pathi }.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+2574
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 6, JUNE 2026
+
+Datai represents the data volume of eiH , each edge assignment
+
+A
+
+E H
+
+(eiT
+
+(si
+
+,
+
+ti
+
+))
+
+onto
+
+eiH
+
+will
+
+increase
+
+eiH
+
+· Datai
+
+by
+
+Ofmsi .
+
+The process of HCG mapping determines the physical
+
+location of each virtual node on the hardware; virtual edges
+
+are also mapped onto interconnection resources. Relay nodes
+
+resulting from interconnect resource limitations and contention
+
+for interconnect resources introduce additional communication
+
+overhead. An example is shown in Fig. 4(d). Tile4 serves as
+
+physical node of virtual node vtile2 and via tile of Tile2 and
+
+Tile3. The additional data volume D introduced by relay
+
+nodes is combined with the original data dependency D
+
+between Tile2 and Tile4, resulting in a total communication
+
+data volume of 2-D on this edge. In a data-driven execution
+
+model [24], [39], this can lead to potential contention for
+
+interconnect resources. The analysis and optimization of this
+
+scenario are discussed in Section V-B.
+
+D. Dynamic Hardware Connectivity Graph
+Dynamic hardware connectivity graph (DHCG) describes the active computation tiles and communication paths in the current stage of computation pipeline. Clearly, each DHCG is a subset of the HCG and serves as the basic unit for congestion analysis. DHCG filters out elements unrelated to the current computation, helping to reduce the complexity of the optimization algorithm. Notation of DHCG is represented as follows.
+Definition 4 (DHCG): A DHCG DG(ND, ED) is a subset of HCG HG(NH , EH ), with the same notation as HG. DHCG is a temporal partitioning of HCG based on the computational model, with each part representing a pipeline stage of the hardware computation flow, containing all tiles and data paths executing computations in parallel at that stage. The deduction process of the DHCG is shown as follows.
+Given a DNN algorithm, the data dependencies between the DNN operator sets Op can be expressed as follows:
+
+Dep(Op) = Opi , Op j Opi  Op j .
+
+(19)
+
+A typical DNN structure can be described by a directed acyclic graph (DAG), with the partial order of its Op determined by topological sorting based on Dep(Op). The segmentation of the computation pipeline can be achieved by partitioning the set of linearized nodes with a sequence defined by the topological order, subject to the following rules:
+
+SeqOp = Op1, . . . , Opn|Opi  Op j  i < j
+
+(20)
+
+SegOp = S1, S2, . . . , Sk|
+
+Si = Opmi , Opmi+1 , . . . , Opmi +pi
+
+(21)
+
+  i
+
+=
+
+j,
+
+Si  S j = 
+
+
+
+Constr =
+
+k
+i =1
+
+Si
+
+=
+
+Op
+
+(22)
+
+ 
+
+Opi
+
+,
+
+Op
+
+j
+
+
+
+Si
+
+
+
+Opi
+
+
+
+Op j
+
+where SeqOp represents the linearized Op sequence, SegOp represents the global segmentation of Op, and Si denotes a segment of the Op. The meanings of Constr are as follows:
+1) each operator can be assigned to only one segment; 2) the
+complete set SegOp must include all operators in the DNN;
+
+and 3) operators within the same segment do not require nonoverlapping execution times.
+Data dependencies between nodes in the C-VDFG, T-VDFG, and HCG are naturally deduced from the corresponding assignment operations. Since the operator information of each computation node is retained during the deduction process, the complete set of H -Nodes NH can still be partitioned into different computation pipeline stages SHi in SegHCG based on their correspondence with SegCG, with data volume, communication paths, and other properties preserved. In summary, the DHCG node (D-Node) and edge (D-Edge) assignment can be expressed as follows:
+
+A
+
+H D
+
+niH
+
+:=
+
+n
+
+j D
+
+ DG
+
+niH
+
+
+
+n
+
+j D
+
+(23)
+
+A
+
+E D
+
+eiT
+
+=
+
+A
+
+E H
+
+eiT
+
+(24)
+
+where all nodes n H belonging to SHi are assigned to a DHCG DG, and the HCGs are then decomposed into multiple
+
+DHCGs, each corresponding to a computation pipeline stage
+
+defined by SHi  SHi+1. Each ND set is composed of elements
+
+from two consecutive segments mentioned earlier, with ED
+
+deduced by Dep of them. Besides, edge assignment AED is
+
+identical
+
+to
+
+assignment
+
+A
+
+E H
+
+in
+
+HCG.
+
+Notice
+
+that
+
+heuristic
+
+dataflow descriptions such as layer sequential (LS) [40] and
+
+layer pipeline (LP) [22], [39] are merely special cases of
+
+topological segmentation and can therefore be represented
+
+by the method described above. An example is shown in
+
+Fig. 4(e), where the DHCG segmentation simply divides the
+
+computation pipeline in an LS manner.
+
+E. Expressiveness of Computation Optimization Techniques
+Common computation optimization techniques induce structural or quantitative transformations in target dataflows. This section systematically elaborates formal dataflow representation schemes for these optimization strategies.
+1) Weight Replication: This technique involves duplicating weights across different crossbars to reduce computation latency and improve throughput. PIMapping models the dataflow as multiple independent parallel C-Node streams. When the weight replication factor is N , the input/output feature map volume per node group reduces to 1/N of the original one. For interlayer dependencies with replication factors (M, N ), the output groups are routed to the input groups by feature map dependencies.
+2) Zero-Value Skipping: This strategy skips computations involving zero values, effectively reducing the number of operations and improving efficiency. PIMapping models such scenarios by quantifying the computation reduction ratio and adjusting the data volume of corresponding CEdges, leveraging this information for optimization automatically.
+3) Operation Unit (OU)-Based Computation: This approach focuses on optimizing the granularity of crossbars, allowing more accurate and efficient data processing. PIMapping models this by configuring the size of C-Node to OU dimensions while scaling the number of OUs per crossbar. Additional sequential
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+ZHU et al.: PIMapping: A TILE-LEVEL DATAFLOW OPTIMIZATION FRAMEWORK FOR PIM ARCHITECTURE
+
+2575
+
+Fig. 5. Physical mapping flow. (a) Crossbar-level node decomposition. (b) Tile-level node clustering. (c) Physical node placement.
+
+information of OUs on the same crossbar is recorded for the performance model.
+V. ANALYSIS AND OPTIMIZATION FLOW
+In this section, we first apply representations and assignment functions to transform the original DNN dataflow into the HCG, performing physical mapping in this stage. Then, based on the physical mapping results, congestion analysis and optimization using DHCG are performed to determine the physical path for each intertile communication task. Finally, the optimized result is generated after the above two steps.
+A. Data Proximity-Based Physical Mapping
+In this stage, the MVM operators in the DNN are mapped onto the tiles of the PIM architecture with the objective of: 1) minimizing intertile communication data volume and 2) achieving the shortest data communication path. We extract the DFG of MVM operators in the DNN as the starting point for analysis, which can be obtained by merging non-MVM nodes such as element-wise operations in the original network--a process widely studied in existing research [17], [41] and therefore not elaborated here. The main steps of the physical mapping are as follows.
+1) Crossbar-Level Node Decomposition: This step implements C-VDFG generation, resulting in a set of nodes deployable on crossbar, as shown in Fig. 5(a). As mentioned in Section IV-A, all MVM operators can be partitioned along the dimensions of parallel channels (output channels) and partial sums (other dimensions), corresponding to the number of bit lines (BLs) and word lines (WLs) of the PIM crossbar, respectively. Consequently, each node receives up to WL data inputs per computation and generates either partial sums or final results across up to BL channels, depending on whether the kernel size exceeds the crossbar's WL/BL capacity. The data volume received and produced by each node is proportional to the ratio of its mapped input/output channels to the total input/output channels of the whole operator. Data transmission between nodes is determined by dependency
+
+type and the channel matching between source and destination nodes. Quantified data dependencies between crossbar-level nodes form the basis for tile-level node clustering metrics.
+2) Tile-Level Node Clustering: This step implements T-VDFG generation, resulting in a set of tile-level virtual nodes. As shown in Fig. 5(b), crossbar-level dataflow is analyzed and merged into tile-level dataflow based on two principles: 1) data dependency-driven: crossbars with tight data dependencies, evidenced by high input/output reuse rates and elevated connection strength metrics, are preferentially mapped to identical tiles and 2) minimizing intertile communication: as mentioned in Section IV-B, data required and produced by each tile are the aggregate of the data corresponding to all crossbars. This principle serves to produce an optimized aggregate set. Regularity ensures that clustering generates minimal redundant data, while uniformity ensures that the load on each tile is as balanced as possible.
+3) Physical Node Placement: This step implements HCG generation, producing a physical mapping result; an example is shown in Fig. 5(c). Similar to tile-level node clustering, the physical node placement still follows the data dependencydriven principle. The order of node mapping is consistent with their computation order. Tiles still exist partial sum data dependencies should be placed adjacently in sequence, followed by the placement of their subsequent data nodes in close proximity, and so on. This approach is similar to atom-engine mapping in [23] but is achieved directly through the proximity principle of tightly coupled dataflow.
+Algorithm 1 demonstrates the physical mapping process. C-VDFG assignment decomposes operators under the constraint of hardware, input/output feature map, expressed as   Vifm +   Vofm, where Vofm is derived from the   Ointer +   Ointra. The coefficients , ,  , , , and  are determined through architectural generating C-VDFG CG (line 1). Leveraging system-level data dependencies, we define the intensity map metric within the following solution space, formalized as   Intra -   Inter, where Intra quantifies the benefits of intratile data reuse and Inter captures the additional communication overhead induced by intertile transfers. Furthermore,
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+2576
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 6, JUNE 2026
+
+Algorithm 1 Data Proximity-Based Mapping Algorithm
+
+Require: NN DFG: D F G = G(O p, E)
+
+Hardware: H W = {T iles, Comm}
+
+Ensure: HCG H G(NH , EH ) = Mapping(D F G, H W )
+
+// create C-VDFG 1: C G(NC , EC ) = ( ACN (D F G), ACE (Dep(D F G)))
+// init intensity map and group connection heap
+
+2: I Map, I H eap = {} 3: for (NCi , NCj )  EC do 4: I ntensi t y(i, j ) = ComputeIntensity(NCi , NCj ) 5: I Map[(i, j)] = I ntensit y(i, j)
+6: I H eap(NCi ) + = I ntensi t y(i, j ) 7: end for
+
+8: while not_empty(I H eap) do
+9: NCi = pop(I H eap) 10: Cur Gr p = {NCi } 11: Cur N eigh = Neighbor(NCi ) 12: while Cur Gr p.si ze < T iles.xbar num do
+
+13:
+
+ExpandGroup(Cur Gr p, Cur N eigh, I Map)
+
+14: end while 15: NT .append( ATN (Cur Gr p)) // create T-Nodes 16: end while 17: ET = ATE (EC )// create T-Edges
+// Discrete spectral embedding
+
+18: A = Adjmatrix(T G(NT , ET )) 19: D = DegreeMatrix(NT ) 20: V 1, V 2 = SpectralEmbed(D - A)
+
+21: X, Y = Discretization(V 1, V 2, T iles.shape)
+
+22:
+
+NH
+
+=
+
+A
+
+H N
+
+(
+
+NT
+
+,
+
+X,
+
+Y )//
+
+create
+
+H-Nodes
+
+23:
+
+EH
+
+=
+
+A
+
+E H
+
+(
+
+E
+
+T
+
+)
+
+//
+
+init
+
+H-Edges
+
+the tile-level communication volume can be decomposed by
+
+characteristics. Based on the defined solution space, we initial-
+
+ize intensity map between C-Nodes and construct a max-heap
+
+prioritized by this metric (lines 2­7). During T -Node construc-
+
+tion, the root node of the heap is extracted as the clustering
+
+seed. The algorithm iteratively traverses neighbors of the cur-
+
+rent cluster, selects the node with maximum intensity strength
+
+to update the cluster, and dynamically updates neighbor affilia-
+
+tions and intracluster intensity metrics. This process continues
+
+until all crossbars of a tile are mapped (lines 8­17). The
+
+objective of physical mapping is to minimize intertile com-
+
+munication costs CommData(i, j)  Distance(i, j), and we
+
+transform this coordinate mapping problem into a discrete 2-D
+
+spectral embedding formulation. By constructing the graph
+
+Laplacian matrix L = D - A from the adjacency matrix A
+
+(T-VDFG) and the degree matrix D (diagonal matrix
+
+with
+
+Di i
+
+=
+
+sum(
+
+E
+
+src=i T
+
+),
+
+we
+
+solve
+
+for
+
+near-optimal
+
+node
+
+embeddings. The continuous solution is then discretized using
+
+the discretization function, yielding the final HCG physical
+
+mapping (lines 18­23).
+
+B. Congestion-Aware Physical Path Scheduling
+In this stage, intertile communication paths are scheduled based on the physical mapping results, with DHCG assignment applied. First, the intertile communication pairs on each stage
+
+are determined. Then, the physical paths for the transmission are established. The goal is to minimize: 1) the communication congestion and 2) the corresponding data transmission conflicts. The metric and main steps of the data path scheduling are as follows.
+1) Congestion Metrics Definition: The congestion metric involves: 1) identifying critical communication paths and 2) quantifying contention for interconnect resources. To achieve the above two objectives, we first introduce the edge betweenness centrality (BCE) metric in [42] to assess the importance of interconnect resources in the current communication task. Subsequently, we define tile-level communication congestion. By combining these two metrics, we derive the objective function for the optimization algorithm.
+Definition 5 (BCE Metrics): Let (s, t) represent the number of the shortest paths from source s to destination t, (s, t|e) denote the number of the shortest paths of (s, t) that passes through some communication resource edge e, and D(s,t) denote the amount of data between (s, t). BCE in given graph G(N , E) can be defined as follows:
+
+BCE(e) =
+
+(s, t|e) (s, t)
+
+×
+
+Ds,t .
+
+(25)
+
+s,t  N
+
+Notice that quantitative data dependencies are maintained by
+
+T -Nodes
+
+nT
+
+and
+
+T -Edges
+
+eT
+
+(n
+
+s T
+
+,
+
+ntT
+
+),
+
+which
+
+are
+
+mapped
+
+onto the current DHCG DG(ND, ED). The BCE metric is
+
+applied to D-Edges eiD. Thus, BCE metric applied to DHCG
+
+DG can be rewritten as follows:
+
+BCE eiD, DG
+
+
+
+n
+
+s T
+
+,
+
+n
+
+t T
+
+eiD
+
+=
+nsT ,ntT DG
+
+
+
+nsT
+
+,
+
+n
+
+t T
+
+× eT
+
+n
+
+s T
+
+,
+
+ntT
+
+.
+
+(26)
+
+The BCE metric reflects the importance of each D-Edges in the current communication task. D-Edges that are more
+likely to be part of high-traffic communication paths have
+higher BCE metrics. Definition 6 (Tile-Level Congestion Metric): Let P(e) =
+{P1, P2, . . . , Pn} denote the set of paths passing through edge e, sorted in ascending order by data volume Di = D(Pi ). The congestion metric C(e) under the current communication task is defined as follows:
+
+n-2
+
+C(e) = n D1 + (n - i )(Di+1 - Di )
+
+i =1
+
+n-2
+
+= Di + 2Dn-1.
+
+(27)
+
+i =1
+
+In the absence of communication contention, C(e) is set to zero. The congestion metric is used to evaluate the data volume affected by contention for interconnect resources e, based on an independent and identically distributed task selection model. Under this model, the expected total number of affected communications when P1 is completed is n D1. Subsequently, the scheduling model transforms into one with n - 1 paths, each with its data volume reduced by D1, until all scheduling is completed. By accumulating the affected data volumes, the definition of C(e) is obtained. As shown in Fig. 6, C(e) can be simplified to the form on the far right of the equation.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+ZHU et al.: PIMapping: A TILE-LEVEL DATAFLOW OPTIMIZATION FRAMEWORK FOR PIM ARCHITECTURE
+
+2577
+
+Fig. 6. Congestion data volume metrics.
+
+Algorithm 2 Congestion-Aware Scheduling Algorithm
+
+Require: HCG: H G(NH , EH ), Pipeline: SegOp
+
+Ensure: Deployment: Result = Scheduling(H G, SegOp)
+
+1: for Si , Si+1 in SegOp do
+
+2: DGi (NDi , E Di ) = {}
+
+3: SHi , SHi+1 = deriveHCG(Si , Si+1) // DHCG partition
+
+4:
+
+N
+
+Di
+
+.append(
+
+A
+
+H D
+
+({
+
+SHi
+
+,
+
+S Hi +1 }))
+
+//
+
+init
+
+D-Nodes
+
+5: initBCE(EDi ) // init BCE value of D-edges
+
+6: P Set = SortPathSeg(Pathi ) // init scheduling order
+
+7: for path in P Set do
+
+8:
+
+C(eDi ) = UpdateCong(eDi , pat h)
+
+9:
+
+w(eDi ) = C(eDi ) × BC E (eDi )
+
+10:
+
+spath = Djikstra(DGi , w(eDi ), sr c( path))
+
+11:
+
+path  spath
+
+12:
+
+E
+
+Di
+
+.append(
+
+A
+
+E D
+
+(s
+
+pa
+
+t
+
+h
+
+))
+
+13: end for
+
+14: Result.append(DGi ) 15: end for
+
+2) Congestion-Aware Scheduling Algorithm: This step
+
+implements the DHCGs generation and optimization, gener-
+
+ating the final algorithm deployment result. The optimization
+
+target of the algorithm is each DHCG partitioned according
+
+to the computational pipeline. The optimization objective
+
+is to minimize the sum of congestion metrics across all
+
+D-Edges. The algorithm schedules physical paths between
+
+tiles in descending order of congestion metrics, using a
+
+DHCG-weighted Dijkstra algorithm [43] to route them to areas
+
+with lower congestion.
+
+Algorithm 2 demonstrates the data path scheduling process.
+
+The analysis and optimization are processed on each DHCG
+
+DGi (NDi , EDi ) partitioned by the correspondence of HCG HG
+
+and
+
+computation
+
+pipeline
+
+SegOp.
+
+HCG
+
+segments
+
+(S
+
+i H
+
+,
+
+S Hi +1 )
+
+are derived by operation segments (Si , Si+1), H -Nodes in
+
+these segments are added to the current D-Node set NDi (lines
+
+3 and 4). Initial BCE are determined by (26) (line 5). PSet is
+
+a subset of the complete set of communication paths, Pathi ,
+
+associated with the current computation phase, and is sorted
+
+in ascending order of Manhattan distance and descending
+
+order of data volume (line 6). Dijkstra algorithm is applied
+
+to schedule paths (lines 7­13), as illustrated in Fig. 7. The
+
+weight w(eDi ) of each edge eDi is the product of its BCE metric and congestion metric, assuming that the scheduled
+
+Fig. 7. Scheduling algorithm. (a) Original data dependencies. (b) Physical mapping results. (c) Scheduling order, determined by Manhattan distance and data volume. Paths with minimal hop counts and maximal bandwidth demands are prioritized in scheduling task. (d) Rule 1: prioritize paths with minimal hop counts. (e) Rule 2: prioritize paths with minimal congestion levels. (f) Rule 3: prioritize paths avoiding traffic hotspots.
+path passes through that edge. The reason for using this weight is to balance two objectives in a single iteration of the algorithm: 1) reducing congestion and 2) avoiding the excessive utilization of hot paths. The shortest path spath found is the scheduling result and then appended to the D-Edge set EDi . Finally, DGi is added as part of the final outcome (line 14).
+VI. EVALUATION
+In this section, we evaluate our optimization framework on a set of typical DNN models and make a comparison with previous work. Section VI-A introduces the experimental setup and workloads. Section VI-B implements the overall performance evaluation of the proposed method. We then analyze the intertile communication and impacts on bandwidth utilization in Sections VI-C and VI-D. Finally, we discuss the influence of PIM architecture parameters on system performance in Section VI-E.
+A. Experimental Setup
+Implementation: We adopt the built-in 2-D-mesh PIM architectures and hardware parameters in MNSIM2.0 [6], expanding the number of tiles to accommodate the target DNN to test our optimization framework. Detailed parameters are shown in Table I. Computation latency and communication latency are evaluated using MNSIM2.0 and BookSim2 [44], respectively. The experiments are conducted on a laptop with an Intel Core i9-13980HX CPU and 64-GB RAM.
+Benchmarks: We use six typical DNN models to evaluate the proposed method, including AlexNet [45], VGG [46], ResNet [47], DenseNet-121 [48], Inception-v4 [49], and yolov5. These models are representative of different network structures and sizes and are widely used in various applications, as listed in Table II. The activations and weights of the DNN models are quantized to an 8-bit fixed-point format. The number of required tiles is calculated based on parameters in Table I. For weight replication, each model was allocated an amount of tile-based hardware resources equivalent to twice its total parameter count.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+2578
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 6, JUNE 2026
+TABLE I PIM ARCHITECTURE PARAMETERS
+
+TABLE II INFORMATION OF DNN WORKLOADS
+
+B. Performance Evaluation
+Baseline: To evaluate the performance of mapping and scheduling strategies, we set three baselines for comparison.
+1) MNSIM: The default mapping strategy in MNSIM2.0, which employs a zigzag mapping and XY-routing strategy.
+2) HitM [50]: Optimize throughput under hardware resource constraints by employing a weight replication strategy.
+3) SPATEM [51]: Integrate OU-based partitioning and packing for node clustering with physical mapping driven by communication overhead considerations. To ensure a consistent comparison, the node clustering strategy was applied at the tile level rather than the crossbar level.
+The results are shown in Fig. 8. Compared with the baseline strategy, our approach reduces latency by 47%­69% (average of 57.5%) and achieves throughput speedup of 1.39­6.03× (average of 3.17×). All optimization strategies outperform the MNSIM baseline on cascaded networks such as AlexNet and VGG16. However, both HitM and SPATEM suffer from performance degradation, notably in throughput, when applied to networks with complex topologies, such as DenseNet-121 and Inception-v4. This is because the complex data dependencies generated by the interplay of the network structure and optimization strategies, leading to significant communication overhead. In contrast, our method consistently achieves significant performance improvements across all tested DNN models, demonstrating its robustness and effectiveness in optimizing DNN execution on PIM architectures. We also evaluated the theoretical performance of our method based on congestion-free communication model. The results demonstrate that our approach achieves or closely approaches the theoretical bound across multiple networks. Even for the complex DenseNet-121 network, it shows effective throughput improvements.
+
+Fig. 8. Performance evaluation results. Clustering strategy treats all kinds of data dependencies equally. All results are normalized to the MNSIM baseline. The theoretical value is derived from the data without communication congestion under the PIMapping strategy. (a) Latency reduction: measured as single-inference delay. (b) Throughput speedup: measured by the slowest pipeline stage.
+To figure out the performance bottleneck and the optimization effect of the proposed method, we further analyze the latency breakdown statistics in baseline and PIMapping, as shown in Table III. It can be observed that higher computational parallelism intensifies data communication demands. Consequently, as data parallelism increases, the primary performance bottleneck shifts from computational latency to communication latency. The computation latency is significantly reduced in all models, and the ratio of computational latency reduction correlates with the granularity of node clustering. SPATEM, employing the finest grained clustering strategy, achieves the highest latency reduction, followed by PIMapping, with HitM yielding the least improvement. However, the communication latency exhibits a different trend. While SPATEM's fine-grained clustering enables high concurrence, it incurs a significant penalty; communication overhead escalates by nearly an order of magnitude. In comparison, PIMapping optimizes dataflow scheduling to enhance computational parallelism while simultaneously curbing excessive communication overhead. Furthermore, it actively reduces communication latency for complex dataflow patterns. The results prove that optimizing inference in tile-level PIM architectures necessitates the co-optimization of computational and communication parallelism. PIMapping effectively achieves this dual objective, delivering balanced performance enhancements.
+C. Intertile Communication Analysis
+Fig. 9 illustrates the detailed intertile communication statistics. As mentioned in Section VI-B, higher computational parallelism intensifies data communication overhead.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+ZHU et al.: PIMapping: A TILE-LEVEL DATAFLOW OPTIMIZATION FRAMEWORK FOR PIM ARCHITECTURE
+TABLE III DETAILED LATENCY BREAKDOWN STATISTICS IN BASELINES AND PIMapping
+
+2579
+
+Fig. 9. Detailed intertile communication metrics. All values are normalized to the MNSIM baseline. (a) Number of intertile communication paths. (b) Total intertile communication data volume. (c) Total intertile communication hops. (d) Total intertile communication congestion.
+
+Fig. 10. Geometric mean of latency and throughput improvements under varying NoC bandwidth. Other parameters are the same as Section VI-B. All values are normalized to the MNSIM baseline. Latency performance (left). Throughput performance (right).
+
+TABLE IV ENERGY CONSUMPTION METRICS OF INTERTILE COMMUNICATION
+
+estimation tool. This tool models network energy usage based on traffic patterns and NoC configurations, with all data normalized against MNSIM baseline values. The results show that PIMapping's dataflow optimization strategy incurs the minimal additional energy overhead. This finding aligns with the trends observed in Fig. 9, where reduced hop counts directly lower on-chip energy consumption, while diminished contention mitigates queuing-induced energy waste.
+
+All three optimization approaches introduce additional intertile communication demands. For PIMapping, the number of communication paths, the data volume, total hops, and total congestion increase by 7.35×, 2.61×, 20.81×, and 13.45× on average compared to the MNSIM. The additional intertile overhead of these schemes is marginally higher than HitM's but remains comparable while being substantially lower than SPATEM's counterpart. Critically, although PIMapping does not minimize communication overhead, it achieves minimal congestion. This observation aligns with the overall experimental results, underscoring the critical role of communication scheduling in optimizing inference performance for tile-level PIM architectures.
+Table IV details the energy consumption of intertile communication, simulated using the BookSim2 energy
+
+D. Bandwidth
+Fig. 10 illustrates the average latency and throughput improvements under different NoC bandwidths. As the communication bandwidth scales, the performance penalty induced by congestion diminishes progressively. Consequently, optimization strategies asymptotically converge to performance levels bounded primarily by computational latency. PIMapping and HitM exhibit similar performance trends, with PIMapping achieving 34.5%­44.6% lower latency and 1.25×­1.89× higher throughput over HitM across all bandwidths. Owing to its extreme computational parallelism, SPATEM achieves a high computational performance ceiling on AlexNet and VGG16, delivering competitive average performance under high-bandwidth conditions. However, it is noteworthy that SPATEM exhibits significant performance degradation under
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+2580
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 6, JUNE 2026
+
+Fig. 11. Performance of VGG16 under different crossbar size. Other hardware parameters are the same as in Section VI-B. The total amount of PIM devices per tile remains constant, with all results normalized relative to the 128 × 128 crossbar MNSIM configuration. (a) Latency performance. (b) Throughput performance.
+
+bandwidth-constrained scenarios. Furthermore, even with abundant bandwidth, it fails to optimize performance for structurally complex networks such as DenseNet-121.
+There are several phenomena worth noting. First, there exists a tradeoff between the stability and theoretical performance upper bound of the optimization strategies. On the one hand, the optimization strategies that achieve higher theoretical performance often introduce more complex dependencies, which rely on substantial hardware resources and high-performance microarchitecture support. On the other hand, balanced optimization strategies tend to yield tradeoff solutions that sacrifice performance ceilings across individual dimensions. As a result, optimization strategies should be chosen based on the specific characteristics of the target DNN model and the underlying hardware architecture. The optimal performance is achieved by adaptively selecting optimization methods: high-ceiling approaches when hardware resources are abundant, or stability-oriented methods under resource constraints.
+E. PIM Accelerators DSE
+Based on the proposed optimization framework, we further explore the design space of PIM accelerators. We evaluate the performance of VGG16 under different crossbar sizes, as shown in Fig. 11. The results reveal divergent sensitivity to crossbar dimensions across optimization methods: HitM and SPATEM exhibit better performance improvements on smaller crossbars, with SPATEM demonstrating higher sensitivity to size variations. This stems from SPATEM's reliance on leveraging numerous small PIM arrays for higher parallelism, which is constrained by fewer large array configurations. While PIMapping delivers substantial performance improvements across all array sizes, its optimal performance occurs at the 256 × 256 configuration, as evidenced by peak performance both in latency and throughput. Collectively, these observations provide foundational insights for hardware­software codesign, revealing that crossbar dimensioning embodies an intrinsic tradeoff between parallelism scalability and architectural compatibility, jointly constrained by computational workloads and hardware configurations.
+Fig. 12 shows the performance under different computation pipeline strategies. The LS mode segments computations with synchronization at each layer boundary, whereas the LP mode
+
+Fig. 12. Performance of MNSIM and PIMapping under different pipeline strategies. The hardware parameters are the same as in Section VI-B. Performance metrics are normalized to the value of LS-MNSIM mode, and PipelineDepth is set to the number of layers of the network. (a) Latency performance. (b) Throughput performance.
+enables multilayer execution within a single computation stage, spanning up to the configured PipelineDepth. Experimental results demonstrate that the LP mode significantly reduces inference latency compared to the LS mode, though it does not guarantee throughput improvement. This occurs because LP mode increases intrastage computational dependencies, enabling dynamic dispatch of intermediate data upon task completion. While this strategy reduces overall computation latency, it concurrently increases per-stage computational latency, thereby degrading system throughput. Moreover, the LP mode introduces more concurrent intertile communication per stage than the LS mode, intensifying NoC contention and elevating communication delays. As evidenced in Fig. 12(b), networks with complex data dependencies exhibit severe throughput degradation under LP mode. These findings provide quantitative guidance for exploring pipeline-stage partitioning strategies in PIM execution models.
+VII. CONCLUSION
+In this article, we studied the dataflow representation on tile-based PIM accelerators. We first introduced the dataflow characteristics of tile-based PIM architectures and outlined the challenges faced in tile-level dataflow analysis and optimization. Then, we proposed tile-level dataflow representations for several analysis stages, along with physical mapping and scheduling optimization based on these representations. Experiments on the deployment of typical DNN algorithms demonstrated that, compared to previous work, the proposed approaches achieved significant performance improvements as well as more accurate performance profiling and exploration capabilities.
+REFERENCES
+[1] D. Kim et al., "An overview of processing-in-memory circuits for artificial intelligence and machine learning," IEEE J. Emerg. Sel. Topics Circuits Syst., vol. 12, no. 2, pp. 338­353, Jun. 2022.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+ZHU et al.: PIMapping: A TILE-LEVEL DATAFLOW OPTIMIZATION FRAMEWORK FOR PIM ARCHITECTURE
+
+2581
+
+[2] J. Song et al., "A calibration-free 15-level/cell eDRAM computing-inmemory macro with 3T1C current-programmed dynamic-cascoded MLC achieving 233-to-304-TOPS/W 4b MAC," in Proc. IEEE Custom Integr. Circuits Conf. (CICC), Apr. 2023, pp. 1­2.
+[3] H. Jia, H. Valavi, Y. Tang, J. Zhang, and N. Verma, "A programmable heterogeneous microprocessor based on bit-scalable in-memory computing," IEEE J. Solid-State Circuits, vol. 55, no. 9, pp. 2609­2621, Sep. 2020.
+[4] S. Yin et al., "PIMCA: A 3.4-mb programmable in-memory computing accelerator in 28nm for on-chip DNN inference," in Proc. Symp. VLSI Circuits, Jun. 2021, pp. 1­2.
+[5] W. Sun et al., "A survey of computing-in-memory processor: From circuit to application," IEEE Open J. Solid-State Circuits Soc., vol. 4, pp. 25­42, 2024.
+[6] Z. Zhu et al., "MNSIM 2.0: A behavior-level modeling tool for processing-in-memory architectures," IEEE Trans. Comput.-Aided Design Integr. Circuits Syst., vol. 42, no. 11, pp. 4112­4125, Nov. 2023.
+[7] X. Peng, R. Liu, and S. Yu, "Optimizing weight mapping and data flow for convolutional neural networks on processing-in-memory architectures," IEEE Trans. Circuits Syst. I, Reg. Papers, vol. 67, no. 4, pp. 1333­1343, Apr. 2020.
+[8] L. Mei, P. Houshmand, V. Jain, S. Giraldo, and M. Verhelst, "ZigZag: Enlarging joint architecture-mapping design space exploration for DNN accelerators," IEEE Trans. Comput., vol. 70, no. 8, pp. 1160­1174, Aug. 2021.
+[9] A. Parashar et al., "Timeloop: A systematic approach to DNN accelerator evaluation," in Proc. IEEE Int. Symp. Perform. Anal. Syst. Softw. (ISPASS), Mar. 2019, pp. 304­315.
+[10] X. Yang et al., "Interstellar: Using halide's scheduling language to analyze DNN accelerators," in Proc. 25th Int. Conf. Architectural Support Program. Lang. Operating Syst., Mar. 2020, pp. 369­383.
+[11] Y. N. Wu, J. S. Emer, and V. Sze, "Accelergy: An architecturelevel energy estimation methodology for accelerator designs," in Proc. IEEE/ACM Int. Conf. Comput.-Aided Design (ICCAD), Nov. 2019, pp. 1­8.
+[12] S. Qu, B. Li, Y. Wang, D. Xu, X. Zhao, and L. Zhang, "RaQu: An automatic high-utilization CNN quantization and mapping framework for general-purpose RRAM accelerator," in Proc. 57th ACM/IEEE Design Autom. Conf. (DAC), Jul. 2020, pp. 1­6.
+[13] R. Pelke, J. Cubero-Cascante, N. Bosbach, F. Staudigl, R. Leupers, and J. M. Joseph, "CLSA-CIM: A cross-layer scheduling approach for computing-in-memory architectures," in Proc. Design, Autom. Test Eur. Conf. Exhib. (DATE), Mar. 2024, pp. 1­6.
+[14] Y. Wang and X. Fong, "Benchmarking DNN mapping methods for the in-memory computing accelerators," IEEE J. Emerg. Sel. Topics Circuits Syst., vol. 13, no. 4, pp. 1040­1051, Dec. 2023.
+[15] X. Sun, X. Wang, W. Li, L. Wang, Y. Han, and X. Chen, "PIMCOMP: A universal compilation framework for crossbar-based PIM DNN accelerators," in Proc. 60th ACM/IEEE Design Autom. Conf. (DAC), Jul. 2023, pp. 1­6.
+[16] S. Qu et al., "CIM-MLC: A multi-level compilation stack for Computing-In-Memory accelerators," in Proc. 29th ACM Int. Conf. Architectural Support Program. Lang. Operating Syst., Apr. 2024, pp. 185­200.
+[17] S. Yang et al., "AERO: Design space exploration framework for resource-constrained CNN mapping on tile-based accelerators," IEEE J. Emerg. Sel. Topics Circuits Syst., vol. 12, no. 2, pp. 508­521, Jun. 2022.
+[18] A. Ankit et al., "PUMA: A programmable ultra-efficient memristorbased accelerator for machine learning inference," in Proc. 24th Int. Conf. Architectural Support Program. Lang. Operating Syst., Apr. 2019, pp. 715­731.
+[19] H. Kwon, P. Chatarasi, M. Pellauer, A. Parashar, V. Sarkar, and T. Krishna, "Understanding reuse, performance, and hardware cost of DNN dataflow: A data-centric approach," in Proc. 52nd Annu. IEEE/ACM Int. Symp. Microarchitecture, Oct. 2019, pp. 754­768.
+[20] H. Kwon, P. Chatarasi, V. Sarkar, T. Krishna, M. Pellauer, and A. Parashar, "MAESTRO: A data-centric approach to understand reuse, performance, and hardware cost of DNN mappings," IEEE Micro, vol. 40, no. 3, pp. 20­29, May 2020.
+[21] L. Lu et al., "TENET: A framework for modeling tensor dataflow based on relation-centric notation," in Proc. ACM/IEEE 48th Annu. Int. Symp. Comput. Archit. (ISCA), Jun. 2021, pp. 720­733.
+
+[22] M. Gao, X. Yang, J. Pu, M. Horowitz, and C. Kozyrakis, "TANGRAM: Optimized coarse-grained dataflow for scalable NN accelerators," in Proc. 24th Int. Conf. Architectural Support Program. Lang. Operating Syst., Apr. 2019, pp. 807­820.
+[23] S. Zheng, X. Zhang, L. Liu, S. Wei, and S. Yin, "Atomic dataflow based graph-level workload orchestration for scalable DNN accelerators," in Proc. IEEE Int. Symp. High-Performance Comput. Archit. (HPCA), Apr. 2022, pp. 475­489.
+[24] J. Cai, Y. Wei, Z. Wu, S. Peng, and K. Ma, "Inter-layer scheduling space definition and exploration for tiled accelerators," in Proc. 50th Annu. Int. Symp. Comput. Archit., 2023, pp. 1­17.
+[25] G. Krishnan, S. K. Mandal, C. Chakrabarti, J.-S. Seo, U. Y. Ogras, and Y. Cao, "Impact of on-chip interconnect on in-memory acceleration of deep neural networks," ACM J. Emerg. Technol. Comput. Syst., vol. 18, no. 2, pp. 1­22, Apr. 2022.
+[26] H. Sun, T. Xie, Z. Zhu, G. Dai, H. Yang, and Y. Wang, "Minimizing communication conflicts in network-on-chip based processing-inmemory architecture," in Proc. Design, Autom. Test Eur. Conf. Exhib. (DATE), Apr. 2023, pp. 1­6.
+[27] S. Kim and H.-J. Yoo, "An overview of computing-in-memory circuits with DRAM and NVM," IEEE Trans. Circuits Syst. II, Exp. Briefs, vol. 71, no. 3, pp. 1626­1631, Mar. 2024.
+[28] L. Song, X. Qian, H. Li, and Y. Chen, "PipeLayer: A pipelined ReRAMbased accelerator for deep learning," in Proc. IEEE Int. Symp. High Perform. Comput. Archit. (HPCA), Feb. 2017, pp. 541­552.
+[29] P. Chi et al., "PRIME: A novel processing-in-memory architecture for neural network computation in ReRAM-based main memory," ACM SIGARCH Comput. Archit. News, vol. 44, no. 3, pp. 27­39, 2016.
+[30] S. K. Mandal, G. Krishnan, C. Chakrabarti, J.-S. Seo, Y. Cao, and U. Y. Ogras, "A latency-optimized reconfigurable NoC for in-memory acceleration of DNNs," IEEE J. Emerg. Sel. Topics Circuits Syst., vol. 10, no. 3, pp. 362­375, Sep. 2020.
+[31] G. Krishnan, S. K. Mandal, C. Chakrabarti, J.-S. Seo, U. Y. Ogras, and Y. Cao, "Interconnect-aware area and energy optimization for in-memory acceleration of DNNs," IEEE Des. Test. IEEE Des. Test. Comput., vol. 37, no. 6, pp. 79­87, Dec. 2020.
+[32] K. Deb, A. Pratap, S. Agarwal, and T. Meyarivan, "A fast and elitist multiobjective genetic algorithm: NSGA-II," IEEE Trans. Evol. Comput., vol. 6, no. 2, pp. 182­197, Apr. 2002.
+[33] B. Jiang, Z. Zhang, D. Lin, J. Tang, and B. Luo, "Semisupervised learning with graph learning-convolutional networks," in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR), Jun. 2019, pp. 11313­11320.
+[34] G. Karypis and V. Kumar, "METIS: A software package for partitioning unstructured graphs, partitioning meshes, and computing fill-reducing orderings of sparse matrices," Dept. Comput. Sci. Eng., Army HPC Res. Center, Univ. Minnesota, MN, USA, Tech. Rep. 97-061, 1997.
+[35] A. Shafiee et al., "ISAAC: A convolutional neural network accelerator with in-situ analog arithmetic in crossbars," ACM SIGARCH Comput. Archit. News, vol. 44, no. 3, pp. 14­26, 2016.
+[36] Open Neural Network Exchange. Onnx: Open Neural Network Exchange. Accessed: Oct. 31, 2024. [Online]. Available: https://onnx.ai/
+[37] J. G. Siek, L.-Q. Lee, and A. Lumsdaine, The Boost Graph Library: User Guide and Reference Manual. London, U.K.: Pearson, 2001.
+[38] S. D. Chawade, M. A. Gaikwad, and R. M. Patrikar, "Review of XY routing algorithm for network-on-chip architecture," Int. J. Comput. Commun. Technol., vol. 43, no. 21, pp. 975­8887, 2012.
+[39] M. Alwani, H. Chen, M. Ferdman, and P. Milder, "Fused-layer CNN accelerators," in Proc. 49th Annu. IEEE/ACM Int. Symp. Microarchitecture (MICRO), Oct. 2016, pp. 1­12.
+[40] M. Gao, J. Pu, X. Yang, M. Horowitz, and C. Kozyrakis, "TETRIS: Scalable and efficient neural network acceleration with 3D memory," in Proc. 22nd Int. Conf. Archit. Support Program. Lang. Oper. Syst., 2017, pp. 751­764.
+[41] S. Zheng et al., "Efficient scheduling of irregular network structures on CNN accelerators," IEEE Trans. Comput.-Aided Design Integr. Circuits Syst., vol. 39, no. 11, pp. 3408­3419, Nov. 2020.
+[42] T. Maqsood, K. Bilal, and S. A. Madani, "Congestion-aware core mapping for network-on-chip based systems using betweenness centrality," Future Gener. Comput. Syst., vol. 82, pp. 459­471, May 2018.
+[43] E. W. Dijkstra, "A note on two problems in connexion with graphs," Numerische Math., vol. 1, no. 1, pp. 269­271, Dec. 1959.
+[44] N. Jiang et al., "A detailed and flexible cycle-accurate network-onchip simulator," in Proc. IEEE Int. Symp. Perform. Anal. Syst. Softw. (ISPASS), Apr. 2013, pp. 86­96.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+2582
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 6, JUNE 2026
+
+[45] A. Krizhevsky, I. Sutskever, and G. E. Hinton, "ImageNet classification with deep convolutional neural networks," in Proc. Adv. Neural Inf. Process. Syst., vol. 60, 2017, pp. 84­90.
+[46] K. Simonyan and A. Zisserman, "Very deep convolutional networks for large-scale image recognition," 2014, arXiv:1409.1556.
+[47] K. He, X. Zhang, S. Ren, and J. Sun, "Deep residual learning for image recognition," in Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), Jun. 2016, pp. 770­778.
+[48] G. Huang, Z. Liu, L. Van Der Maaten, and K. Q. Weinberger, "Densely connected convolutional networks," in Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), Jul. 2017, pp. 4700­4708.
+[49] C. Szegedy, S. Ioffe, V. Vanhoucke, and A. A. Alemi, "Inception-v4, inception-ResNet and the impact of residual connections on learning," in Proc. AAAI Conf. Artif. Intell., 2017, vol. 31, no. 1, pp. 4278­4284.
+[50] B. Li, Y. Wang, and Y. Chen, "HitM: High-throughput ReRAM-based PIM for multi-modal neural networks," in Proc. 39th Int. Conf. Comput.Aided Design, Nov. 2020, pp. 1­7.
+[51] Y.-T. Tsou, K.-H. Chen, C.-L. Yang, H.-Y. Cheng, J.-J. Chen, and D.-Y. Tsai, "This is SPATEM! A spatial­temporal optimization framework for efficient inference on ReRAM-based CNN accelerator," in Proc. 27th Asia South Pacific Design Autom. Conf. (ASP-DAC), Jan. 2022, pp. 702­707.
+Ziqian Zhu received the B.S. degree in electronic information science and technology from the School of Electronic Science and Engineering, Nanjing University, Nanjing, China, in 2020, where he is currently pursuing the Ph.D. degree.
+His current research interests include hardware acceleration for deep learning, in-memory computing architecture design, and simulation.
+
+Jinsen Zhu received the B.E. degree in integrated circuit design and integrated system from the School of Electronic Science and Engineering, Nanjing University, Nanjing, China, in 2024, where he is currently engaged in pursuing the M.Eng. degree in integrated circuit engineering.
+His current research interests include computer architecture, deep neural networks, and simulation frameworks of processing-in-memory.
+Yuxuan Wang received the B.S., M.Sc., and Ph.D. degrees from the School of Electronic Science and Engineering, Nanjing University, Nanjing, China, in 2015, 2018, and 2021, respectively.
+Since 2021, he has been an Associate Professor with Nanjing University. His current research interests include VLSI computing IP optimization, the coordinated acceleration of software and hardware in machine learning, and computing in-memory technology.
+
+Yifei Zhou received the B.S. degree in telecommunications engineering from the School of Electronic and Information Engineering, Soochow University, Suzhou, China, in 2022. He is currently pursuing the Ph.D. degree with the School of Electronic Science and Engineering, Nanjing University, Nanjing, China.
+His current research interests include VLSI design and the design and simulation of in-memory computing architectures.
+
+Hongbing Pan received the B.S. degree in applied physics and the Ph.D. degree in microelectronics and solid-state electronics from Nanjing University, Nanjing, China, in 1994 and 2005, respectively.
+From 2006 to 2012, he was an Associate Professor with the Institute of VLSI Design, Nanjing University, where he has been a Professor with the School of Electronic Science and Engineering since 2013. He is the author of more than 40 articles. His research interests include VLSI design, CMOS sensors, reconfigurable computing, and artificial intelligence. His current research interests include hardware acceleration for deep learning, in-memory computing architecture design, and simulation.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 06:00:04 UTC from IEEE Xplore. Restrictions apply.
+
+
