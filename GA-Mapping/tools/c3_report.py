@@ -86,7 +86,7 @@ def load(fn):
 
 
 def main():
-    models = sys.argv[1].split(",") if len(sys.argv) > 1 else lb.MODELS
+    model_names = sys.argv[1].split(",") if len(sys.argv) > 1 else lb.MODELS
     exp = cfg.load_experiment()
     caps = exp["capacity_GiB"]
     log("loading our archives")
@@ -117,7 +117,7 @@ def main():
                                               seed=r.get("seed", 0), energy_ratio=e, latency_ratio=l, kind=kind))
 
     # ---- per model
-    for m in models:
+    for m in model_names:
         files = fr.model_layers(m)
         specs = [load_problem_mlir(f) for f in files]
         keys = [fr.shape_key(sp) for sp in specs]

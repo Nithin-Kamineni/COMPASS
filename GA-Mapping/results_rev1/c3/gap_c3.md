@@ -1,6 +1,6 @@
 # Session C3 baselines vs ours (P6c, gate D26)
 
-Git `9b8815a60d`, dram.json sha256 `b2c7a84459f0`. Ratio = baseline / ours (> 1: ours better). Baselines as published (D27): no passes, no allocator of ours. BERT left out for now. Ours optimizes energy (allocator: least latency within 0.1% of the least energy, D21).
+Git `259714a48f`, dram.json sha256 `b2c7a84459f0`. Ratio = baseline / ours (> 1: ours better). Baselines as published (D27): no passes, no allocator of ours. BERT left out for now. Ours optimizes energy (allocator: least latency within 0.1% of the least energy, D21).
 
 ## Per layer (pilot): search quality, energy per inference and that mapping's latency
 
@@ -55,65 +55,44 @@ CIMWise: 5 seeds at the equal budget (D22), median / worst / best; it minimizes 
 
 ## Per model, as published
 
-CIMWise: own mapping per layer, weights loaded before every layer, every inference. PIM-DL: its DP (static = resident; hybrid = groups reloaded every inference). TriCIM: its allocator on our T = 1 archive points (model-stationary = resident; layer-stationary = groups with overlapped reload, Eq. 8). Ours: whole model resident, passes, allocator (`p3b_ga1024`).
+CIMWise: own mapping per layer, weights loaded before every layer, every inference. PIM-DL: its DP (static = resident; hybrid = groups reloaded every inference). TriCIM: its own per-layer mapper (Timeloop, victory 100, search size 10000, seed 0; the energy cell shows the range over seeds 0-2) + its allocator (model-stationary = resident; layer-stationary = groups with overlapped reload, Eq. 8). TriCIM (our mappings): the same allocator on our GA's mappings with passes removed (check row). Ours: whole model resident, passes, allocator (`p3b_ga1024`).
 
 
 ### CIMWise
 
 | Model | Substrate | Objective | 8 GiB: energy | 8 GiB: latency | 8 GiB: mode | 2 GiB: energy | 2 GiB: latency | 2 GiB: mode |
 |---|---|---|---|---|---|---|---|---|
-| alexnet | MAGIC | energy (+ weight load) | 1.39 | 2.18 | per layer, reload | 1.39 | 1.34 | per layer, reload |
-| alexnet | SIM-DRAM | energy (+ weight load) | 1.37 | 1.58 | per layer, reload | 1.35 | 1.18 | per layer, reload |
-| vgg16 | MAGIC | energy (+ weight load) | 1.57 | 2.41 | per layer, reload | a layer has no feasible mapping | - | - |
-| vgg16 | SIM-DRAM | energy (+ weight load) | 1.49 | 1.11 | per layer, reload | a layer has no feasible mapping | - | - |
 | resnet50 | MAGIC | energy (+ weight load) | 1.35 | 1.62 | per layer, reload | 1.35 | 0.58 | per layer, reload |
 | resnet50 | SIM-DRAM | energy (+ weight load) | 1.28 | 1.48 | per layer, reload | 1.31 | 0.83 | per layer, reload |
-| resnet152 | MAGIC | energy (+ weight load) | 1.33 | 0.96 | per layer, reload | 1.33 | 0.24 | per layer, reload |
-| resnet152 | SIM-DRAM | energy (+ weight load) | 1.25 | 1.50 | per layer, reload | 1.27 | 0.27 | per layer, reload |
-| mobilenet_v2 | MAGIC | energy (+ weight load) | 1.39 | 2.34 | per layer, reload | 1.39 | 1.56 | per layer, reload |
-| mobilenet_v2 | SIM-DRAM | energy (+ weight load) | 1.30 | 2.59 | per layer, reload | 1.30 | 1.61 | per layer, reload |
 | efficientnet_b0 | MAGIC | energy (+ weight load) | 1.40 | 1.82 | per layer, reload | 1.40 | 1.34 | per layer, reload |
 | efficientnet_b0 | SIM-DRAM | energy (+ weight load) | 1.30 | 2.39 | per layer, reload | 1.30 | 1.50 | per layer, reload |
-| unet | MAGIC | energy (+ weight load) | 1.20 | 1.26 | per layer, reload | a layer has no feasible mapping | - | - |
-| unet | SIM-DRAM | energy (+ weight load) | 1.23 | 1.18 | per layer, reload | a layer has no feasible mapping | - | - |
 
 ### PIM-DL
 
 | Model | Substrate | Objective | 8 GiB: energy | 8 GiB: latency | 8 GiB: mode | 2 GiB: energy | 2 GiB: latency | 2 GiB: mode |
 |---|---|---|---|---|---|---|---|---|
-| alexnet | MAGIC | energy (+ load when grouped) | 1.08 | 1.07 | static | 1.50 | 1.43 | hybrid |
-| alexnet | SIM-DRAM | energy (+ load when grouped) | 1.16 | 1.07 | static | 1.45 | 1.10 | hybrid |
-| vgg16 | MAGIC | energy (+ load when grouped) | 1.27 | 1.28 | hybrid | a layer has no candidate on the chip | - | - |
-| vgg16 | SIM-DRAM | energy (+ load when grouped) | 1.20 | 1.02 | hybrid | a layer has no candidate on the chip | - | - |
 | resnet50 | MAGIC | energy (+ load when grouped) | 1.47 | 1.73 | hybrid | 1.46 | 0.66 | hybrid |
 | resnet50 | SIM-DRAM | energy (+ load when grouped) | 1.35 | 1.18 | hybrid | 1.35 | 0.75 | hybrid |
-| resnet152 | MAGIC | energy (+ load when grouped) | 1.43 | 1.04 | hybrid | 1.43 | 0.28 | hybrid |
-| resnet152 | SIM-DRAM | energy (+ load when grouped) | 1.32 | 1.15 | hybrid | 1.32 | 0.25 | hybrid |
-| mobilenet_v2 | MAGIC | energy (+ load when grouped) | 1.19 | 0.68 | static | 1.30 | 0.97 | static |
-| mobilenet_v2 | SIM-DRAM | energy (+ load when grouped) | 1.31 | 0.80 | static | 1.39 | 0.95 | static |
 | efficientnet_b0 | MAGIC | energy (+ load when grouped) | 1.19 | 0.72 | static | 1.51 | 1.29 | static |
 | efficientnet_b0 | SIM-DRAM | energy (+ load when grouped) | 1.31 | 0.96 | static | 1.55 | 1.09 | static |
-| unet | MAGIC | energy (+ load when grouped) | 1.27 | 1.31 | hybrid | a layer has no candidate on the chip | - | - |
-| unet | SIM-DRAM | energy (+ load when grouped) | 1.20 | 1.05 | hybrid | a layer has no candidate on the chip | - | - |
 
 ### TriCIM
 
 | Model | Substrate | Objective | 8 GiB: energy | 8 GiB: latency | 8 GiB: mode | 2 GiB: energy | 2 GiB: latency | 2 GiB: mode |
 |---|---|---|---|---|---|---|---|---|
-| alexnet | MAGIC | energy | 1.00 | 1.00 | model-stationary | 1.39 | 0.99 | layer-stationary |
-| alexnet | SIM-DRAM | energy | 1.00 | 1.01 | model-stationary | 1.29 | 0.98 | layer-stationary |
-| vgg16 | MAGIC | energy | 1.23 | 1.27 | layer-stationary | a layer does not fit the chip (tile-stationary region) | - | - |
-| vgg16 | SIM-DRAM | energy | 1.17 | 1.01 | layer-stationary | a layer does not fit the chip (tile-stationary region) | - | - |
+| resnet50 | MAGIC | energy | 1.44 (1.42-1.44) | 1.47 | layer-stationary | 1.47 (1.43-1.47) | 0.51 | layer-stationary |
+| resnet50 | SIM-DRAM | energy | 1.31 (1.31-1.32) | 1.06 | layer-stationary | 1.31 (1.31-1.32) | 0.74 | layer-stationary |
+| efficientnet_b0 | MAGIC | energy | 1.00 (1.00-1.00) | 1.02 | model-stationary | 1.01 (1.00-1.03) | 1.04 | model-stationary |
+| efficientnet_b0 | SIM-DRAM | energy | 1.04 (1.04-1.04) | 1.12 | model-stationary | 1.04 (1.04-1.04) | 1.14 | model-stationary |
+
+### TriCIM (our mappings)
+
+| Model | Substrate | Objective | 8 GiB: energy | 8 GiB: latency | 8 GiB: mode | 2 GiB: energy | 2 GiB: latency | 2 GiB: mode |
+|---|---|---|---|---|---|---|---|---|
 | resnet50 | MAGIC | energy | 1.35 | 1.55 | layer-stationary | 1.36 | 0.48 | layer-stationary |
 | resnet50 | SIM-DRAM | energy | 1.27 | 1.04 | layer-stationary | 1.27 | 0.72 | layer-stationary |
-| resnet152 | MAGIC | energy | 1.33 | 0.99 | layer-stationary | 1.33 | 0.20 | layer-stationary |
-| resnet152 | SIM-DRAM | energy | 1.25 | 1.01 | layer-stationary | 1.25 | 0.24 | layer-stationary |
-| mobilenet_v2 | MAGIC | energy | 1.00 | 1.04 | model-stationary | 1.00 | 1.06 | model-stationary |
-| mobilenet_v2 | SIM-DRAM | energy | 1.00 | 1.05 | model-stationary | 1.00 | 1.08 | model-stationary |
 | efficientnet_b0 | MAGIC | energy | 1.00 | 1.02 | model-stationary | 1.00 | 1.04 | model-stationary |
 | efficientnet_b0 | SIM-DRAM | energy | 1.00 | 1.03 | model-stationary | 1.00 | 1.04 | model-stationary |
-| unet | MAGIC | energy | 1.23 | 1.16 | layer-stationary | a layer does not fit the chip (tile-stationary region) | - | - |
-| unet | SIM-DRAM | energy | 1.16 | 1.02 | layer-stationary | a layer does not fit the chip (tile-stationary region) | - | - |
 
 ## Gate D26: cases where a baseline beats ours
 
@@ -134,34 +113,18 @@ CIMWise: own mapping per layer, weights loaded before every layer, every inferen
 | CIMWise | layerinfo.unet.l14.conv14.linalg.mlir | SIM-DRAM | 2 | layer latency | 1.0616 | 0.9942 |
 | CIMWise | layerinfo.unet.l14.conv14.linalg.mlir | SIM-DRAM | 3 | layer latency | 1.0616 | 0.9942 |
 | PIM-DL | layerinfo.unet.l14.conv14.linalg.mlir | SIM-DRAM | 0 | layer latency | 1.0616 | 0.9942 |
-| TriCIM | MODEL alexnet 2 GiB | MAGIC | 0 | model latency | 1.3912 | 0.9870 |
-| TriCIM | MODEL alexnet 8 GiB | SIM-DRAM | 0 | model energy | 0.9991 | 1.0106 |
-| TriCIM | MODEL alexnet 2 GiB | SIM-DRAM | 0 | model latency | 1.2909 | 0.9839 |
 | CIMWise | MODEL resnet50 2 GiB | MAGIC | 0 | model latency | 1.3472 | 0.5819 |
 | PIM-DL | MODEL resnet50 2 GiB | MAGIC | 0 | model latency | 1.4649 | 0.6566 |
-| TriCIM | MODEL resnet50 2 GiB | MAGIC | 0 | model latency | 1.3570 | 0.4817 |
+| TriCIM | MODEL resnet50 2 GiB | MAGIC | 0 | model latency | 1.4725 | 0.5125 |
+| TriCIM (our mappings) | MODEL resnet50 2 GiB | MAGIC | 0 | model latency | 1.3570 | 0.4817 |
 | CIMWise | MODEL resnet50 2 GiB | SIM-DRAM | 0 | model latency | 1.3132 | 0.8304 |
 | PIM-DL | MODEL resnet50 2 GiB | SIM-DRAM | 0 | model latency | 1.3484 | 0.7470 |
-| TriCIM | MODEL resnet50 2 GiB | SIM-DRAM | 0 | model latency | 1.2722 | 0.7245 |
-| CIMWise | MODEL resnet152 8 GiB | MAGIC | 0 | model latency | 1.3285 | 0.9643 |
-| TriCIM | MODEL resnet152 8 GiB | MAGIC | 0 | model latency | 1.3285 | 0.9875 |
-| CIMWise | MODEL resnet152 2 GiB | MAGIC | 0 | model latency | 1.3276 | 0.2434 |
-| PIM-DL | MODEL resnet152 2 GiB | MAGIC | 0 | model latency | 1.4259 | 0.2771 |
-| TriCIM | MODEL resnet152 2 GiB | MAGIC | 0 | model latency | 1.3311 | 0.1971 |
-| CIMWise | MODEL resnet152 2 GiB | SIM-DRAM | 0 | model latency | 1.2681 | 0.2732 |
-| PIM-DL | MODEL resnet152 2 GiB | SIM-DRAM | 0 | model latency | 1.3189 | 0.2498 |
-| TriCIM | MODEL resnet152 2 GiB | SIM-DRAM | 0 | model latency | 1.2509 | 0.2404 |
-| PIM-DL | MODEL mobilenet_v2 8 GiB | MAGIC | 0 | model latency | 1.1882 | 0.6815 |
-| TriCIM | MODEL mobilenet_v2 8 GiB | MAGIC | 0 | model energy | 0.9991 | 1.0355 |
-| PIM-DL | MODEL mobilenet_v2 2 GiB | MAGIC | 0 | model latency | 1.2992 | 0.9684 |
-| TriCIM | MODEL mobilenet_v2 2 GiB | MAGIC | 0 | model energy | 0.9991 | 1.0591 |
-| PIM-DL | MODEL mobilenet_v2 8 GiB | SIM-DRAM | 0 | model latency | 1.3120 | 0.7975 |
-| TriCIM | MODEL mobilenet_v2 8 GiB | SIM-DRAM | 0 | model energy | 0.9991 | 1.0517 |
-| PIM-DL | MODEL mobilenet_v2 2 GiB | SIM-DRAM | 0 | model latency | 1.3937 | 0.9514 |
-| TriCIM | MODEL mobilenet_v2 2 GiB | SIM-DRAM | 0 | model energy | 0.9991 | 1.0812 |
+| TriCIM | MODEL resnet50 2 GiB | SIM-DRAM | 0 | model latency | 1.3092 | 0.7358 |
+| TriCIM (our mappings) | MODEL resnet50 2 GiB | SIM-DRAM | 0 | model latency | 1.2722 | 0.7245 |
 | PIM-DL | MODEL efficientnet_b0 8 GiB | MAGIC | 0 | model latency | 1.1852 | 0.7244 |
 | TriCIM | MODEL efficientnet_b0 8 GiB | MAGIC | 0 | model energy | 0.9993 | 1.0168 |
-| TriCIM | MODEL efficientnet_b0 2 GiB | MAGIC | 0 | model energy | 0.9996 | 1.0377 |
+| TriCIM (our mappings) | MODEL efficientnet_b0 8 GiB | MAGIC | 0 | model energy | 0.9993 | 1.0168 |
+| TriCIM (our mappings) | MODEL efficientnet_b0 2 GiB | MAGIC | 0 | model energy | 0.9996 | 1.0377 |
 | PIM-DL | MODEL efficientnet_b0 8 GiB | SIM-DRAM | 0 | model latency | 1.3106 | 0.9613 |
-| TriCIM | MODEL efficientnet_b0 8 GiB | SIM-DRAM | 0 | model energy | 0.9992 | 1.0289 |
-| TriCIM | MODEL efficientnet_b0 2 GiB | SIM-DRAM | 0 | model energy | 0.9994 | 1.0385 |
+| TriCIM (our mappings) | MODEL efficientnet_b0 8 GiB | SIM-DRAM | 0 | model energy | 0.9992 | 1.0289 |
+| TriCIM (our mappings) | MODEL efficientnet_b0 2 GiB | SIM-DRAM | 0 | model energy | 0.9994 | 1.0385 |
