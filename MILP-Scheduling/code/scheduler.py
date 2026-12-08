@@ -169,15 +169,24 @@ def run(net: Netlist, cfg: dict, ckpt: str, workdir: str, log=solvers.default_lo
             f"({steps.count(1)} fine, look-ahead {sum(steps)} gates), fixes {nfix}; "
             f"model {w.model.stats()}")
         # MIP start: the window's saved incumbent (resume) > carried order > greedy
-        start_order = None
+        start_order, start = None, None
         if cur["best_order"]:
             start_order = cur["best_order"]
-        elif cfg["warm"] == "carry" and carry:
-            rest = [g for g in carry if g not in fs]
-            start_order = rest + [g for g in greedy_order(net, fixed + rest, [u for u in U if u not in set(rest)])]
-        elif cfg["warm"] in ("greedy", "carry"):
-            start_order = greedy_order(net, fixed, U)
-        start = mipmodel.assignment_from_order(w, net, start_order) if start_order else None
+            start = mipmodel.assignment_from_order(w, net, start_order)
+        elif cfg["warm"] != "none":
+            cands = {}
+            if cfg["warm"] in ("greedy", "carry", "best"):
+                cands["greedy"] = greedy_order(net, fixed, U)
+            if cfg["warm"] in ("dfs", "best"):
+                cands["dfs"] = dfs_order(net, fixed, U)
+            if cfg["warm"] in ("carry", "best") and carry:
+                rest = [g for g in carry if g not in fs]
+                cands["carry"] = _topo_complete(net, fixed, rest, U)
+            scored = {k: mipmodel.assignment_from_order(w, net, o) for k, o in cands.items()}
+            best = min(scored, key=lambda k: (scored[k]["M"], scored[k].get("Mc", 0)))
+            start_order, start = cands[best], scored[best]
+            log(f"window {widx}: start candidates " +
+                ", ".join(f"{k} M={v['M']}" for k, v in scored.items()) + f"; using {best}")
         if start is not None:
             log(f"window {widx}: MIP start with M = {start['M']}")
         t_start = time.time()
@@ -270,3 +279,50 @@ def verify_schedule_prefix(net, prefix) -> int:
     """Peak memory of a prefix (the rest not yet scheduled)."""
     r = verify_schedule(net, prefix)
     return r["peak"]
+
+
+def dfs_order(net: Netlist, done, U) -> list:
+    """Post-order depth-first completion (Sethi-Ullman style): outputs in file
+    order; before a gate, its unprocessed operands, the one with the larger
+    unprocessed cone first. A constructive MIP start (D-5 candidate)."""
+    gates = net.gates
+    Us = set(U)
+    seen = set(done)
+    out = []
+    cone_size: dict = {}
+
+    def size(g):
+        if g in cone_size:
+            return cone_size[g]
+        stack, s = [g], set()
+        while stack:
+            x = stack.pop()
+            if x in s or x in seen or x not in Us:
+                continue
+            s.add(x)
+            stack.extend(p for p in net.preds[x] if p in gates)
+        cone_size[g] = len(s)
+        return cone_size[g]
+
+    def visit(g):
+        # iterative post-order to avoid deep recursion on long carry chains
+        stack = [(g, False)]
+        while stack:
+            x, expanded = stack.pop()
+            if x in seen or x not in Us:
+                continue
+            if expanded:
+                seen.add(x)
+                out.append(x)
+                continue
+            stack.append((x, True))
+            ops = [p for p in net.preds[x] if p in gates and p not in seen and p in Us]
+            for p in sorted(ops, key=size):          # largest pushed last = visited first
+                stack.append((p, False))
+
+    roots = [o for o in net.outputs if o in Us] + [g for g in U if not net.succs[g]]
+    for r in roots:
+        cone_size.clear()
+        visit(r)
+    out += [g for g in U if g not in seen]           # gates no output depends on
+    return _topo_complete(net, done, out, U)

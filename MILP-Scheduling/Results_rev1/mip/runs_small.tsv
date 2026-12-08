@@ -1,0 +1,8 @@
+D3_monolithic_cplex_add4_MAJ-NOT	new	--netlist add4_MAJ-NOT --mode monolithic --solver cplex --window-time 7200
+D3_monolithic_cpsat_add4_MAJ-NOT	new	--netlist add4_MAJ-NOT --mode monolithic --solver cpsat --window-time 7200
+D3_monolithic_cplex_add8_MAJ-NOT	new	--netlist add8_MAJ-NOT --mode monolithic --solver cplex --window-time 7200
+D3_monolithic_cpsat_add8_MAJ-NOT	new	--netlist add8_MAJ-NOT --mode monolithic --solver cpsat --window-time 7200
+D3_monolithic_cplex_adder_4bit	new	--netlist adder_4bit --mode monolithic --solver cplex --window-time 7200
+D3_monolithic_cpsat_adder_4bit	new	--netlist adder_4bit --mode monolithic --solver cpsat --window-time 7200
+D3_monolithic_cplex_adder_8bit	new	--netlist adder_8bit --mode monolithic --solver cplex --window-time 7200
+D3_monolithic_cpsat_adder_8bit	new	--netlist adder_8bit --mode monolithic --solver cpsat --window-time 7200

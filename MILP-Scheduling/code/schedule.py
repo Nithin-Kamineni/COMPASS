@@ -58,7 +58,7 @@ def main(argv=None) -> int:
     ap.add_argument("--threads", type=int, default=int(os.environ.get("SLURM_CPUS_PER_TASK", 4)))
     ap.add_argument("--chunk", type=float, default=900.0, help="CPLEX incumbent checkpoint interval (s)")
     ap.add_argument("--no-asap-alap", action="store_true")
-    ap.add_argument("--warm", choices=["greedy", "carry", "none"], default="greedy")
+    ap.add_argument("--warm", choices=["greedy", "dfs", "carry", "best", "none"], default="greedy")
     ap.add_argument("--z-continuous", action="store_true", help="z in [0,1] (pre-rev1); default binary")
     ap.add_argument("--cplex-set", action="append", default=[], help='e.g. "set emphasis mip 2"')
     ap.add_argument("--seed", type=int, default=0)

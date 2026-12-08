@@ -254,3 +254,27 @@ def test_replay_detects_a_broken_program():
     _, outs = replay.adder_roles(net, 4)
     got = [sum(((rows[f"OUT{o}"] >> l) & 1) << j for j, o in enumerate(outs)) for l in range(256)]
     assert got != expect
+
+
+@pytest.mark.parametrize("name", ["add8_MAJ-NOT", "adder_8bit", "mul8_MAJ-NOT"])
+def test_constructive_starts_are_valid_sequences(name):
+    net = nl.load(name)
+    U = topo_order_of(net.gates, net.preds)
+    for order in (scheduler.greedy_order(net, [], U), scheduler.dfs_order(net, [], U)):
+        assert sorted(order) == sorted(U)
+        assert verify_schedule(net, order)["ok"]
+    # from a partial state too
+    half = U[: len(U) // 2]
+    rest = [g for g in U if g not in set(half)]
+    for order in (scheduler.greedy_order(net, half, rest), scheduler.dfs_order(net, half, rest)):
+        assert verify_schedule(net, half + order)["ok"]
+
+
+def test_warm_best_picks_the_lower_start(tmp_path):
+    net = nl.load("add4_MAJ-NOT")
+    seen = []
+    cfg = scheduler.default_config(k=200, frac=1.0, m=1, solver="cpsat", window_time=30, threads=2,
+                                   warm="best")
+    scheduler.run(net, cfg, str(tmp_path / "r.json"), str(tmp_path / "w"), log=seen.append)
+    line = next(s for s in seen if "start candidates" in s)
+    assert "greedy M=10" in line and "dfs M=6" in line and line.endswith("using dfs")
