@@ -23,7 +23,7 @@
 |---|---|---|---|---|---|
 | 1 | **A — GA + model** (P1 → P2 → P3) | `Run session A of CODE_IMPLEMENTATION_PLAN.md` | **now** | read the P3 finding and Decision A-7 | ✅ |
 | 1 | **B — Baseline sources** (P4 + P5) | `Run session B of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside A | none | ✅ |
-| 1b | **A2 — Weight-stationary passes** (P3b, option B, D20) | the prompt in `prompts/session_A2_option_B.md` | **now** (A and B are ✅) | approve its plan before it codes | ⬜ |
+| 1b | **A2 — Weight-stationary passes** (P3b, option B, D20) | the prompt in `prompts/session_A2_option_B.md` | **now** (A and B are ✅) | approve its plan before it codes | ✅ |
 | 2 | **C — Baselines + runs** (P6 → P7 → P8) | `Run session C of CODE_IMPLEMENTATION_PLAN.md` | when A, **A2** and B are ✅ | pick the hardware config from its sweep table | ⬜ |
 | 3 | **D — Paper** (P9 → P10 → P11) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | when C is ✅ | don't edit on overleaf.com while D runs; review the text diff | ⬜ |
 | — | **Resume** any session that stopped or ran out of context | the same line again | anytime | none | — |
@@ -247,7 +247,7 @@ Source: `GA-Mapping/results_rev1/fit_report.md` (+ `.json`), from `tools/fit_rep
 **Finding that affects D2 and the paper (please read).** Weights are not the limit; their *replicas* are. In this layout every column holds its own copy of the filter values it multiplies (bit-serial SIMD needs both operands in the same column), and each mapping lays a whole layer out at once (rows ≤ 240 allow at most 15 values per column, so N_PE × 256 × N_mult = MACs forces large N_PE). ResNet50's 51 MB of weights become ~5.8 GB of stored copies, VGG16's 277 MB become 8.6 GB. So: (1) **D2 stays at 8 GiB**; the 2 GiB switch condition ("every model fits") fails, and VGG16/U-Net cannot even run one layer at 2 GiB. (2) At 8 GiB, five of eight models reload weights every inference (energy +28–61% over the no-capacity per-layer optimum). (3) On MAGIC these reloads are ReRAM writes: 5.4–22 GB of copies written per inference (VGG16 8.6 GB, ResNet50 5.8 GB, BERT 21.7 GB), while only the unique 16–277 MB cross the host link, which matters for the P8 endurance report. The per-layer cost model itself is unchanged; this is what enforcing the capacity (R3.2) exposes. A mapping model with temporal reuse of PEs inside a layer would change this, but that is a method change and is not done. **Update 2026-12-07: adopted as option B (D20), implemented in Phase P3b.**
 - Pipelined reload (D4b/D19): a step overlaps the next group's reload with compute only when both groups fit in disjoint banks; otherwise that step is sequential. Reloads use the same channels as activation I/O and never overlap it.
 
-## Phase P3b — Weight-stationary passes, option B (session A2) ⏳ (about 95%: all done except the BERT run under the 0.1% tolerance, running, and the merge into `rev1`)
+## Phase P3b — Weight-stationary passes, option B (session A2) ✅ (merged into `rev1` at `8e53423`, 2026-12-08; BERT under the 0.1% tolerance rule was left as a separate run, not needed for the merge)
 
 Decided 2026-12-07 (D20). Design, equations, estimates and the knob list: `docs/weight_passes_plan.html` sections 3, 4, 6 and 10; write-up material: `paper.md`. Worktree `../ESO_A2`, branch `rev1-A2` from `rev1` (at `00708e1`, which already contains `rev1-A`). Rules 1–9 apply. Paths below are relative to `GA-Mapping/`; line numbers are on `rev1`.
 
@@ -404,7 +404,7 @@ Decided 2026-12-07 (D20). Design, equations, estimates and the knob list: `docs/
 *Review subagent given the diff, not the conclusions. It found 2 bugs, both fixed (07940ff). First, `normalize_passes` could raise the energy of attention GEMMs by up to 41%: it now never accepts a worse objective. Second, `factor_move`/`local_search` raised a KeyError with `max_T`. Also fixed: a cli guard, the config error message, an EDP-walk guard, and notes on the fallback. Kept on purpose, now recorded: the layer-group fallback ignores `t_mode` and the objective (each layer takes its least energy + reload point, D4). With passes off, archives keep latency as a 4th key, so latency or PE choices among equal-energy ties may differ from `00708e1`; energies are identical (fit report A vs `fit_report_v2`: every energy ratio 1.000000). Mutation check extended to the GA and allocator: 11/11 caught.*
 - A review subagent gets the diff `rev1..rev1-A2` and the test files, not this plan's conclusions. It re-runs the brute-force allocator checks and the mutation script. I fix the real findings and record the review under "Decisions" as for sessions A and B.
 
-#### A2-10 Close-out ⏳ (coverage rows filled; merge after the BERT run)
+#### A2-10 Close-out ✅ (coverage rows filled; full suite 69 passed, ESO_SLOW 457-layer tests passed, mutants 11/11; `rev1` fast-forwarded to `rev1-A2` = `8e53423`)
 - Tick the tasks, fill the tables, update the coverage rows (R2.1, R2.2, R3.2, R3.8), and add a D-row for each modelling choice.
 - Merge `rev1-A2` → `rev1` with all tests passing. Set the session table row to ✅.
 
@@ -429,7 +429,7 @@ Decided 2026-12-07 (D20). Design, equations, estimates and the knob list: `docs/
 - [x] In-bank copy-write time for weight swaps (fallback path): model it with a cited write rate. *(A2-6)* *Done (d267953): `dram.sources.md` §10. SIM-DRAM: one 1 KB row per bank in 176 ns (HBM2 tRCD + 32 WRITEs at tCCD_L 4 ns + tWL + tBURST + tWR + tRP, O'Connor Table 2; 256 bit per WRITE, Micron HBM2E) = 46.5 bit/ns per bank; MAGIC: tile bus 384 bit at 1.2 GHz (ISAAC Table I) = 460.8 bit/ns per bank (crossbar row write 2 × 1.1 ns, FloatPIM, not binding). Banks write in parallel; reload time = link + copies / (banks × rate). No declared value changed (new keys `arrayWrite`).*
 - [x] Re-run archives and the fit report at 8 and 2 GiB; replace the estimates in `paper.md` §7 and the plan page with measured numbers. *(A2-7)*
 - [x] Hand-off to session C: baseline converters express each baseline's own temporal loops in L3; every method uses the same allocator. *(A2-8)* ✅ *(text in Phase P6)*
-- [ ] Independent code review of the diff (rule 5), then merge into `rev1`. *(A2-9, A2-10)*
+- [x] Independent code review of the diff (rule 5), then merge into `rev1`. *(A2-9, A2-10)*
 
 ## Phase P4 — Collect papers (session B) ✅
 
