@@ -1,0 +1,8926 @@
+{
+ "git": "54130ee61c3a9dd32cece3237d36bf41813d31e4",
+ "provenance": {
+  "experiment": {
+   "capacity_GiB": [
+    8,
+    2
+   ],
+   "passes": true,
+   "max_T": null,
+   "t_mode": "searched",
+   "allocator_objective": "energy_then_latency",
+   "energy_tolerance": 0.001,
+   "latency_limit_ns": null,
+   "scheduler": "ESO",
+   "reserved_rows": {
+    "magic": {
+     "ESO": 16,
+     "SIMPLEX": 24,
+     "CONE": 58,
+     "STAR": 70,
+     "LOGIC": 58
+    },
+    "majority": {
+     "ESO": 16,
+     "SIMPLEX": 92,
+     "CONE": 26,
+     "STAR": 72,
+     "LOGIC": 192
+    }
+   },
+   "budget_steps": 13,
+   "reload_mode": "pipelined"
+  },
+  "hw": null,
+  "sha256": {
+   "experiment.json": "0d74271ce71bf4b164ab0b9abe0025ae58baebe4520566547307d83b7dd1ebae",
+   "dram.json": "b2c7a84459f0600943fe20eb620626800b2ca879a4ce75d61f31271c224a4276"
+  },
+  "git": "54130ee61c3a9dd32cece3237d36bf41813d31e4"
+ },
+ "layers": [
+  {
+   "method": "CIMWise",
+   "layer": "011_efficientnet_b0_features_3_0_block_1_0.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    2695156,
+    2674758,
+    2712510,
+    2683960,
+    2684749
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "011_efficientnet_b0_features_3_0_block_1_0.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0
+   ],
+   "latency": [
+    1.0
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "011_efficientnet_b0_features_3_0_block_1_0.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    1510701,
+    1281817,
+    1133445,
+    1360418,
+    1465638
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "011_efficientnet_b0_features_3_0_block_1_0.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.4416549597278863
+   ],
+   "latency": [
+    1.0
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "041_efficientnet_b0_features_6_2_block_1_0.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    1225589,
+    1345893,
+    1363611,
+    1349846,
+    1233598
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "041_efficientnet_b0_features_6_2_block_1_0.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0
+   ],
+   "latency": [
+    1.0
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "041_efficientnet_b0_features_6_2_block_1_0.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    618780,
+    698050,
+    487432,
+    718850,
+    453969
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "041_efficientnet_b0_features_6_2_block_1_0.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.541901508771033
+   ],
+   "latency": [
+    1.0
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.resnet50.l22.conv22.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0825280115196794,
+    1.0825280115196794,
+    1.0825280115196794,
+    1.0825280115196794,
+    1.0825280115196794
+   ],
+   "latency": [
+    1.358673100930002,
+    1.358673100930002,
+    1.358673100930002,
+    1.358673100930002,
+    1.358673100930002
+   ],
+   "evals": [
+    3163196,
+    3234666,
+    4046337,
+    4024963,
+    3297140
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.resnet50.l22.conv22.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0825280115196794
+   ],
+   "latency": [
+    1.2347199488649105
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.resnet50.l22.conv22.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.0616303856438474,
+    1.0616303856438474,
+    1.0616303856438474,
+    1.0616303856438474,
+    1.0616303856438474
+   ],
+   "latency": [
+    1.0723040472308296,
+    1.0723040472308296,
+    1.0723040472308296,
+    1.0723040472308296,
+    1.0723040472308296
+   ],
+   "evals": [
+    1379703,
+    1956157,
+    1139805,
+    2437959,
+    2100788
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.resnet50.l22.conv22.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.0616303856438474
+   ],
+   "latency": [
+    1.0723040472308296
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.resnet50.l27.conv27.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0,
+    1.0,
+    1.211268811901637,
+    1.0,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    2718598,
+    2988670,
+    2701360,
+    2974878,
+    2695529
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.resnet50.l27.conv27.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.211268811901637
+   ],
+   "latency": [
+    0.9092491843154458
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.resnet50.l27.conv27.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.0,
+    1.1585728031334537,
+    1.1585728031334537,
+    1.1585728031334537,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    848758,
+    1851677,
+    1246188,
+    1880486,
+    706053
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.resnet50.l27.conv27.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.1585728031334537
+   ],
+   "latency": [
+    0.9300723594640709
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.resnet50.l45.conv45.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    1324879,
+    1551210,
+    1331047,
+    1550901,
+    1297890
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.resnet50.l45.conv45.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.2116708049699478
+   ],
+   "latency": [
+    0.8450499599727221
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.resnet50.l45.conv45.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    322567,
+    945160,
+    575562,
+    970142,
+    867382
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.resnet50.l45.conv45.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.1588024931899532
+   ],
+   "latency": [
+    0.877276309343784
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.vgg16.l11.conv11.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0119979476288496,
+    1.0119979476288496,
+    1.0119979476288496,
+    1.0119979476288496,
+    1.0119979476288496
+   ],
+   "latency": [
+    1.3405458317013303,
+    1.3405458317013303,
+    1.3405458317013303,
+    1.3405458317013303,
+    1.3405458317013303
+   ],
+   "evals": [
+    3371496,
+    3753735,
+    3744338,
+    3399810,
+    3138752
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.vgg16.l11.conv11.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0825636305746094
+   ],
+   "latency": [
+    1.3050518724159015
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.vgg16.l11.conv11.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.1006022319947748,
+    1.0087114737939826,
+    1.0087114737939826,
+    1.1006022319947748,
+    1.0087114737939826
+   ],
+   "latency": [
+    1.124373144473046,
+    1.020244538313759,
+    1.020244538313759,
+    1.124373144473046,
+    1.020244538313759
+   ],
+   "evals": [
+    575234,
+    2262518,
+    2111752,
+    1981758,
+    310426
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.vgg16.l11.conv11.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.0616506341672338
+   ],
+   "latency": [
+    0.9942123867739373
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.vgg16.l15.fc2.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    964,
+    968,
+    908,
+    975,
+    1013
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.vgg16.l15.fc2.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.2116052708223715
+   ],
+   "latency": [
+    0.5755105233390694
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.vgg16.l15.fc2.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.0,
+    1.0,
+    1.0,
+    1.1809466734370493,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    281,
+    322,
+    505,
+    454,
+    217
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.vgg16.l15.fc2.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.1587650626209343
+   ],
+   "latency": [
+    0.5029458918306077
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "009_mobilenet_v2_features_3_conv_2.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.2065238615489395,
+    1.0,
+    1.2065238615489395,
+    1.2065238615489395,
+    1.2065238615489395
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    3942264,
+    3828280,
+    3914426,
+    4157507,
+    3842486
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "009_mobilenet_v2_features_3_conv_2.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.2065238615489395
+   ],
+   "latency": [
+    0.6767822537418051
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "009_mobilenet_v2_features_3_conv_2.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.1558458112530055,
+    1.1558458112530055,
+    1.1558458112530055,
+    1.1558458112530055,
+    1.1558458112530055
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    1682542,
+    1185358,
+    1780188,
+    1890949,
+    1459960
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "009_mobilenet_v2_features_3_conv_2.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.3672976725141577
+   ],
+   "latency": [
+    1.0
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.alexnet.l2.conv2.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    3058814,
+    3135554,
+    3260715,
+    3545840,
+    3094645
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.alexnet.l2.conv2.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0825585441843615
+   ],
+   "latency": [
+    1.2326959156134338
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.alexnet.l2.conv2.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.0,
+    1.1197076235795176,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.1396284574124222,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    1612543,
+    450672,
+    1013912,
+    1631613,
+    1135697
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.alexnet.l2.conv2.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.0971622901222147
+   ],
+   "latency": [
+    0.9622598925029072
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.alexnet.l5.fc0.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "evals": [
+    2799,
+    1923,
+    2040,
+    1759,
+    2036
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.alexnet.l5.fc0.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.2117020855668468
+   ],
+   "latency": [
+    0.8102074909812846
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.alexnet.l5.fc0.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.0,
+    1.0,
+    1.0,
+    1.0971686067671915,
+    1.0
+   ],
+   "latency": [
+    1.0,
+    1.0,
+    1.0,
+    0.7521849188707185,
+    1.0
+   ],
+   "evals": [
+    2222,
+    962,
+    1090,
+    115,
+    771
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.alexnet.l5.fc0.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.1588203575054978
+   ],
+   "latency": [
+    0.8363047302319487
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.unet.l14.conv14.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0824879768006899,
+    1.0824879768006899,
+    1.0824879768006899,
+    1.0824879768006899,
+    1.0824879768006899
+   ],
+   "latency": [
+    1.3348653813527798,
+    1.3348653813527798,
+    1.3348653813527798,
+    1.3348653813527798,
+    1.3348653813527798
+   ],
+   "evals": [
+    3705444,
+    3369368,
+    4005661,
+    4011111,
+    3400926
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.unet.l14.conv14.linalg.mlir",
+   "substrate": "magic",
+   "energy": [
+    1.0824879768006899
+   ],
+   "latency": [
+    1.3167928269980278
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  },
+  {
+   "method": "CIMWise",
+   "layer": "layerinfo.unet.l14.conv14.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.15343427009515,
+    1.15343427009515,
+    1.0616076219478292,
+    1.0616076219478292,
+    1.15343427009515
+   ],
+   "latency": [
+    1.1243556228428175,
+    1.1243556228428175,
+    0.9942132021301726,
+    0.9942132021301726,
+    1.1243556228428175
+   ],
+   "evals": [
+    1209665,
+    2491311,
+    2530010,
+    2597845,
+    2317075
+   ],
+   "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ]
+  },
+  {
+   "method": "PIM-DL",
+   "layer": "layerinfo.unet.l14.conv14.linalg.mlir",
+   "substrate": "majority",
+   "energy": [
+    1.0616076219478292
+   ],
+   "latency": [
+    0.9942132021301726
+   ],
+   "evals": [
+    null
+   ],
+   "seeds": [
+    0
+   ]
+  }
+ ],
+ "models": [
+  {
+   "model": "alexnet",
+   "substrate": "magic",
+   "gib": 8,
+   "ours": {
+    "energy": 43847800859.808,
+    "latency": 1091240.6068359374
+   },
+   "CIMWise": {
+    "energy": 61001843484.832,
+    "latency": 2383079.528939054
+   },
+   "PIM-DL": {
+    "fits": true,
+    "mode": "static",
+    "groups": [
+     [
+      0,
+      8
+     ]
+    ],
+    "energy": 47396104314.93761,
+    "latency": 1163928.8068359373,
+    "choice": [
+     "OUT-3",
+     "OUTF-5",
+     "IN-4",
+     "IN-4",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3"
+    ],
+    "pe_used": 760617,
+    "e_filt_once": 17154042625.024
+   },
+   "TriCIM": {
+    "fits": true,
+    "mode": "model-stationary",
+    "energy": 43847800859.808,
+    "latency": 1091240.6068359374,
+    "e_filt_once": 17154042625.024,
+    "pe_alloc": [
+     121500,
+     291266,
+     165317,
+     228535,
+     152357,
+     57697,
+     25643,
+     6261
+    ],
+    "pe_used": 311780,
+    "groups": [
+     [
+      0,
+      8
+     ]
+    ],
+    "bo_calls": 40,
+    "greedy_energy": 43847800859.808
+   }
+  },
+  {
+   "model": "alexnet",
+   "substrate": "magic",
+   "gib": 2,
+   "ours": {
+    "energy": 43847800859.808,
+    "latency": 1281623.0068359373
+   },
+   "CIMWise": {
+    "energy": 61001843484.832,
+    "latency": 1713175.1111706386
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      8
+     ]
+    ],
+    "energy": 65954944565.0496,
+    "latency": 1828462.3241389657,
+    "choice": [
+     "OUTF-4",
+     "OUTF-5",
+     "IN-4",
+     "IN-4",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 61001843484.832,
+    "latency": 1264973.9387803818,
+    "groups": [
+     [
+      0,
+      2
+     ],
+     [
+      2,
+      6
+     ],
+     [
+      6,
+      8
+     ]
+    ],
+    "pe_alloc": [
+     85524,
+     176620,
+     69285,
+     100493,
+     66995,
+     25371,
+     210703,
+     51441
+    ],
+    "e_reload": 17154042625.024,
+    "bo_calls": 24,
+    "groupings": 24,
+    "groupings_capped": false
+   }
+  },
+  {
+   "model": "alexnet",
+   "substrate": "majority",
+   "gib": 8,
+   "ours": {
+    "energy": 58038760078.75201,
+    "latency": 39829394.00683594
+   },
+   "CIMWise": {
+    "energy": 79264536327.584,
+    "latency": 62929029.80604791
+   },
+   "PIM-DL": {
+    "fits": true,
+    "mode": "static",
+    "groups": [
+     [
+      0,
+      8
+     ]
+    ],
+    "energy": 67233716671.289604,
+    "latency": 42477983.63183594,
+    "choice": [
+     "IN-3",
+     "OUTF-5",
+     "OUT-5",
+     "IN-4",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3"
+    ],
+    "pe_used": 443461,
+    "e_filt_once": 16938932787.2
+   },
+   "TriCIM": {
+    "fits": true,
+    "mode": "model-stationary",
+    "energy": 57985675918.75201,
+    "latency": 40252901.00683594,
+    "e_filt_once": 16938932787.2,
+    "pe_alloc": [
+     121500,
+     291266,
+     165317,
+     228535,
+     152357,
+     57697,
+     25643,
+     6261
+    ],
+    "pe_used": 311780,
+    "groups": [
+     [
+      0,
+      8
+     ]
+    ],
+    "bo_calls": 40,
+    "greedy_energy": 57985675918.75201
+   }
+  },
+  {
+   "model": "alexnet",
+   "substrate": "majority",
+   "gib": 2,
+   "ours": {
+    "energy": 58038760078.75201,
+    "latency": 41422286.00683594
+   },
+   "CIMWise": {
+    "energy": 78579549386.144,
+    "latency": 48896945.5487477
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      5
+     ],
+     [
+      5,
+      7
+     ],
+     [
+      7,
+      8
+     ]
+    ],
+    "energy": 84172649458.48961,
+    "latency": 45768066.09126576,
+    "choice": [
+     "IN-3",
+     "OUTF-5",
+     "OUT-5",
+     "IN-4",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 74924608705.95201,
+    "latency": 40756298.81933594,
+    "groups": [
+     [
+      0,
+      2
+     ],
+     [
+      2,
+      6
+     ],
+     [
+      6,
+      8
+     ]
+    ],
+    "pe_alloc": [
+     85524,
+     176620,
+     69285,
+     100493,
+     66995,
+     25371,
+     210703,
+     51441
+    ],
+    "e_reload": 16938932787.2,
+    "bo_calls": 24,
+    "groupings": 24,
+    "groupings_capped": false
+   }
+  },
+  {
+   "model": "vgg16",
+   "substrate": "magic",
+   "gib": 8,
+   "ours": {
+    "energy": 962049843892.864,
+    "latency": 21630550.58359375
+   },
+   "CIMWise": {
+    "energy": 1506262491780.1216,
+    "latency": 52076843.85412677
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      5
+     ],
+     [
+      5,
+      6
+     ],
+     [
+      6,
+      7
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      9
+     ],
+     [
+      9,
+      10
+     ],
+     [
+      10,
+      11
+     ],
+     [
+      11,
+      16
+     ]
+    ],
+    "energy": 1218161744781.5422,
+    "latency": 27649392.3639577,
+    "choice": [
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 1182710158355.891,
+    "latency": 27376039.607308272,
+    "groups": [
+     [
+      0,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      6
+     ],
+     [
+      6,
+      7
+     ],
+     [
+      7,
+      9
+     ],
+     [
+      9,
+      12
+     ],
+     [
+      12,
+      16
+     ]
+    ],
+    "pe_alloc": [
+     31775,
+     677867,
+     338934,
+     1048576,
+     349525,
+     699051,
+     1048576,
+     349525,
+     699051,
+     699051,
+     174763,
+     174762,
+     811492,
+     197057,
+     32172,
+     7855
+    ],
+    "e_reload": 209697638279.168,
+    "bo_calls": 40,
+    "groupings": 48,
+    "groupings_capped": false
+   }
+  },
+  {
+   "model": "vgg16",
+   "substrate": "magic",
+   "gib": 2,
+   "ours": {
+    "energy": 961259232180.4545,
+    "latency": 31707029.583593745
+   },
+   "CIMWise": {
+    "error": "a layer has no feasible mapping"
+   },
+   "PIM-DL": {
+    "fits": false,
+    "error": "a layer has no candidate on the chip"
+   },
+   "TriCIM": {
+    "fits": false,
+    "error": "a layer does not fit the chip (tile-stationary region)"
+   }
+  },
+  {
+   "model": "vgg16",
+   "substrate": "majority",
+   "gib": 8,
+   "ours": {
+    "energy": 1263837756353.5613,
+    "latency": 812260622.1835938
+   },
+   "CIMWise": {
+    "energy": 1877650599693.7476,
+    "latency": 902372195.6210938
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      5
+     ],
+     [
+      5,
+      6
+     ],
+     [
+      6,
+      7
+     ],
+     [
+      7,
+      9
+     ],
+     [
+      9,
+      12
+     ],
+     [
+      12,
+      13
+     ],
+     [
+      13,
+      14
+     ],
+     [
+      14,
+      15
+     ],
+     [
+      15,
+      16
+     ]
+    ],
+    "energy": 1515578897688.397,
+    "latency": 825331089.585423,
+    "choice": [
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 1474834893858.6367,
+    "latency": 822333962.864337,
+    "groups": [
+     [
+      0,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      6
+     ],
+     [
+      6,
+      7
+     ],
+     [
+      7,
+      9
+     ],
+     [
+      9,
+      12
+     ],
+     [
+      12,
+      16
+     ]
+    ],
+    "pe_alloc": [
+     31775,
+     677867,
+     338934,
+     1048576,
+     349525,
+     699051,
+     1048576,
+     349525,
+     699051,
+     699051,
+     174763,
+     174762,
+     811492,
+     197057,
+     32172,
+     7855
+    ],
+    "e_reload": 189319689103.36,
+    "bo_calls": 40,
+    "groupings": 48,
+    "groupings_capped": false
+   }
+  },
+  {
+   "model": "vgg16",
+   "substrate": "majority",
+   "gib": 2,
+   "ours": {
+    "energy": 1263837756353.5613,
+    "latency": 812260622.1835938
+   },
+   "CIMWise": {
+    "error": "a layer has no feasible mapping"
+   },
+   "PIM-DL": {
+    "fits": false,
+    "error": "a layer has no candidate on the chip"
+   },
+   "TriCIM": {
+    "fits": false,
+    "error": "a layer does not fit the chip (tile-stationary region)"
+   }
+  },
+  {
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 8,
+   "ours": {
+    "energy": 255180109341.39523,
+    "latency": 8179091.253710934
+   },
+   "CIMWise": {
+    "energy": 343835660978.899,
+    "latency": 13237467.158255259
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      5
+     ],
+     [
+      5,
+      6
+     ],
+     [
+      6,
+      7
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      9
+     ],
+     [
+      9,
+      10
+     ],
+     [
+      10,
+      11
+     ],
+     [
+      11,
+      12
+     ],
+     [
+      12,
+      13
+     ],
+     [
+      13,
+      15
+     ],
+     [
+      15,
+      16
+     ],
+     [
+      16,
+      17
+     ],
+     [
+      17,
+      18
+     ],
+     [
+      18,
+      19
+     ],
+     [
+      19,
+      20
+     ],
+     [
+      20,
+      21
+     ],
+     [
+      21,
+      22
+     ],
+     [
+      22,
+      23
+     ],
+     [
+      23,
+      24
+     ],
+     [
+      24,
+      26
+     ],
+     [
+      26,
+      27
+     ],
+     [
+      27,
+      29
+     ],
+     [
+      29,
+      30
+     ],
+     [
+      30,
+      32
+     ],
+     [
+      32,
+      33
+     ],
+     [
+      33,
+      35
+     ],
+     [
+      35,
+      36
+     ],
+     [
+      36,
+      38
+     ],
+     [
+      38,
+      39
+     ],
+     [
+      39,
+      40
+     ],
+     [
+      40,
+      41
+     ],
+     [
+      41,
+      43
+     ],
+     [
+      43,
+      44
+     ],
+     [
+      44,
+      45
+     ],
+     [
+      45,
+      46
+     ],
+     [
+      46,
+      47
+     ],
+     [
+      47,
+      48
+     ],
+     [
+      48,
+      49
+     ],
+     [
+      49,
+      50
+     ],
+     [
+      50,
+      51
+     ],
+     [
+      51,
+      52
+     ],
+     [
+      52,
+      53
+     ],
+     [
+      53,
+      54
+     ]
+    ],
+    "energy": 373899695452.47363,
+    "latency": 14144704.017267318,
+    "choice": [
+     "OUT-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 343835660978.89905,
+    "latency": 12661110.060711876,
+    "groups": [
+     [
+      0,
+      9
+     ],
+     [
+      9,
+      19
+     ],
+     [
+      19,
+      30
+     ],
+     [
+      30,
+      43
+     ],
+     [
+      43,
+      53
+     ],
+     [
+      53,
+      54
+     ]
+    ],
+    "pe_alloc": [
+     207098,
+     22541,
+     184056,
+     90165,
+     90165,
+     90165,
+     184056,
+     90165,
+     90165,
+     139045,
+     70160,
+     140321,
+     139045,
+     70160,
+     140320,
+     70160,
+     139045,
+     70160,
+     70160,
+     121664,
+     62436,
+     62436,
+     121664,
+     62436,
+     124871,
+     121664,
+     62435,
+     124871,
+     62435,
+     121664,
+     62436,
+     62436,
+     121664,
+     62436,
+     62436,
+     121664,
+     62436,
+     62435,
+     121664,
+     62435,
+     62435,
+     121664,
+     62435,
+     133153,
+     149797,
+     66576,
+     133152,
+     66576,
+     149797,
+     66576,
+     66576,
+     149797,
+     66576,
+     1048576
+    ],
+    "e_reload": 84183588854.57918,
+    "bo_calls": 40,
+    "groupings": 7737,
+    "groupings_capped": false
+   }
+  },
+  {
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 2,
+   "ours": {
+    "energy": 255231551537.87524,
+    "latency": 16417471.053710952
+   },
+   "CIMWise": {
+    "energy": 343835660978.899,
+    "latency": 9552583.203823552
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      5
+     ],
+     [
+      5,
+      6
+     ],
+     [
+      6,
+      7
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      9
+     ],
+     [
+      9,
+      10
+     ],
+     [
+      10,
+      11
+     ],
+     [
+      11,
+      12
+     ],
+     [
+      12,
+      13
+     ],
+     [
+      13,
+      15
+     ],
+     [
+      15,
+      16
+     ],
+     [
+      16,
+      17
+     ],
+     [
+      17,
+      18
+     ],
+     [
+      18,
+      19
+     ],
+     [
+      19,
+      20
+     ],
+     [
+      20,
+      21
+     ],
+     [
+      21,
+      22
+     ],
+     [
+      22,
+      23
+     ],
+     [
+      23,
+      24
+     ],
+     [
+      24,
+      26
+     ],
+     [
+      26,
+      27
+     ],
+     [
+      27,
+      29
+     ],
+     [
+      29,
+      30
+     ],
+     [
+      30,
+      32
+     ],
+     [
+      32,
+      33
+     ],
+     [
+      33,
+      35
+     ],
+     [
+      35,
+      36
+     ],
+     [
+      36,
+      38
+     ],
+     [
+      38,
+      39
+     ],
+     [
+      39,
+      40
+     ],
+     [
+      40,
+      41
+     ],
+     [
+      41,
+      43
+     ],
+     [
+      43,
+      44
+     ],
+     [
+      44,
+      45
+     ],
+     [
+      45,
+      46
+     ],
+     [
+      46,
+      47
+     ],
+     [
+      47,
+      48
+     ],
+     [
+      48,
+      49
+     ],
+     [
+      49,
+      50
+     ],
+     [
+      50,
+      51
+     ],
+     [
+      51,
+      52
+     ],
+     [
+      52,
+      53
+     ],
+     [
+      53,
+      54
+     ]
+    ],
+    "energy": 373899695452.47363,
+    "latency": 10779800.774342027,
+    "choice": [
+     "OUT-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 346349893153.0814,
+    "latency": 7908689.697643693,
+    "groups": [
+     [
+      0,
+      8
+     ],
+     [
+      8,
+      15
+     ],
+     [
+      15,
+      23
+     ],
+     [
+      23,
+      27
+     ],
+     [
+      27,
+      31
+     ],
+     [
+      31,
+      36
+     ],
+     [
+      36,
+      39
+     ],
+     [
+      39,
+      43
+     ],
+     [
+      43,
+      45
+     ],
+     [
+      45,
+      49
+     ],
+     [
+      49,
+      53
+     ],
+     [
+      53,
+      54
+     ]
+    ],
+    "pe_alloc": [
+     62330,
+     6784,
+     42241,
+     27137,
+     27137,
+     27137,
+     42241,
+     27137,
+     26068,
+     39836,
+     26067,
+     52135,
+     39836,
+     26067,
+     52135,
+     27115,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     44954,
+     89907,
+     82330,
+     44953,
+     89907,
+     44954,
+     82330,
+     44953,
+     39970,
+     71117,
+     39970,
+     39970,
+     71117,
+     66108,
+     66108,
+     129928,
+     53516,
+     53516,
+     101596,
+     53516,
+     123362,
+     138782,
+     41943,
+     83886,
+     41943,
+     94372,
+     49932,
+     49932,
+     112348,
+     49932,
+     262144
+    ],
+    "e_reload": 82631658180.19838,
+    "bo_calls": 40,
+    "groupings": 20000,
+    "groupings_capped": true
+   }
+  },
+  {
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 8,
+   "ours": {
+    "energy": 334766710987.88477,
+    "latency": 241063005.05371094
+   },
+   "CIMWise": {
+    "energy": 429593353101.6259,
+    "latency": 357698256.75639313
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      5
+     ],
+     [
+      5,
+      7
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      9
+     ],
+     [
+      9,
+      10
+     ],
+     [
+      10,
+      11
+     ],
+     [
+      11,
+      12
+     ],
+     [
+      12,
+      13
+     ],
+     [
+      13,
+      14
+     ],
+     [
+      14,
+      15
+     ],
+     [
+      15,
+      16
+     ],
+     [
+      16,
+      17
+     ],
+     [
+      17,
+      18
+     ],
+     [
+      18,
+      19
+     ],
+     [
+      19,
+      20
+     ],
+     [
+      20,
+      21
+     ],
+     [
+      21,
+      22
+     ],
+     [
+      22,
+      23
+     ],
+     [
+      23,
+      24
+     ],
+     [
+      24,
+      25
+     ],
+     [
+      25,
+      26
+     ],
+     [
+      26,
+      27
+     ],
+     [
+      27,
+      30
+     ],
+     [
+      30,
+      31
+     ],
+     [
+      31,
+      34
+     ],
+     [
+      34,
+      35
+     ],
+     [
+      35,
+      36
+     ],
+     [
+      36,
+      37
+     ],
+     [
+      37,
+      38
+     ],
+     [
+      38,
+      39
+     ],
+     [
+      39,
+      40
+     ],
+     [
+      40,
+      41
+     ],
+     [
+      41,
+      42
+     ],
+     [
+      42,
+      45
+     ],
+     [
+      45,
+      46
+     ],
+     [
+      46,
+      47
+     ],
+     [
+      47,
+      48
+     ],
+     [
+      48,
+      52
+     ],
+     [
+      52,
+      54
+     ]
+    ],
+    "energy": 451692523882.4,
+    "latency": 284609019.10975635,
+    "choice": [
+     "OUT-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 423688571874.8227,
+    "latency": 250356795.8333162,
+    "groups": [
+     [
+      0,
+      9
+     ],
+     [
+      9,
+      19
+     ],
+     [
+      19,
+      30
+     ],
+     [
+      30,
+      43
+     ],
+     [
+      43,
+      53
+     ],
+     [
+      53,
+      54
+     ]
+    ],
+    "pe_alloc": [
+     207098,
+     22541,
+     184056,
+     90165,
+     90165,
+     90165,
+     184056,
+     90165,
+     90165,
+     139045,
+     70160,
+     140321,
+     139045,
+     70160,
+     140320,
+     70160,
+     139045,
+     70160,
+     70160,
+     121664,
+     62436,
+     62436,
+     121664,
+     62436,
+     124871,
+     121664,
+     62435,
+     124871,
+     62435,
+     121664,
+     62436,
+     62436,
+     121664,
+     62436,
+     62436,
+     121664,
+     62436,
+     62435,
+     121664,
+     62435,
+     62435,
+     121664,
+     62435,
+     133153,
+     149797,
+     66576,
+     133152,
+     66576,
+     149797,
+     66576,
+     66576,
+     149797,
+     66576,
+     1048576
+    ],
+    "e_reload": 87473350092.79999,
+    "bo_calls": 40,
+    "groupings": 7737,
+    "groupings_capped": false
+   }
+  },
+  {
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 2,
+   "ours": {
+    "energy": 334976167770.42566,
+    "latency": 343858779.05371094
+   },
+   "CIMWise": {
+    "energy": 439881005565.8563,
+    "latency": 285533004.6560758
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      5
+     ],
+     [
+      5,
+      7
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      9
+     ],
+     [
+      9,
+      10
+     ],
+     [
+      10,
+      11
+     ],
+     [
+      11,
+      12
+     ],
+     [
+      12,
+      13
+     ],
+     [
+      13,
+      14
+     ],
+     [
+      14,
+      15
+     ],
+     [
+      15,
+      16
+     ],
+     [
+      16,
+      17
+     ],
+     [
+      17,
+      18
+     ],
+     [
+      18,
+      19
+     ],
+     [
+      19,
+      20
+     ],
+     [
+      20,
+      21
+     ],
+     [
+      21,
+      22
+     ],
+     [
+      22,
+      23
+     ],
+     [
+      23,
+      24
+     ],
+     [
+      24,
+      25
+     ],
+     [
+      25,
+      26
+     ],
+     [
+      26,
+      27
+     ],
+     [
+      27,
+      30
+     ],
+     [
+      30,
+      31
+     ],
+     [
+      31,
+      34
+     ],
+     [
+      34,
+      35
+     ],
+     [
+      35,
+      36
+     ],
+     [
+      36,
+      37
+     ],
+     [
+      37,
+      38
+     ],
+     [
+      38,
+      39
+     ],
+     [
+      39,
+      40
+     ],
+     [
+      40,
+      41
+     ],
+     [
+      41,
+      42
+     ],
+     [
+      42,
+      45
+     ],
+     [
+      45,
+      46
+     ],
+     [
+      46,
+      47
+     ],
+     [
+      47,
+      48
+     ],
+     [
+      48,
+      52
+     ],
+     [
+      52,
+      54
+     ]
+    ],
+    "energy": 451692523882.4,
+    "latency": 256868840.2272212,
+    "choice": [
+     "OUT-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 426144096041.6834,
+    "latency": 249113392.46489513,
+    "groups": [
+     [
+      0,
+      8
+     ],
+     [
+      8,
+      15
+     ],
+     [
+      15,
+      23
+     ],
+     [
+      23,
+      27
+     ],
+     [
+      27,
+      31
+     ],
+     [
+      31,
+      36
+     ],
+     [
+      36,
+      39
+     ],
+     [
+      39,
+      43
+     ],
+     [
+      43,
+      45
+     ],
+     [
+      45,
+      49
+     ],
+     [
+      49,
+      53
+     ],
+     [
+      53,
+      54
+     ]
+    ],
+    "pe_alloc": [
+     62330,
+     6784,
+     42241,
+     27137,
+     27137,
+     27137,
+     42241,
+     27137,
+     26068,
+     39836,
+     26067,
+     52135,
+     39836,
+     26067,
+     52135,
+     27115,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     44954,
+     89907,
+     82330,
+     44953,
+     89907,
+     44954,
+     82330,
+     44953,
+     39970,
+     71117,
+     39970,
+     39970,
+     71117,
+     66108,
+     66108,
+     129928,
+     53516,
+     53516,
+     101596,
+     53516,
+     123362,
+     138782,
+     41943,
+     83886,
+     41943,
+     94372,
+     49932,
+     49932,
+     112348,
+     49932,
+     262144
+    ],
+    "e_reload": 85943889274.87999,
+    "bo_calls": 40,
+    "groupings": 20000,
+    "groupings_capped": true
+   }
+  },
+  {
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 8,
+   "ours": {
+    "energy": 716722379278.6503,
+    "latency": 36964042.65371099
+   },
+   "CIMWise": {
+    "energy": 952199413487.52,
+    "latency": 35645818.46081937
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      5
+     ],
+     [
+      5,
+      6
+     ],
+     [
+      6,
+      7
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      9
+     ],
+     [
+      9,
+      10
+     ],
+     [
+      10,
+      11
+     ],
+     [
+      11,
+      12
+     ],
+     [
+      12,
+      13
+     ],
+     [
+      13,
+      15
+     ],
+     [
+      15,
+      16
+     ],
+     [
+      16,
+      17
+     ],
+     [
+      17,
+      18
+     ],
+     [
+      18,
+      19
+     ],
+     [
+      19,
+      20
+     ],
+     [
+      20,
+      21
+     ],
+     [
+      21,
+      22
+     ],
+     [
+      22,
+      23
+     ],
+     [
+      23,
+      24
+     ],
+     [
+      24,
+      25
+     ],
+     [
+      25,
+      26
+     ],
+     [
+      26,
+      27
+     ],
+     [
+      27,
+      28
+     ],
+     [
+      28,
+      29
+     ],
+     [
+      29,
+      30
+     ],
+     [
+      30,
+      31
+     ],
+     [
+      31,
+      32
+     ],
+     [
+      32,
+      33
+     ],
+     [
+      33,
+      34
+     ],
+     [
+      34,
+      35
+     ],
+     [
+      35,
+      36
+     ],
+     [
+      36,
+      38
+     ],
+     [
+      38,
+      39
+     ],
+     [
+      39,
+      41
+     ],
+     [
+      41,
+      43
+     ],
+     [
+      43,
+      44
+     ],
+     [
+      44,
+      46
+     ],
+     [
+      46,
+      47
+     ],
+     [
+      47,
+      49
+     ],
+     [
+      49,
+      50
+     ],
+     [
+      50,
+      52
+     ],
+     [
+      52,
+      53
+     ],
+     [
+      53,
+      55
+     ],
+     [
+      55,
+      56
+     ],
+     [
+      56,
+      58
+     ],
+     [
+      58,
+      59
+     ],
+     [
+      59,
+      61
+     ],
+     [
+      61,
+      62
+     ],
+     [
+      62,
+      64
+     ],
+     [
+      64,
+      65
+     ],
+     [
+      65,
+      67
+     ],
+     [
+      67,
+      68
+     ],
+     [
+      68,
+      70
+     ],
+     [
+      70,
+      71
+     ],
+     [
+      71,
+      73
+     ],
+     [
+      73,
+      74
+     ],
+     [
+      74,
+      76
+     ],
+     [
+      76,
+      77
+     ],
+     [
+      77,
+      79
+     ],
+     [
+      79,
+      80
+     ],
+     [
+      80,
+      82
+     ],
+     [
+      82,
+      83
+     ],
+     [
+      83,
+      84
+     ],
+     [
+      84,
+      85
+     ],
+     [
+      85,
+      86
+     ],
+     [
+      86,
+      87
+     ],
+     [
+      87,
+      88
+     ],
+     [
+      88,
+      89
+     ],
+     [
+      89,
+      90
+     ],
+     [
+      90,
+      91
+     ],
+     [
+      91,
+      92
+     ],
+     [
+      92,
+      93
+     ],
+     [
+      93,
+      94
+     ],
+     [
+      94,
+      95
+     ],
+     [
+      95,
+      96
+     ],
+     [
+      96,
+      97
+     ],
+     [
+      97,
+      98
+     ],
+     [
+      98,
+      99
+     ],
+     [
+      99,
+      100
+     ],
+     [
+      100,
+      101
+     ],
+     [
+      101,
+      102
+     ],
+     [
+      102,
+      103
+     ],
+     [
+      103,
+      104
+     ],
+     [
+      104,
+      105
+     ],
+     [
+      105,
+      106
+     ],
+     [
+      106,
+      107
+     ],
+     [
+      107,
+      108
+     ],
+     [
+      108,
+      109
+     ],
+     [
+      109,
+      110
+     ],
+     [
+      110,
+      111
+     ],
+     [
+      111,
+      112
+     ],
+     [
+      112,
+      113
+     ],
+     [
+      113,
+      114
+     ],
+     [
+      114,
+      115
+     ],
+     [
+      115,
+      116
+     ],
+     [
+      116,
+      117
+     ],
+     [
+      117,
+      118
+     ],
+     [
+      118,
+      119
+     ],
+     [
+      119,
+      120
+     ],
+     [
+      120,
+      121
+     ],
+     [
+      121,
+      122
+     ],
+     [
+      122,
+      123
+     ],
+     [
+      123,
+      124
+     ],
+     [
+      124,
+      125
+     ],
+     [
+      125,
+      126
+     ],
+     [
+      126,
+      127
+     ],
+     [
+      127,
+      128
+     ],
+     [
+      128,
+      129
+     ],
+     [
+      129,
+      130
+     ],
+     [
+      130,
+      131
+     ],
+     [
+      131,
+      132
+     ],
+     [
+      132,
+      133
+     ],
+     [
+      133,
+      134
+     ],
+     [
+      134,
+      135
+     ],
+     [
+      135,
+      136
+     ],
+     [
+      136,
+      137
+     ],
+     [
+      137,
+      138
+     ],
+     [
+      138,
+      139
+     ],
+     [
+      139,
+      140
+     ],
+     [
+      140,
+      141
+     ],
+     [
+      141,
+      142
+     ],
+     [
+      142,
+      143
+     ],
+     [
+      143,
+      144
+     ],
+     [
+      144,
+      145
+     ],
+     [
+      145,
+      147
+     ],
+     [
+      147,
+      150
+     ],
+     [
+      150,
+      154
+     ],
+     [
+      154,
+      156
+     ]
+    ],
+    "energy": 1022676460387.8464,
+    "latency": 38618678.48724538,
+    "choice": [
+     "OUT-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 952199413487.5201,
+    "latency": 36501798.06071195,
+    "groups": [
+     [
+      0,
+      16
+     ],
+     [
+      16,
+      32
+     ],
+     [
+      32,
+      48
+     ],
+     [
+      48,
+      64
+     ],
+     [
+      64,
+      80
+     ],
+     [
+      80,
+      94
+     ],
+     [
+      94,
+      109
+     ],
+     [
+      109,
+      122
+     ],
+     [
+      122,
+      132
+     ],
+     [
+      132,
+      143
+     ],
+     [
+      143,
+      152
+     ],
+     [
+      152,
+      156
+     ]
+    ],
+    "pe_alloc": [
+     109625,
+     11932,
+     88571,
+     47728,
+     47728,
+     47728,
+     88571,
+     47728,
+     47728,
+     88571,
+     47728,
+     95456,
+     88571,
+     47728,
+     95455,
+     47728,
+     92389,
+     49425,
+     49425,
+     92389,
+     49424,
+     49424,
+     92389,
+     49424,
+     49424,
+     92389,
+     49424,
+     49424,
+     92389,
+     49424,
+     49424,
+     92389,
+     47120,
+     47120,
+     87204,
+     47120,
+     94240,
+     87203,
+     47120,
+     94240,
+     47120,
+     87203,
+     47120,
+     47120,
+     87203,
+     47120,
+     47120,
+     87203,
+     51356,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51356,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     108146,
+     56428,
+     56428,
+     108146,
+     56428,
+     56427,
+     108146,
+     56427,
+     56427,
+     108146,
+     56427,
+     56427,
+     108146,
+     56427,
+     53772,
+     102172,
+     53772,
+     53772,
+     102171,
+     53772,
+     53772,
+     102171,
+     53772,
+     53772,
+     102171,
+     53772,
+     53772,
+     102171,
+     53772,
+     62436,
+     121664,
+     62436,
+     62436,
+     121664,
+     62436,
+     62436,
+     121664,
+     62435,
+     62435,
+     121664,
+     62435,
+     62435,
+     149760,
+     74923,
+     74923,
+     149760,
+     74923,
+     74923,
+     149760,
+     74922,
+     74922,
+     149760,
+     74917,
+     74917,
+     149747,
+     74917,
+     74917,
+     149747,
+     74917,
+     74917,
+     149747,
+     74917,
+     74916,
+     144006,
+     72366,
+     144731,
+     162822,
+     72366,
+     144731,
+     72366,
+     162822,
+     72366,
+     244431,
+     549971,
+     244431,
+     9743
+    ],
+    "e_reload": 226021661321.21622,
+    "bo_calls": 40,
+    "groupings": 20000,
+    "groupings_capped": true
+   }
+  },
+  {
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 2,
+   "ours": {
+    "energy": 717229584297.8885,
+    "latency": 111491629.25371091
+   },
+   "CIMWise": {
+    "energy": 952199413487.52,
+    "latency": 27140603.600219972
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      5
+     ],
+     [
+      5,
+      6
+     ],
+     [
+      6,
+      7
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      9
+     ],
+     [
+      9,
+      10
+     ],
+     [
+      10,
+      11
+     ],
+     [
+      11,
+      12
+     ],
+     [
+      12,
+      13
+     ],
+     [
+      13,
+      15
+     ],
+     [
+      15,
+      16
+     ],
+     [
+      16,
+      17
+     ],
+     [
+      17,
+      18
+     ],
+     [
+      18,
+      19
+     ],
+     [
+      19,
+      20
+     ],
+     [
+      20,
+      21
+     ],
+     [
+      21,
+      22
+     ],
+     [
+      22,
+      23
+     ],
+     [
+      23,
+      24
+     ],
+     [
+      24,
+      25
+     ],
+     [
+      25,
+      26
+     ],
+     [
+      26,
+      27
+     ],
+     [
+      27,
+      28
+     ],
+     [
+      28,
+      29
+     ],
+     [
+      29,
+      30
+     ],
+     [
+      30,
+      31
+     ],
+     [
+      31,
+      32
+     ],
+     [
+      32,
+      33
+     ],
+     [
+      33,
+      34
+     ],
+     [
+      34,
+      35
+     ],
+     [
+      35,
+      36
+     ],
+     [
+      36,
+      38
+     ],
+     [
+      38,
+      39
+     ],
+     [
+      39,
+      41
+     ],
+     [
+      41,
+      43
+     ],
+     [
+      43,
+      44
+     ],
+     [
+      44,
+      46
+     ],
+     [
+      46,
+      47
+     ],
+     [
+      47,
+      49
+     ],
+     [
+      49,
+      50
+     ],
+     [
+      50,
+      52
+     ],
+     [
+      52,
+      53
+     ],
+     [
+      53,
+      55
+     ],
+     [
+      55,
+      56
+     ],
+     [
+      56,
+      58
+     ],
+     [
+      58,
+      59
+     ],
+     [
+      59,
+      61
+     ],
+     [
+      61,
+      62
+     ],
+     [
+      62,
+      64
+     ],
+     [
+      64,
+      65
+     ],
+     [
+      65,
+      67
+     ],
+     [
+      67,
+      68
+     ],
+     [
+      68,
+      70
+     ],
+     [
+      70,
+      71
+     ],
+     [
+      71,
+      73
+     ],
+     [
+      73,
+      74
+     ],
+     [
+      74,
+      76
+     ],
+     [
+      76,
+      77
+     ],
+     [
+      77,
+      79
+     ],
+     [
+      79,
+      80
+     ],
+     [
+      80,
+      82
+     ],
+     [
+      82,
+      83
+     ],
+     [
+      83,
+      84
+     ],
+     [
+      84,
+      85
+     ],
+     [
+      85,
+      86
+     ],
+     [
+      86,
+      87
+     ],
+     [
+      87,
+      88
+     ],
+     [
+      88,
+      89
+     ],
+     [
+      89,
+      90
+     ],
+     [
+      90,
+      91
+     ],
+     [
+      91,
+      92
+     ],
+     [
+      92,
+      93
+     ],
+     [
+      93,
+      94
+     ],
+     [
+      94,
+      95
+     ],
+     [
+      95,
+      96
+     ],
+     [
+      96,
+      97
+     ],
+     [
+      97,
+      98
+     ],
+     [
+      98,
+      99
+     ],
+     [
+      99,
+      100
+     ],
+     [
+      100,
+      101
+     ],
+     [
+      101,
+      102
+     ],
+     [
+      102,
+      103
+     ],
+     [
+      103,
+      104
+     ],
+     [
+      104,
+      105
+     ],
+     [
+      105,
+      106
+     ],
+     [
+      106,
+      107
+     ],
+     [
+      107,
+      108
+     ],
+     [
+      108,
+      109
+     ],
+     [
+      109,
+      110
+     ],
+     [
+      110,
+      111
+     ],
+     [
+      111,
+      112
+     ],
+     [
+      112,
+      113
+     ],
+     [
+      113,
+      114
+     ],
+     [
+      114,
+      115
+     ],
+     [
+      115,
+      116
+     ],
+     [
+      116,
+      117
+     ],
+     [
+      117,
+      118
+     ],
+     [
+      118,
+      119
+     ],
+     [
+      119,
+      120
+     ],
+     [
+      120,
+      121
+     ],
+     [
+      121,
+      122
+     ],
+     [
+      122,
+      123
+     ],
+     [
+      123,
+      124
+     ],
+     [
+      124,
+      125
+     ],
+     [
+      125,
+      126
+     ],
+     [
+      126,
+      127
+     ],
+     [
+      127,
+      128
+     ],
+     [
+      128,
+      129
+     ],
+     [
+      129,
+      130
+     ],
+     [
+      130,
+      131
+     ],
+     [
+      131,
+      132
+     ],
+     [
+      132,
+      133
+     ],
+     [
+      133,
+      134
+     ],
+     [
+      134,
+      135
+     ],
+     [
+      135,
+      136
+     ],
+     [
+      136,
+      137
+     ],
+     [
+      137,
+      138
+     ],
+     [
+      138,
+      139
+     ],
+     [
+      139,
+      140
+     ],
+     [
+      140,
+      141
+     ],
+     [
+      141,
+      142
+     ],
+     [
+      142,
+      143
+     ],
+     [
+      143,
+      144
+     ],
+     [
+      144,
+      145
+     ],
+     [
+      145,
+      147
+     ],
+     [
+      147,
+      150
+     ],
+     [
+      150,
+      154
+     ],
+     [
+      154,
+      156
+     ]
+    ],
+    "energy": 1022676460387.8464,
+    "latency": 30888830.14878333,
+    "choice": [
+     "OUT-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 954713645661.7025,
+    "latency": 21975927.208754774,
+    "groups": [
+     [
+      0,
+      8
+     ],
+     [
+      8,
+      15
+     ],
+     [
+      15,
+      23
+     ],
+     [
+      23,
+      31
+     ],
+     [
+      31,
+      38
+     ],
+     [
+      38,
+      46
+     ],
+     [
+      46,
+      54
+     ],
+     [
+      54,
+      62
+     ],
+     [
+      62,
+      70
+     ],
+     [
+      70,
+      78
+     ],
+     [
+      78,
+      86
+     ],
+     [
+      86,
+      94
+     ],
+     [
+      94,
+      102
+     ],
+     [
+      102,
+      110
+     ],
+     [
+      110,
+      118
+     ],
+     [
+      118,
+      126
+     ],
+     [
+      126,
+      129
+     ],
+     [
+      129,
+      136
+     ],
+     [
+      136,
+      139
+     ],
+     [
+      139,
+      146
+     ],
+     [
+      146,
+      151
+     ],
+     [
+      151,
+      154
+     ],
+     [
+      154,
+      156
+     ]
+    ],
+    "pe_alloc": [
+     62330,
+     6784,
+     42241,
+     27137,
+     27137,
+     27137,
+     42241,
+     27137,
+     26068,
+     39836,
+     26067,
+     52135,
+     39836,
+     26067,
+     52135,
+     27115,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     54229,
+     42191,
+     26068,
+     52135,
+     26068,
+     39836,
+     26067,
+     26067,
+     39836,
+     26067,
+     27115,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     42191,
+     27115,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27115,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     42191,
+     27115,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27115,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     42191,
+     27115,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27115,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     66108,
+     66108,
+     129928,
+     31556,
+     31555,
+     52184,
+     31555,
+     31555,
+     52184,
+     31555,
+     66108,
+     129928,
+     66108,
+     28550,
+     45422,
+     28550,
+     28550,
+     45422,
+     28550,
+     57100,
+     69391,
+     30841,
+     61681,
+     30840,
+     69391,
+     61681,
+     61681,
+     138782,
+     252096,
+     10048
+    ],
+    "e_reload": 224469730646.8354,
+    "bo_calls": 40,
+    "groupings": 20000,
+    "groupings_capped": true
+   }
+  },
+  {
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 8,
+   "ours": {
+    "energy": 941373952227.6426,
+    "latency": 701012421.0537109
+   },
+   "CIMWise": {
+    "energy": 1180416606996.3828,
+    "latency": 1049045779.9563941
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      5
+     ],
+     [
+      5,
+      7
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      9
+     ],
+     [
+      9,
+      10
+     ],
+     [
+      10,
+      11
+     ],
+     [
+      11,
+      12
+     ],
+     [
+      12,
+      13
+     ],
+     [
+      13,
+      14
+     ],
+     [
+      14,
+      15
+     ],
+     [
+      15,
+      16
+     ],
+     [
+      16,
+      17
+     ],
+     [
+      17,
+      18
+     ],
+     [
+      18,
+      19
+     ],
+     [
+      19,
+      20
+     ],
+     [
+      20,
+      21
+     ],
+     [
+      21,
+      22
+     ],
+     [
+      22,
+      23
+     ],
+     [
+      23,
+      24
+     ],
+     [
+      24,
+      25
+     ],
+     [
+      25,
+      26
+     ],
+     [
+      26,
+      27
+     ],
+     [
+      27,
+      28
+     ],
+     [
+      28,
+      29
+     ],
+     [
+      29,
+      30
+     ],
+     [
+      30,
+      31
+     ],
+     [
+      31,
+      32
+     ],
+     [
+      32,
+      33
+     ],
+     [
+      33,
+      34
+     ],
+     [
+      34,
+      35
+     ],
+     [
+      35,
+      36
+     ],
+     [
+      36,
+      37
+     ],
+     [
+      37,
+      38
+     ],
+     [
+      38,
+      41
+     ],
+     [
+      41,
+      42
+     ],
+     [
+      42,
+      43
+     ],
+     [
+      43,
+      44
+     ],
+     [
+      44,
+      45
+     ],
+     [
+      45,
+      46
+     ],
+     [
+      46,
+      47
+     ],
+     [
+      47,
+      48
+     ],
+     [
+      48,
+      49
+     ],
+     [
+      49,
+      50
+     ],
+     [
+      50,
+      51
+     ],
+     [
+      51,
+      52
+     ],
+     [
+      52,
+      53
+     ],
+     [
+      53,
+      54
+     ],
+     [
+      54,
+      55
+     ],
+     [
+      55,
+      56
+     ],
+     [
+      56,
+      57
+     ],
+     [
+      57,
+      58
+     ],
+     [
+      58,
+      59
+     ],
+     [
+      59,
+      60
+     ],
+     [
+      60,
+      61
+     ],
+     [
+      61,
+      62
+     ],
+     [
+      62,
+      63
+     ],
+     [
+      63,
+      64
+     ],
+     [
+      64,
+      65
+     ],
+     [
+      65,
+      66
+     ],
+     [
+      66,
+      70
+     ],
+     [
+      70,
+      71
+     ],
+     [
+      71,
+      72
+     ],
+     [
+      72,
+      74
+     ],
+     [
+      74,
+      75
+     ],
+     [
+      75,
+      77
+     ],
+     [
+      77,
+      78
+     ],
+     [
+      78,
+      80
+     ],
+     [
+      80,
+      81
+     ],
+     [
+      81,
+      83
+     ],
+     [
+      83,
+      84
+     ],
+     [
+      84,
+      86
+     ],
+     [
+      86,
+      87
+     ],
+     [
+      87,
+      89
+     ],
+     [
+      89,
+      90
+     ],
+     [
+      90,
+      92
+     ],
+     [
+      92,
+      93
+     ],
+     [
+      93,
+      95
+     ],
+     [
+      95,
+      96
+     ],
+     [
+      96,
+      98
+     ],
+     [
+      98,
+      99
+     ],
+     [
+      99,
+      101
+     ],
+     [
+      101,
+      102
+     ],
+     [
+      102,
+      104
+     ],
+     [
+      104,
+      105
+     ],
+     [
+      105,
+      107
+     ],
+     [
+      107,
+      108
+     ],
+     [
+      108,
+      110
+     ],
+     [
+      110,
+      111
+     ],
+     [
+      111,
+      113
+     ],
+     [
+      113,
+      114
+     ],
+     [
+      114,
+      116
+     ],
+     [
+      116,
+      117
+     ],
+     [
+      117,
+      119
+     ],
+     [
+      119,
+      120
+     ],
+     [
+      120,
+      122
+     ],
+     [
+      122,
+      123
+     ],
+     [
+      123,
+      125
+     ],
+     [
+      125,
+      126
+     ],
+     [
+      126,
+      128
+     ],
+     [
+      128,
+      129
+     ],
+     [
+      129,
+      131
+     ],
+     [
+      131,
+      132
+     ],
+     [
+      132,
+      134
+     ],
+     [
+      134,
+      135
+     ],
+     [
+      135,
+      137
+     ],
+     [
+      137,
+      138
+     ],
+     [
+      138,
+      139
+     ],
+     [
+      139,
+      140
+     ],
+     [
+      140,
+      141
+     ],
+     [
+      141,
+      142
+     ],
+     [
+      142,
+      143
+     ],
+     [
+      143,
+      144
+     ],
+     [
+      144,
+      145
+     ],
+     [
+      145,
+      149
+     ],
+     [
+      149,
+      150
+     ],
+     [
+      150,
+      152
+     ],
+     [
+      152,
+      153
+     ],
+     [
+      153,
+      155
+     ],
+     [
+      155,
+      156
+     ]
+    ],
+    "energy": 1242096029809.363,
+    "latency": 805496176.0849346,
+    "choice": [
+     "OUT-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 1175510657324.1396,
+    "latency": 705665403.8333162,
+    "groups": [
+     [
+      0,
+      16
+     ],
+     [
+      16,
+      32
+     ],
+     [
+      32,
+      48
+     ],
+     [
+      48,
+      64
+     ],
+     [
+      64,
+      80
+     ],
+     [
+      80,
+      94
+     ],
+     [
+      94,
+      109
+     ],
+     [
+      109,
+      122
+     ],
+     [
+      122,
+      132
+     ],
+     [
+      132,
+      143
+     ],
+     [
+      143,
+      152
+     ],
+     [
+      152,
+      156
+     ]
+    ],
+    "pe_alloc": [
+     109625,
+     11932,
+     88571,
+     47728,
+     47728,
+     47728,
+     88571,
+     47728,
+     47728,
+     88571,
+     47728,
+     95456,
+     88571,
+     47728,
+     95455,
+     47728,
+     92389,
+     49425,
+     49425,
+     92389,
+     49424,
+     49424,
+     92389,
+     49424,
+     49424,
+     92389,
+     49424,
+     49424,
+     92389,
+     49424,
+     49424,
+     92389,
+     47120,
+     47120,
+     87204,
+     47120,
+     94240,
+     87203,
+     47120,
+     94240,
+     47120,
+     87203,
+     47120,
+     47120,
+     87203,
+     47120,
+     47120,
+     87203,
+     51356,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51356,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     96734,
+     51355,
+     51355,
+     108146,
+     56428,
+     56428,
+     108146,
+     56428,
+     56427,
+     108146,
+     56427,
+     56427,
+     108146,
+     56427,
+     56427,
+     108146,
+     56427,
+     53772,
+     102172,
+     53772,
+     53772,
+     102171,
+     53772,
+     53772,
+     102171,
+     53772,
+     53772,
+     102171,
+     53772,
+     53772,
+     102171,
+     53772,
+     62436,
+     121664,
+     62436,
+     62436,
+     121664,
+     62436,
+     62436,
+     121664,
+     62435,
+     62435,
+     121664,
+     62435,
+     62435,
+     149760,
+     74923,
+     74923,
+     149760,
+     74923,
+     74923,
+     149760,
+     74922,
+     74922,
+     149760,
+     74917,
+     74917,
+     149747,
+     74917,
+     74917,
+     149747,
+     74917,
+     74917,
+     149747,
+     74917,
+     74916,
+     144006,
+     72366,
+     144731,
+     162822,
+     72366,
+     144731,
+     72366,
+     162822,
+     72366,
+     244431,
+     549971,
+     244431,
+     9743
+    ],
+    "e_reload": 230273095936.0001,
+    "bo_calls": 40,
+    "groupings": 20000,
+    "groupings_capped": true
+   }
+  },
+  {
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 2,
+   "ours": {
+    "energy": 941731516074.2985,
+    "latency": 2932632554.053711
+   },
+   "CIMWise": {
+    "energy": 1194171763977.733,
+    "latency": 801281131.2204003
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      5
+     ],
+     [
+      5,
+      7
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      9
+     ],
+     [
+      9,
+      10
+     ],
+     [
+      10,
+      11
+     ],
+     [
+      11,
+      12
+     ],
+     [
+      12,
+      13
+     ],
+     [
+      13,
+      14
+     ],
+     [
+      14,
+      15
+     ],
+     [
+      15,
+      16
+     ],
+     [
+      16,
+      17
+     ],
+     [
+      17,
+      18
+     ],
+     [
+      18,
+      19
+     ],
+     [
+      19,
+      20
+     ],
+     [
+      20,
+      21
+     ],
+     [
+      21,
+      22
+     ],
+     [
+      22,
+      23
+     ],
+     [
+      23,
+      24
+     ],
+     [
+      24,
+      25
+     ],
+     [
+      25,
+      26
+     ],
+     [
+      26,
+      27
+     ],
+     [
+      27,
+      28
+     ],
+     [
+      28,
+      29
+     ],
+     [
+      29,
+      30
+     ],
+     [
+      30,
+      31
+     ],
+     [
+      31,
+      32
+     ],
+     [
+      32,
+      33
+     ],
+     [
+      33,
+      34
+     ],
+     [
+      34,
+      35
+     ],
+     [
+      35,
+      36
+     ],
+     [
+      36,
+      37
+     ],
+     [
+      37,
+      38
+     ],
+     [
+      38,
+      41
+     ],
+     [
+      41,
+      42
+     ],
+     [
+      42,
+      43
+     ],
+     [
+      43,
+      44
+     ],
+     [
+      44,
+      45
+     ],
+     [
+      45,
+      46
+     ],
+     [
+      46,
+      47
+     ],
+     [
+      47,
+      48
+     ],
+     [
+      48,
+      49
+     ],
+     [
+      49,
+      50
+     ],
+     [
+      50,
+      51
+     ],
+     [
+      51,
+      52
+     ],
+     [
+      52,
+      53
+     ],
+     [
+      53,
+      54
+     ],
+     [
+      54,
+      55
+     ],
+     [
+      55,
+      56
+     ],
+     [
+      56,
+      57
+     ],
+     [
+      57,
+      58
+     ],
+     [
+      58,
+      59
+     ],
+     [
+      59,
+      60
+     ],
+     [
+      60,
+      61
+     ],
+     [
+      61,
+      62
+     ],
+     [
+      62,
+      63
+     ],
+     [
+      63,
+      64
+     ],
+     [
+      64,
+      65
+     ],
+     [
+      65,
+      66
+     ],
+     [
+      66,
+      70
+     ],
+     [
+      70,
+      71
+     ],
+     [
+      71,
+      72
+     ],
+     [
+      72,
+      74
+     ],
+     [
+      74,
+      75
+     ],
+     [
+      75,
+      77
+     ],
+     [
+      77,
+      78
+     ],
+     [
+      78,
+      80
+     ],
+     [
+      80,
+      81
+     ],
+     [
+      81,
+      83
+     ],
+     [
+      83,
+      84
+     ],
+     [
+      84,
+      86
+     ],
+     [
+      86,
+      87
+     ],
+     [
+      87,
+      89
+     ],
+     [
+      89,
+      90
+     ],
+     [
+      90,
+      92
+     ],
+     [
+      92,
+      93
+     ],
+     [
+      93,
+      95
+     ],
+     [
+      95,
+      96
+     ],
+     [
+      96,
+      98
+     ],
+     [
+      98,
+      99
+     ],
+     [
+      99,
+      101
+     ],
+     [
+      101,
+      102
+     ],
+     [
+      102,
+      104
+     ],
+     [
+      104,
+      105
+     ],
+     [
+      105,
+      107
+     ],
+     [
+      107,
+      108
+     ],
+     [
+      108,
+      110
+     ],
+     [
+      110,
+      111
+     ],
+     [
+      111,
+      113
+     ],
+     [
+      113,
+      114
+     ],
+     [
+      114,
+      116
+     ],
+     [
+      116,
+      117
+     ],
+     [
+      117,
+      119
+     ],
+     [
+      119,
+      120
+     ],
+     [
+      120,
+      122
+     ],
+     [
+      122,
+      123
+     ],
+     [
+      123,
+      125
+     ],
+     [
+      125,
+      126
+     ],
+     [
+      126,
+      128
+     ],
+     [
+      128,
+      129
+     ],
+     [
+      129,
+      131
+     ],
+     [
+      131,
+      132
+     ],
+     [
+      132,
+      134
+     ],
+     [
+      134,
+      135
+     ],
+     [
+      135,
+      137
+     ],
+     [
+      137,
+      138
+     ],
+     [
+      138,
+      139
+     ],
+     [
+      139,
+      140
+     ],
+     [
+      140,
+      141
+     ],
+     [
+      141,
+      142
+     ],
+     [
+      142,
+      143
+     ],
+     [
+      143,
+      144
+     ],
+     [
+      144,
+      145
+     ],
+     [
+      145,
+      146
+     ],
+     [
+      146,
+      147
+     ],
+     [
+      147,
+      148
+     ],
+     [
+      148,
+      149
+     ],
+     [
+      149,
+      150
+     ],
+     [
+      150,
+      152
+     ],
+     [
+      152,
+      153
+     ],
+     [
+      153,
+      155
+     ],
+     [
+      155,
+      156
+     ]
+    ],
+    "energy": 1242096029809.363,
+    "latency": 732447346.0125158,
+    "choice": [
+     "OUT-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3",
+     "IN-4",
+     "OUT-3",
+     "OUT-3"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 1177966181491.0005,
+    "latency": 705133598.5448952,
+    "groups": [
+     [
+      0,
+      8
+     ],
+     [
+      8,
+      15
+     ],
+     [
+      15,
+      23
+     ],
+     [
+      23,
+      31
+     ],
+     [
+      31,
+      38
+     ],
+     [
+      38,
+      46
+     ],
+     [
+      46,
+      54
+     ],
+     [
+      54,
+      62
+     ],
+     [
+      62,
+      70
+     ],
+     [
+      70,
+      78
+     ],
+     [
+      78,
+      86
+     ],
+     [
+      86,
+      94
+     ],
+     [
+      94,
+      102
+     ],
+     [
+      102,
+      110
+     ],
+     [
+      110,
+      118
+     ],
+     [
+      118,
+      126
+     ],
+     [
+      126,
+      129
+     ],
+     [
+      129,
+      136
+     ],
+     [
+      136,
+      139
+     ],
+     [
+      139,
+      146
+     ],
+     [
+      146,
+      151
+     ],
+     [
+      151,
+      154
+     ],
+     [
+      154,
+      156
+     ]
+    ],
+    "pe_alloc": [
+     62330,
+     6784,
+     42241,
+     27137,
+     27137,
+     27137,
+     42241,
+     27137,
+     26068,
+     39836,
+     26067,
+     52135,
+     39836,
+     26067,
+     52135,
+     27115,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     54229,
+     42191,
+     26068,
+     52135,
+     26068,
+     39836,
+     26067,
+     26067,
+     39836,
+     26067,
+     27115,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     42191,
+     27115,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27115,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     42191,
+     27115,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27115,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     45422,
+     28550,
+     28550,
+     42191,
+     27115,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27115,
+     42191,
+     27114,
+     27114,
+     42191,
+     27114,
+     27114,
+     42191,
+     66108,
+     66108,
+     129928,
+     31556,
+     31555,
+     52184,
+     31555,
+     31555,
+     52184,
+     31555,
+     66108,
+     129928,
+     66108,
+     28550,
+     45422,
+     28550,
+     28550,
+     45422,
+     28550,
+     57100,
+     69391,
+     30841,
+     61681,
+     30840,
+     69391,
+     61681,
+     61681,
+     138782,
+     252096,
+     10048
+    ],
+    "e_reload": 228743635118.0801,
+    "bo_calls": 40,
+    "groupings": 20000,
+    "groupings_capped": true
+   }
+  },
+  {
+   "model": "mobilenet_v2",
+   "substrate": "magic",
+   "gib": 8,
+   "ours": {
+    "energy": 19182877292.908802,
+    "latency": 1781845.0302734363
+   },
+   "CIMWise": {
+    "energy": 26711747734.278416,
+    "latency": 4173974.883715241
+   },
+   "PIM-DL": {
+    "fits": true,
+    "mode": "static",
+    "groups": [
+     [
+      0,
+      53
+     ]
+    ],
+    "energy": 22792508496.236816,
+    "latency": 1214278.0302734366,
+    "choice": [
+     "IN-4",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3"
+    ],
+    "pe_used": 365320,
+    "e_filt_once": 7842126856.192001
+   },
+   "TriCIM": {
+    "fits": true,
+    "mode": "model-stationary",
+    "energy": 19165061762.208,
+    "latency": 1845025.030273436,
+    "e_filt_once": 7577863150.796801,
+    "pe_alloc": [
+     36355,
+     12118,
+     22589,
+     67766,
+     9719,
+     25020,
+     37531,
+     13633,
+     37531,
+     37531,
+     3644,
+     12706,
+     16942,
+     4544,
+     16942,
+     16942,
+     4544,
+     16942,
+     16942,
+     1215,
+     8471,
+     16942,
+     2276,
+     16942,
+     16942,
+     2276,
+     16942,
+     16942,
+     2276,
+     16941,
+     16941,
+     2276,
+     25020,
+     37531,
+     3413,
+     37531,
+     37531,
+     3413,
+     37531,
+     37531,
+     913,
+     15883,
+     26471,
+     1522,
+     26471,
+     26471,
+     1522,
+     26471,
+     26471,
+     1522,
+     52943,
+     70590,
+     4502
+    ],
+    "pe_used": 146148,
+    "groups": [
+     [
+      0,
+      53
+     ]
+    ],
+    "bo_calls": 40,
+    "greedy_energy": 19165061762.208
+   }
+  },
+  {
+   "model": "mobilenet_v2",
+   "substrate": "magic",
+   "gib": 2,
+   "ours": {
+    "energy": 19182877292.908802,
+    "latency": 1781845.0302734363
+   },
+   "CIMWise": {
+    "energy": 26711747734.278416,
+    "latency": 2778106.4417642946
+   },
+   "PIM-DL": {
+    "fits": true,
+    "mode": "static",
+    "groups": [
+     [
+      0,
+      53
+     ]
+    ],
+    "energy": 24923291945.324814,
+    "latency": 1725553.0302734363,
+    "choice": [
+     "IN-4",
+     "OUTF-5",
+     "OUT-3",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-3",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-3",
+     "OUTF-5",
+     "OUTF-4",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-3",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3"
+    ],
+    "pe_used": 262077,
+    "e_filt_once": 4981991864.934401
+   },
+   "TriCIM": {
+    "fits": true,
+    "mode": "model-stationary",
+    "energy": 19165061762.208,
+    "latency": 1887145.030273436,
+    "e_filt_once": 7577863150.796801,
+    "pe_alloc": [
+     8017,
+     2672,
+     5796,
+     17388,
+     2634,
+     6128,
+     9193,
+     3006,
+     9193,
+     9193,
+     988,
+     3260,
+     4347,
+     1002,
+     4347,
+     4347,
+     1002,
+     4347,
+     4347,
+     329,
+     2173,
+     4347,
+     505,
+     4347,
+     4347,
+     505,
+     4347,
+     4347,
+     505,
+     4347,
+     4347,
+     504,
+     6128,
+     9193,
+     757,
+     9193,
+     9193,
+     757,
+     9193,
+     9193,
+     249,
+     4075,
+     6792,
+     415,
+     6792,
+     6792,
+     415,
+     6792,
+     6792,
+     415,
+     13584,
+     18112,
+     1155
+    ],
+    "pe_used": 145140,
+    "groups": [
+     [
+      0,
+      53
+     ]
+    ],
+    "bo_calls": 40,
+    "greedy_energy": 19165061762.208
+   }
+  },
+  {
+   "model": "mobilenet_v2",
+   "substrate": "majority",
+   "gib": 8,
+   "ours": {
+    "energy": 25047914124.447994,
+    "latency": 42816319.03027344
+   },
+   "CIMWise": {
+    "energy": 32479924423.327995,
+    "latency": 111035310.05110677
+   },
+   "PIM-DL": {
+    "fits": true,
+    "mode": "static",
+    "groups": [
+     [
+      0,
+      53
+     ]
+    ],
+    "energy": 32863083710.2144,
+    "latency": 34143907.03027344,
+    "choice": [
+     "IN-4",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3"
+    ],
+    "pe_used": 365320,
+    "e_filt_once": 7730472396.799998
+   },
+   "TriCIM": {
+    "fits": true,
+    "mode": "model-stationary",
+    "energy": 25025632754.847996,
+    "latency": 45028669.03027344,
+    "e_filt_once": 7470034872.32,
+    "pe_alloc": [
+     36333,
+     12111,
+     22576,
+     67727,
+     9713,
+     25006,
+     37509,
+     13625,
+     37509,
+     37508,
+     3642,
+     12699,
+     16932,
+     4542,
+     16932,
+     16932,
+     4542,
+     16932,
+     16932,
+     1214,
+     8466,
+     16932,
+     2428,
+     16932,
+     16932,
+     2428,
+     16932,
+     16932,
+     2428,
+     16932,
+     16932,
+     2428,
+     25006,
+     37508,
+     3411,
+     37508,
+     37508,
+     3411,
+     37508,
+     37508,
+     913,
+     15874,
+     26456,
+     1521,
+     26456,
+     26456,
+     1521,
+     26456,
+     26456,
+     1521,
+     52912,
+     70549,
+     4499
+    ],
+    "pe_used": 146148,
+    "groups": [
+     [
+      0,
+      53
+     ]
+    ],
+    "bo_calls": 40,
+    "greedy_energy": 25025632754.847996
+   }
+  },
+  {
+   "model": "mobilenet_v2",
+   "substrate": "majority",
+   "gib": 2,
+   "ours": {
+    "energy": 25047914124.447994,
+    "latency": 42816319.03027344
+   },
+   "CIMWise": {
+    "energy": 32479924423.327995,
+    "latency": 68902614.31777343
+   },
+   "PIM-DL": {
+    "fits": true,
+    "mode": "static",
+    "groups": [
+     [
+      0,
+      53
+     ]
+    ],
+    "energy": 34910218207.80159,
+    "latency": 40735093.03027344,
+    "choice": [
+     "IN-4",
+     "OUTF-5",
+     "OUT-3",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-3",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-3",
+     "OUTF-5",
+     "OUTF-4",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-3",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3"
+    ],
+    "pe_used": 262077,
+    "e_filt_once": 4911748290.560001
+   },
+   "TriCIM": {
+    "fits": true,
+    "mode": "model-stationary",
+    "energy": 25025632754.847996,
+    "latency": 46292869.03027344,
+    "e_filt_once": 7470034872.32,
+    "pe_alloc": [
+     7994,
+     2665,
+     5783,
+     17348,
+     2629,
+     6114,
+     9170,
+     2998,
+     9170,
+     9170,
+     986,
+     3253,
+     4337,
+     999,
+     4337,
+     4337,
+     999,
+     4337,
+     4337,
+     329,
+     2169,
+     4337,
+     657,
+     4337,
+     4337,
+     657,
+     4337,
+     4337,
+     657,
+     4337,
+     4337,
+     657,
+     6114,
+     9170,
+     755,
+     9170,
+     9170,
+     755,
+     9170,
+     9170,
+     249,
+     4066,
+     6777,
+     415,
+     6777,
+     6777,
+     415,
+     6777,
+     6777,
+     415,
+     13553,
+     18071,
+     1153
+    ],
+    "pe_used": 145140,
+    "groups": [
+     [
+      0,
+      53
+     ]
+    ],
+    "bo_calls": 40,
+    "greedy_energy": 25025632754.847996
+   }
+  },
+  {
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 8,
+   "ours": {
+    "energy": 24420080028.831997,
+    "latency": 1880517.5646484361
+   },
+   "CIMWise": {
+    "energy": 34121360106.963203,
+    "latency": 3416893.1166998846
+   },
+   "PIM-DL": {
+    "fits": true,
+    "mode": "static",
+    "groups": [
+     [
+      0,
+      50
+     ]
+    ],
+    "energy": 28942262304.7232,
+    "latency": 1362230.9646484365,
+    "choice": [
+     "IN-4",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUT-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3"
+    ],
+    "pe_used": 458616,
+    "e_filt_once": 9964306593.894398
+   },
+   "TriCIM": {
+    "fits": true,
+    "mode": "model-stationary",
+    "energy": 24402388217.0944,
+    "latency": 1912107.564648436,
+    "e_filt_once": 9730106596.556797,
+    "pe_alloc": [
+     28035,
+     9345,
+     17658,
+     52976,
+     7639,
+     19474,
+     29211,
+     10513,
+     29211,
+     29211,
+     7502,
+     12416,
+     20694,
+     12557,
+     20694,
+     20694,
+     1197,
+     10429,
+     20694,
+     2194,
+     20694,
+     20694,
+     2194,
+     20694,
+     20694,
+     6278,
+     28971,
+     40560,
+     8790,
+     40560,
+     40560,
+     8790,
+     40559,
+     40559,
+     2341,
+     17040,
+     29211,
+     3991,
+     29211,
+     29211,
+     3991,
+     29211,
+     29211,
+     3991,
+     29211,
+     29211,
+     1437,
+     49665,
+     55183,
+     3519
+    ],
+    "pe_used": 186592,
+    "groups": [
+     [
+      0,
+      50
+     ]
+    ],
+    "bo_calls": 40,
+    "greedy_energy": 24402388217.0944
+   }
+  },
+  {
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 2,
+   "ours": {
+    "energy": 24419090277.126396,
+    "latency": 1880517.5646484361
+   },
+   "CIMWise": {
+    "energy": 34121360106.963203,
+    "latency": 2526267.069582935
+   },
+   "PIM-DL": {
+    "fits": true,
+    "mode": "static",
+    "groups": [
+     [
+      0,
+      50
+     ]
+    ],
+    "energy": 36853181870.95681,
+    "latency": 2419483.7146484368,
+    "choice": [
+     "IN-4",
+     "OUTF-3",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-3",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-3",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-4",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-4",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-4",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-3"
+    ],
+    "pe_used": 261972,
+    "e_filt_once": 3368124026.0608
+   },
+   "TriCIM": {
+    "fits": true,
+    "mode": "model-stationary",
+    "energy": 24410465790.419197,
+    "latency": 1951477.164648436,
+    "e_filt_once": 9724539243.212797,
+    "pe_alloc": [
+     6620,
+     1532,
+     5876,
+     19399,
+     2667,
+     3922,
+     8627,
+     2405,
+     6175,
+     6520,
+     1464,
+     2488,
+     6561,
+     2374,
+     5811,
+     6718,
+     459,
+     2413,
+     5306,
+     366,
+     4040,
+     4659,
+     631,
+     3741,
+     5580,
+     1174,
+     5548,
+     12955,
+     1400,
+     13272,
+     8643,
+     1461,
+     8974,
+     7533,
+     757,
+     4599,
+     7185,
+     1347,
+     7135,
+     6224,
+     1555,
+     6504,
+     6495,
+     1242,
+     8158,
+     5113,
+     457,
+     11596,
+     15754,
+     685
+    ],
+    "pe_used": 185388,
+    "groups": [
+     [
+      0,
+      50
+     ]
+    ],
+    "bo_calls": 53,
+    "greedy_energy": 24651365630.9824
+   }
+  },
+  {
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 8,
+   "ours": {
+    "energy": 31982504431.0592,
+    "latency": 43810888.76464844
+   },
+   "CIMWise": {
+    "energy": 41607862222.2912,
+    "latency": 104797603.44173177
+   },
+   "PIM-DL": {
+    "fits": true,
+    "mode": "static",
+    "groups": [
+     [
+      0,
+      50
+     ]
+    ],
+    "energy": 41915026435.5392,
+    "latency": 42113755.38964844,
+    "choice": [
+     "IN-4",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-3",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3",
+     "IN-5",
+     "OUT-3",
+     "OUT-3",
+     "IN-5",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-3",
+     "IN-2",
+     "OUT-3",
+     "OUT-3",
+     "OUT-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-4",
+     "OUT-3",
+     "OUT-3",
+     "OUT-4",
+     "OUT-3",
+     "OUT-3",
+     "IN-5",
+     "OUT-3",
+     "OUT-3",
+     "OUT-3"
+    ],
+    "pe_used": 457440,
+    "e_filt_once": 9844493020.160002
+   },
+   "TriCIM": {
+    "fits": true,
+    "mode": "model-stationary",
+    "energy": 31955802269.139202,
+    "latency": 45075088.76464844,
+    "e_filt_once": 9591736939.52,
+    "pe_alloc": [
+     28029,
+     9343,
+     17655,
+     52965,
+     7637,
+     19470,
+     29205,
+     10511,
+     29205,
+     29205,
+     7500,
+     12414,
+     20689,
+     12554,
+     20689,
+     20689,
+     1197,
+     10427,
+     20689,
+     2306,
+     20689,
+     20689,
+     2306,
+     20689,
+     20689,
+     6277,
+     28965,
+     40551,
+     8788,
+     40551,
+     40551,
+     8788,
+     40551,
+     40551,
+     2341,
+     17036,
+     29205,
+     3990,
+     29205,
+     29205,
+     3990,
+     29205,
+     29205,
+     3990,
+     29205,
+     29205,
+     1436,
+     49654,
+     55171,
+     3519
+    ],
+    "pe_used": 186592,
+    "groups": [
+     [
+      0,
+      50
+     ]
+    ],
+    "bo_calls": 40,
+    "greedy_energy": 31955802269.139202
+   }
+  },
+  {
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 2,
+   "ours": {
+    "energy": 31982504431.0592,
+    "latency": 43810888.76464844
+   },
+   "CIMWise": {
+    "energy": 41579541163.9872,
+    "latency": 65899348.70839844
+   },
+   "PIM-DL": {
+    "fits": true,
+    "mode": "static",
+    "groups": [
+     [
+      0,
+      50
+     ]
+    ],
+    "energy": 49583903335.07201,
+    "latency": 47848752.13964844,
+    "choice": [
+     "IN-4",
+     "OUTF-3",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-3",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "IN-2",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-4",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-4",
+     "OUTF-5",
+     "OUT-3",
+     "OUT-4",
+     "OUTF-5",
+     "OUT-3",
+     "IN-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUT-3"
+    ],
+    "pe_used": 261972,
+    "e_filt_once": 3349300997.1200004
+   },
+   "TriCIM": {
+    "fits": true,
+    "mode": "model-stationary",
+    "energy": 31963506834.08,
+    "latency": 45496684.76464844,
+    "e_filt_once": 9591736939.52,
+    "pe_alloc": [
+     6084,
+     1791,
+     4397,
+     11133,
+     2842,
+     4974,
+     8517,
+     2694,
+     8486,
+     8358,
+     1332,
+     2285,
+     6882,
+     3679,
+     5021,
+     6836,
+     299,
+     3018,
+     4282,
+     652,
+     6692,
+     6345,
+     765,
+     6494,
+     4609,
+     1079,
+     6685,
+     8976,
+     2245,
+     9173,
+     11069,
+     1467,
+     13162,
+     9802,
+     735,
+     4090,
+     9144,
+     1361,
+     6737,
+     4854,
+     1492,
+     7976,
+     6220,
+     1138,
+     8029,
+     6394,
+     419,
+     10457,
+     10229,
+     720
+    ],
+    "pe_used": 185668,
+    "groups": [
+     [
+      0,
+      50
+     ]
+    ],
+    "bo_calls": 55,
+    "greedy_energy": 32199765476.0
+   }
+  },
+  {
+   "model": "unet",
+   "substrate": "magic",
+   "gib": 8,
+   "ours": {
+    "energy": 574712656991.6672,
+    "latency": 13830783.858593749
+   },
+   "CIMWise": {
+    "energy": 690638050590.5408,
+    "latency": 17378462.46122138
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      5
+     ],
+     [
+      5,
+      6
+     ],
+     [
+      6,
+      7
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      9
+     ],
+     [
+      9,
+      10
+     ],
+     [
+      10,
+      12
+     ],
+     [
+      12,
+      13
+     ],
+     [
+      13,
+      14
+     ],
+     [
+      14,
+      15
+     ],
+     [
+      15,
+      16
+     ],
+     [
+      16,
+      17
+     ],
+     [
+      17,
+      18
+     ],
+     [
+      18,
+      19
+     ],
+     [
+      19,
+      22
+     ],
+     [
+      22,
+      23
+     ]
+    ],
+    "energy": 731456920384.1282,
+    "latency": 18156591.357270155,
+    "choice": [
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 708374401154.893,
+    "latency": 16080876.102852855,
+    "groups": [
+     [
+      0,
+      5
+     ],
+     [
+      5,
+      9
+     ],
+     [
+      9,
+      14
+     ],
+     [
+      14,
+      16
+     ],
+     [
+      16,
+      22
+     ],
+     [
+      22,
+      23
+     ]
+    ],
+    "pe_alloc": [
+     31775,
+     338934,
+     169467,
+     338933,
+     169467,
+     349525,
+     174763,
+     349525,
+     174763,
+     228403,
+     67482,
+     456806,
+     228403,
+     67482,
+     699051,
+     349525,
+     51730,
+     315039,
+     157519,
+     51730,
+     315039,
+     157519,
+     1048576
+    ],
+    "e_reload": 126948197129.42082,
+    "bo_calls": 40,
+    "groupings": 2794,
+    "groupings_capped": false
+   }
+  },
+  {
+   "model": "unet",
+   "substrate": "magic",
+   "gib": 2,
+   "ours": {
+    "energy": 574877984583.5007,
+    "latency": 21024604.658593748
+   },
+   "CIMWise": {
+    "error": "a layer has no feasible mapping"
+   },
+   "PIM-DL": {
+    "fits": false,
+    "error": "a layer has no candidate on the chip"
+   },
+   "TriCIM": {
+    "fits": false,
+    "error": "a layer does not fit the chip (tile-stationary region)"
+   }
+  },
+  {
+   "model": "unet",
+   "substrate": "majority",
+   "gib": 8,
+   "ours": {
+    "energy": 755489171405.8497,
+    "latency": 488063212.05859375
+   },
+   "CIMWise": {
+    "energy": 930086206332.7488,
+    "latency": 577079268.8914118
+   },
+   "PIM-DL": {
+    "fits": false,
+    "mode": "hybrid",
+    "groups": [
+     [
+      0,
+      1
+     ],
+     [
+      1,
+      2
+     ],
+     [
+      2,
+      3
+     ],
+     [
+      3,
+      4
+     ],
+     [
+      4,
+      5
+     ],
+     [
+      5,
+      6
+     ],
+     [
+      6,
+      7
+     ],
+     [
+      7,
+      8
+     ],
+     [
+      8,
+      10
+     ],
+     [
+      10,
+      11
+     ],
+     [
+      11,
+      13
+     ],
+     [
+      13,
+      14
+     ],
+     [
+      14,
+      16
+     ],
+     [
+      16,
+      17
+     ],
+     [
+      17,
+      18
+     ],
+     [
+      18,
+      20
+     ],
+     [
+      20,
+      22
+     ],
+     [
+      22,
+      23
+     ]
+    ],
+    "energy": 909037499904.6399,
+    "latency": 512963237.3660808,
+    "choice": [
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5",
+     "OUTF-5"
+    ]
+   },
+   "TriCIM": {
+    "fits": false,
+    "mode": "layer-stationary",
+    "energy": 878409500090.189,
+    "latency": 498034422.43359375,
+    "groups": [
+     [
+      0,
+      5
+     ],
+     [
+      5,
+      9
+     ],
+     [
+      9,
+      14
+     ],
+     [
+      14,
+      16
+     ],
+     [
+      16,
+      22
+     ],
+     [
+      22,
+      23
+     ]
+    ],
+    "pe_alloc": [
+     31775,
+     338934,
+     169467,
+     338933,
+     169467,
+     349525,
+     174763,
+     349525,
+     174763,
+     228403,
+     67482,
+     456806,
+     228403,
+     67482,
+     699051,
+     349525,
+     51730,
+     315039,
+     157519,
+     51730,
+     315039,
+     157519,
+     1048576
+    ],
+    "e_reload": 101423345766.40002,
+    "bo_calls": 40,
+    "groupings": 2794,
+    "groupings_capped": false
+   }
+  },
+  {
+   "model": "unet",
+   "substrate": "majority",
+   "gib": 2,
+   "ours": {
+    "energy": 754831715197.5681,
+    "latency": 488344276.05859375
+   },
+   "CIMWise": {
+    "error": "a layer has no feasible mapping"
+   },
+   "PIM-DL": {
+    "fits": false,
+    "error": "a layer has no candidate on the chip"
+   },
+   "TriCIM": {
+    "fits": false,
+    "error": "a layer does not fit the chip (tile-stationary region)"
+   }
+  }
+ ],
+ "beats": [
+  {
+   "method": "PIM-DL",
+   "case": "layerinfo.resnet50.l27.conv27.linalg.mlir",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.211268811901637,
+   "latency_ratio": 0.9092491843154458,
+   "kind": "layer latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "layerinfo.resnet50.l27.conv27.linalg.mlir",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.1585728031334537,
+   "latency_ratio": 0.9300723594640709,
+   "kind": "layer latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "layerinfo.resnet50.l45.conv45.linalg.mlir",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.2116708049699478,
+   "latency_ratio": 0.8450499599727221,
+   "kind": "layer latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "layerinfo.resnet50.l45.conv45.linalg.mlir",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.1588024931899532,
+   "latency_ratio": 0.877276309343784,
+   "kind": "layer latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "layerinfo.vgg16.l11.conv11.linalg.mlir",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.0616506341672338,
+   "latency_ratio": 0.9942123867739373,
+   "kind": "layer latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "layerinfo.vgg16.l15.fc2.linalg.mlir",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.2116052708223715,
+   "latency_ratio": 0.5755105233390694,
+   "kind": "layer latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "layerinfo.vgg16.l15.fc2.linalg.mlir",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.1587650626209343,
+   "latency_ratio": 0.5029458918306077,
+   "kind": "layer latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "009_mobilenet_v2_features_3_conv_2.mlir",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.2065238615489395,
+   "latency_ratio": 0.6767822537418051,
+   "kind": "layer latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "layerinfo.alexnet.l2.conv2.linalg.mlir",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.0971622901222147,
+   "latency_ratio": 0.9622598925029072,
+   "kind": "layer latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "layerinfo.alexnet.l5.fc0.linalg.mlir",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.2117020855668468,
+   "latency_ratio": 0.8102074909812846,
+   "kind": "layer latency"
+  },
+  {
+   "method": "CIMWise",
+   "case": "layerinfo.alexnet.l5.fc0.linalg.mlir",
+   "substrate": "majority",
+   "seed": 3,
+   "energy_ratio": 1.0971686067671915,
+   "latency_ratio": 0.7521849188707185,
+   "kind": "layer latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "layerinfo.alexnet.l5.fc0.linalg.mlir",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.1588203575054978,
+   "latency_ratio": 0.8363047302319487,
+   "kind": "layer latency"
+  },
+  {
+   "method": "CIMWise",
+   "case": "layerinfo.unet.l14.conv14.linalg.mlir",
+   "substrate": "majority",
+   "seed": 2,
+   "energy_ratio": 1.0616076219478292,
+   "latency_ratio": 0.9942132021301726,
+   "kind": "layer latency"
+  },
+  {
+   "method": "CIMWise",
+   "case": "layerinfo.unet.l14.conv14.linalg.mlir",
+   "substrate": "majority",
+   "seed": 3,
+   "energy_ratio": 1.0616076219478292,
+   "latency_ratio": 0.9942132021301726,
+   "kind": "layer latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "layerinfo.unet.l14.conv14.linalg.mlir",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.0616076219478292,
+   "latency_ratio": 0.9942132021301726,
+   "kind": "layer latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL alexnet 2 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.3912178555971282,
+   "latency_ratio": 0.9870093873418685,
+   "kind": "model latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL alexnet 8 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 0.999085367090407,
+   "latency_ratio": 1.0106330264509502,
+   "kind": "model energy"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL alexnet 2 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.2909408919881786,
+   "latency_ratio": 0.9839220078923193,
+   "kind": "model latency"
+  },
+  {
+   "method": "CIMWise",
+   "case": "MODEL resnet50 2 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.3471518662451702,
+   "latency_ratio": 0.5818547310101282,
+   "kind": "model latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "MODEL resnet50 2 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.4649430808987915,
+   "latency_ratio": 0.6566054381381349,
+   "kind": "model latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL resnet50 2 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.3570026552993963,
+   "latency_ratio": 0.48172399218916473,
+   "kind": "model latency"
+  },
+  {
+   "method": "CIMWise",
+   "case": "MODEL resnet50 2 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.313171048835112,
+   "latency_ratio": 0.8303786962829742,
+   "kind": "model latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "MODEL resnet50 2 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.3484318209526038,
+   "latency_ratio": 0.7470184153335173,
+   "kind": "model latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL resnet50 2 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.2721624313695632,
+   "latency_ratio": 0.7244642499762481,
+   "kind": "model latency"
+  },
+  {
+   "method": "CIMWise",
+   "case": "MODEL resnet152 8 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.3285470651075066,
+   "latency_ratio": 0.9643376617313995,
+   "kind": "model latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL resnet152 8 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.3285470651075069,
+   "latency_ratio": 0.987494750037774,
+   "kind": "model latency"
+  },
+  {
+   "method": "CIMWise",
+   "case": "MODEL resnet152 2 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.3276075531932339,
+   "latency_ratio": 0.243431760589476,
+   "kind": "model latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "MODEL resnet152 2 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.4258704364362862,
+   "latency_ratio": 0.2770506660952326,
+   "kind": "model latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL resnet152 2 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.331113030698939,
+   "latency_ratio": 0.19710831526863998,
+   "kind": "model latency"
+  },
+  {
+   "method": "CIMWise",
+   "case": "MODEL resnet152 2 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.268059679000398,
+   "latency_ratio": 0.2732292970398926,
+   "kind": "model latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "MODEL resnet152 2 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.3189492000726109,
+   "latency_ratio": 0.24975762647116173,
+   "kind": "model latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL resnet152 2 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.2508513959493144,
+   "latency_ratio": 0.24044389658370433,
+   "kind": "model latency"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "MODEL mobilenet_v2 8 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.1881694361180302,
+   "latency_ratio": 0.6814722995787671,
+   "kind": "model latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL mobilenet_v2 8 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 0.9990712795359752,
+   "latency_ratio": 1.0354576289893764,
+   "kind": "model energy"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "MODEL mobilenet_v2 2 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.2992468004024627,
+   "latency_ratio": 0.9684080270485915,
+   "kind": "model latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL mobilenet_v2 2 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 0.9990712795359752,
+   "latency_ratio": 1.0590960483156275,
+   "kind": "model energy"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "MODEL mobilenet_v2 8 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.3120087982950412,
+   "latency_ratio": 0.7974507805337461,
+   "kind": "model latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL mobilenet_v2 8 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 0.9991104500961918,
+   "latency_ratio": 1.0516707192515955,
+   "kind": "model energy"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "MODEL mobilenet_v2 2 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.3937375397549572,
+   "latency_ratio": 0.9513917579292965,
+   "kind": "model latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL mobilenet_v2 2 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 0.9991104500961918,
+   "latency_ratio": 1.0811968445382214,
+   "kind": "model energy"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "MODEL efficientnet_b0 8 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 1.1851829425027276,
+   "latency_ratio": 0.7243915134092919,
+   "kind": "model latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL efficientnet_b0 8 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 0.9992755219591127,
+   "latency_ratio": 1.016798566838117,
+   "kind": "model energy"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL efficientnet_b0 2 GiB",
+   "substrate": "magic",
+   "seed": 0,
+   "energy_ratio": 0.9996468137588533,
+   "latency_ratio": 1.0377340798799004,
+   "kind": "model energy"
+  },
+  {
+   "method": "PIM-DL",
+   "case": "MODEL efficientnet_b0 8 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 1.3105611077422137,
+   "latency_ratio": 0.9612622929400729,
+   "kind": "model latency"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL efficientnet_b0 8 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 0.9991651009702021,
+   "latency_ratio": 1.0288558400810188,
+   "kind": "model energy"
+  },
+  {
+   "method": "TriCIM",
+   "case": "MODEL efficientnet_b0 2 GiB",
+   "substrate": "majority",
+   "seed": 0,
+   "energy_ratio": 0.9994060003330837,
+   "latency_ratio": 1.0384789272150143,
+   "kind": "model energy"
+  }
+ ]
+}
