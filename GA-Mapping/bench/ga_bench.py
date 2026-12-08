@@ -152,7 +152,8 @@ def cmd_run(a):
             cfgs[n] = combined(n[2:].split("+"))
         else:
             cfgs[n] = VARIANTS[n]
-    jobs = [(n, cfgs[n], L, s, sd) for n in names for L in LAYERS for s in SUBSTRATES for sd in SEEDS]
+    seeds = range(a.seeds) if a.seeds else SEEDS
+    jobs = [(n, cfgs[n], L, s, sd) for n in names for L in LAYERS for s in SUBSTRATES for sd in seeds]
     i, k = (int(x) for x in a.shard.split("/"))
     jobs = jobs[i::k]
     os.makedirs(a.out, exist_ok=True)
@@ -226,6 +227,7 @@ def main():
     r.add_argument("--shard", default="0/1")
     r.add_argument("--procs", type=int, default=os.cpu_count())
     r.add_argument("--out", default=os.path.join(ROOT, "bench", "out"))
+    r.add_argument("--seeds", type=int, default=0, help="seeds 0..n-1 (default: SEEDS)")
     p = sp.add_parser("report")
     p.add_argument("outdir")
     p.add_argument("--variants", default="")

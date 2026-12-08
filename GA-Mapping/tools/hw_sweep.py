@@ -54,7 +54,7 @@ ROWS = (256, 512)
 BUFFER = (True, False)
 DEFAULT = (8, 256, True)
 MODELS = ("resnet50", "efficientnet_b0")
-BASELINES = ("TriCIM", "PIM-DL", "CIMWise")
+BASELINES = ("TriCIM", "PIM-DL")   # CIMWise dropped (user rule: only the important runs; never the best)
 OBJECTIVE = {"TriCIM": "energy", "PIM-DL": "energy (+ load when grouped)", "CIMWise": "energy (+ weight load)"}
 CAPACITY_BITS = 8 * (1 << 33)   # the geometry is declared for the 8 GiB chip (dram.json pesPerBank)
 
@@ -64,7 +64,11 @@ def name(ch, rows, buf):
 
 
 def configs():
-    return [(ch, r, b) for ch in CHANNELS for r in ROWS for b in BUFFER]
+    """One factor at a time from the default (user rule 2026-12-08): channels 4 / 16, rows 512,
+    buffer off, everything else at the default."""
+    ch0, r0, b0 = DEFAULT
+    return [DEFAULT] + [(c, r0, b0) for c in CHANNELS if c != ch0] + [(ch0, r, b0) for r in ROWS if r != r0] \
+        + [(ch0, r0, b) for b in BUFFER if b != b0]
 
 
 def parse(n):
@@ -151,7 +155,6 @@ def base_jobs(exp):
     import fit_report as fr
     shapes = sorted(fr.unique_shapes(list(MODELS)).items())
     jobs = [("pimdl", k, p, s, None, None) for k, p in shapes for s in fr.SUBSTRATES]
-    jobs += [("cimwise", k, p, s, g, 0) for k, p in shapes for s in fr.SUBSTRATES for g in exp["capacity_GiB"]]
     return jobs
 
 
