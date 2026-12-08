@@ -6,7 +6,7 @@ adds pass variants and feeds our allocator), the methods here run on our layer s
 passes** and return their own mapping:
   * CIMWise: one search per (layer shape, substrate, chip capacity, seed) at the chip's PE limit,
     equal budget = the distinct evaluations of our archive for the shape (D22), objective energy
-    (D23). Its result = the best mapping it evaluated. As published it compiles layer by layer
+    + the layer's weight load (D23; it reloads every layer). Its result = the best mapping it evaluated. As published it compiles layer by layer
     and loads each layer's weights before the layer (every inference).
   * PIM-DL: its candidate layouts per layer shape (deterministic, no seed); the model-level
     choice is its own DP (``pimdl.plan``) at report time.
@@ -137,6 +137,8 @@ def run_job(job, exp=None, ours=OURS):
         out = []
         stopped = "budget"
     # the method's result = the best mapping it evaluated (its own best-so-far)
+    if not fit.cache:
+        raise SystemExit(f"{method}: no evaluation for {path} {sub} (budget {budget})")
     best = min(fit.cache.items(), key=lambda kv: kv[1])
     status = "ok" if best[1] < PENALTY_FIT else "no_feasible"
     rec = record(spec, best[0], status=status)

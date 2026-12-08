@@ -22,8 +22,11 @@ weight-stationary passes, D27):
   tweaks to the buffer allocation"). GEMM has no order genes: every inner move is an L1/L0 move.
 * Outer move: one prime factor of one dimension moves into L2 (from L1 or L0) or out of L2 (to L1
   or L0), then one inner SA run from the current inner state (one inner run per outer move).
-* Cost: energy (CIMWise has an energy-best mode, D23), as our graded penalized fitness; SA works
-  on its logarithm, so acceptance depends on relative, not absolute, differences.
+* Cost: energy (CIMWise has an energy-best mode, D23). Its cost model counts E_DRAM x DRAM
+  accesses, the weights included, and it loads each layer's weights before the layer, so the
+  cost is our energy per inference + the layer's weight load (objective ``energy_reload``), as our
+  graded penalized fitness; SA works on its logarithm, so acceptance depends on relative, not
+  absolute, differences.
 
 Not stated in the paper, chosen here and recorded in ``SETTINGS``: initial state = a repaired
 uniform random genome (as our Random baseline); T0 = the standard deviation of the log cost of
@@ -45,7 +48,7 @@ from typing import List, Optional, Sequence
 from ..ga_optimizer import PENALTY_FIT, ProblemSpec, prime_factors, random_genome, repair
 
 NAME = "CIMWise"
-OBJECTIVE = "energy"
+OBJECTIVE = "energy_reload"
 GRADED = True
 INNER_MOVES = 20
 T0_SAMPLES = 50

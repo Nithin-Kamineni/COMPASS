@@ -4,7 +4,7 @@ layers OptiPIM ships no trace for (MobileNet-V2, EfficientNet-B0, the U-Net tran
 OptiPIM's repo ships HEUR mappings only as trace files (``baseline_mappings/heuristic_{1,2}``); the
 code that generated them is not in the repo or its history. The rule below was reverse-engineered
 from the traces and reproduces 1471 of the 1472 shipped traces exactly (triples, loop order of every
-level, coefficients; ``tests/test_baseline_heur.py`` checks every simdram trace); the one miss,
+level, coefficients; ``tests/test_baselines_c3.py`` checks all 736 simdram traces); the one miss,
 ``heuristic_1/hbm_baseline/309-32_banks-unet-10``, has a Bound line that does not multiply back to
 the problem (its coefficients follow the rule). OptiPIM's words (its Sec. 6.4.1, 7.4): tile the
 weights to the SIMD lanes and distribute the tiles "in the order of bank, column, and row".

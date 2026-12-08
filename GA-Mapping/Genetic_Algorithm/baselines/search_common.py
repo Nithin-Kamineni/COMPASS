@@ -65,7 +65,7 @@ def load_method(name: str):
     for attr in ("NAME", "OBJECTIVE", "SETTINGS", "search"):
         if not hasattr(mod, attr):
             raise AttributeError(f"baseline {name!r} has no {attr}")
-    if mod.OBJECTIVE not in ("energy", "latency"):
+    if mod.OBJECTIVE not in ("energy", "latency", "energy_reload"):
         raise ValueError(f"{name}: OBJECTIVE {mod.OBJECTIVE!r}")
     return mod
 

@@ -104,12 +104,16 @@ def _bo(f, lo: Sequence[int], hi: Sequence[int], cap: int, rng: random.Random,
     n = len(lo)
     span = [max(1, h - l) for l, h in zip(lo, hi)]
 
+    slack = cap - sum(lo)                  # >= 0: the lower bounds hold the greedy start
+
     def sample():
-        for _ in range(1000):
-            x = [rng.randint(l, h) for l, h in zip(lo, hi)]
-            if sum(x) <= cap:
-                return x
-        x = list(lo)                       # the lower bounds always fit (they hold the greedy start)
+        """Uniform in the box, then the part above the lower bounds scaled onto the sum limit
+        (GPyOpt samples inside the feasible region; a plain box sample of many layers almost never
+        meets sum <= cap)."""
+        x = [rng.randint(l, h) for l, h in zip(lo, hi)]
+        extra = sum(x) - sum(lo)
+        if extra > slack:
+            x = [l + int((a - l) * slack / extra) for a, l in zip(x, lo)]
         return x
 
     def unit(x):
@@ -220,7 +224,8 @@ def load_time(p, hw, pes):
 
 def timeline(groups, alloc, pts, hw, cap):
     """Eq. 8 with the Ava scan; loads serialized on the host link; one layer computes at a time.
-    Steady state: group 0 reloads after the last group of the previous inference (same scan)."""
+    One inference from a cold start: group 0 loads its layers one after another from t = 0 (the
+    code's group-0 rule); a load writes the banks of the PEs the layer's mapping uses."""
     order = [(gi, l) for gi, (i, j) in enumerate(groups) for l in range(i, j)]
     end = {}
     t_link, t_prev = 0.0, 0.0
@@ -234,7 +239,7 @@ def timeline(groups, alloc, pts, hw, cap):
                 avail += alloc[nxt_free]
                 nxt_free += 1
             start_load = t_link
-            t_link = start_load + load_time(pts[l], hw, alloc[l])
+            t_link = start_load + load_time(pts[l], hw, pts[l].pe)
             avail -= alloc[l]
             s = max(t_link, t_prev)
             end[l] = s + pts[l].latency

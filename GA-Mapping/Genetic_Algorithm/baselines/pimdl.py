@@ -160,13 +160,16 @@ def plan(layers: Sequence[Sequence[Dict]], hw: cm.Hardware) -> Dict:
     if any(not o for o in layers):
         return {"fits": False, "error": "a layer has no candidate on the chip"}
 
-    def group(i, j):
-        r = mckp([[(p["pe"], p["energy"], p["latency"]) for p in layers[l]] for l in range(i, j)], cap)
+    def group(i, j, reload=False):
+        # static: resident weights (one-time load apart); hybrid: each group's weights are loaded
+        # every inference, so its layouts are chosen on energy + weight load
+        r = mckp([[(p["pe"], p["energy"] + (p["e_filt_once"] if reload else 0.0), p["latency"])
+                   for p in layers[l]] for l in range(i, j)], cap)
         if r is None:
             return None
-        e, t, ch = r
+        _c, t, ch = r
         pts = [layers[i + k][c] for k, c in enumerate(ch)]
-        return e, t, ch, pts
+        return sum(p["energy"] for p in pts), t, ch, pts
 
     whole = group(0, len(layers))
     if whole is not None:
@@ -182,7 +185,7 @@ def plan(layers: Sequence[Sequence[Dict]], hw: cm.Hardware) -> Dict:
         for j in range(i - 1, -1, -1):
             if f[j] == math.inf:
                 continue
-            g = group(j, i)
+            g = group(j, i, reload=True)
             if g is None:
                 break          # a longer group starting earlier needs at least as many PEs
             e, t, ch, pts = g

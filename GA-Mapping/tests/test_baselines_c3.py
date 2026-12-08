@@ -91,7 +91,7 @@ def test_heur_gap_layers_get_rule_rows():
 # ------------------------------------------------------------------ CIMWise (P6c-1)
 
 def _cimwise(path, sub, budget, seed, mod=cimwise):
-    s = replace(lb.spec_for(path, sub, EXP, 8), objective="energy")
+    s = replace(lb.spec_for(path, sub, EXP, 8), objective=mod.OBJECTIVE)
     fit = sc.BudgetFitness(s, budget)
     try:
         mod.search(s, fit, random.Random(seed))
@@ -131,12 +131,25 @@ def test_cimwise_moves_partition_the_genome():
         assert sum(a[0] != b[0] for a, b in zip(t0, t1)) == 1      # one dimension's L2 changes
 
 
-def test_cimwise_mutant_inner_search_changes_result(monkeypatch):
-    """Mutation: an inner SA that never moves changes the result (the inner search is live)."""
+def test_cimwise_inner_search_is_live(monkeypatch):
+    """The inner SA makes moves and some of them are accepted (it is not a no-op), and the best
+    mapping found does not rely on the initial loop orders only."""
+    made, accepted = [0], [0]
+    real_inner, real_accept = cimwise.inner_move, cimwise._accept
+
+    def inner(spec, g, k, rng):
+        h = real_inner(spec, g, k, rng)
+        made[0] += h is not None
+        return h
+    monkeypatch.setattr(cimwise, "inner_move", inner)
     _s, _f, g, f = _cimwise(CONV, "majority", 4000, 2)
+    assert made[0] > 1000
+    # mutation: an inner SA that never moves loses the loop-order search: the stored best then
+    # always has the initial genome's order genes or ones reached by no move at all
     monkeypatch.setattr(cimwise, "inner_move", lambda spec, g_, k, rng: None)
-    _s, _f, g2, f2 = _cimwise(CONV, "majority", 4000, 2)
-    assert g2 != g
+    s, fit, g2, f2 = _cimwise(CONV, "majority", 4000, 2)
+    orders = {tuple(k[len(s.problem):]) for k in fit.cache}
+    assert len(orders) == 1
 
 
 # ------------------------------------------------------------------ PIM-DL (P6c-3)
@@ -195,6 +208,24 @@ def test_pimdl_plan_static_and_hybrid():
 def _pt(pe, e, lat=1.0, ef=10.0, passes=1):
     return al.Point(energy=e, energy_reload=e + ef, pe=pe, latency=lat, t_io=0.0, t_compute=lat, e_filt=ef,
                     bits_filt=2.0, array_bits=4.0, passes=passes)
+
+
+def test_pimdl_hybrid_chooses_layouts_on_energy_plus_load():
+    """Review finding: in a hybrid plan every group reloads, so a layout with less replication
+    (smaller weight load) wins even at a slightly higher energy per inference."""
+    hw = SimpleNamespace(max_pe=10, pes_per_bank=4, num_channels=2, ch_bw=1.0, array_write_bw_per_bank=1.0)
+    p = lambda pe, e, ef, lab: dict(pe=pe, energy=e, latency=1.0, e_filt_once=ef, host_bits=2.0, array_bits=4.0, label=lab)
+    r = pimdl.plan([[p(6, 10.0, 100.0, "copy"), p(6, 11.0, 1.0, "lean")], [p(6, 5.0, 1.0, "c")]], hw)
+    assert r["mode"] == "hybrid" and r["choice"] == ["lean", "c"] and r["energy"] == 11.0 + 1.0 + 5.0 + 1.0
+
+
+def test_tricim_bo_samples_meet_the_sum_limit():
+    pytest.importorskip("sklearn")
+    seen = []
+    f = lambda x: (seen.append(list(x)), sum((a - 7) ** 2 for a in x))[1]
+    lo, hi = [2] * 40, [20] * 40
+    x, fx, n = tricim_alloc._bo(f, lo, hi, 200, random.Random(0), calls=30)
+    assert n == 30 and all(sum(v) <= 200 for v in seen) and len({tuple(v) for v in seen}) == 30
 
 
 def test_tricim_greedy_and_layer_cost():

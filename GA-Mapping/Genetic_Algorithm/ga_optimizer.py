@@ -110,7 +110,7 @@ class ProblemSpec:
     """If set, CLI may merge limits from this JSON (see ``load_problem_json`` ``arch`` key)."""
     arch_json_path: Optional[str] = None
     hw: Optional[cm.Hardware] = None
-    objective: str = "energy"        # "energy" | "latency"
+    objective: str = "energy"        # "energy" | "latency" | "energy_reload" (energy + weight load)
     pe_budget: Optional[int] = None  # PEs this layer may use (default: whole chip)
     passes: bool = False             # P3b: L3 (passes) on the weight-free dims; see ``with_passes``
     max_T: Optional[int] = None      # P3b: largest L3 per dimension (and T per layer); None = no limit
@@ -201,6 +201,10 @@ def evaluate_full(spec: ProblemSpec, genome: Sequence[int]) -> Evaluation:
     b = cm.evaluate(c, hw)
     if spec.objective == "latency":
         obj = b.latency
+    elif spec.objective == "energy_reload":
+        # energy per inference + loading the layer's weights (methods that reload every layer,
+        # e.g. the CIMWise baseline: its cost model counts the weights' DRAM accesses, D27)
+        obj = b.total + b.e_filt_once
     else:
         obj = b.total
     return Evaluation(fitness=float(obj), feasible=v.feasible, counts=c, breakdown=b, viol=v, hw=hw)

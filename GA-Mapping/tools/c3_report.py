@@ -12,7 +12,7 @@ Per model (every non-BERT model, seed 0), as published:
   * CIMWise: own mapping per layer, its weights loaded before every layer, every inference
     (``compare_baselines.layer_cost``); sum over layers.
   * PIM-DL: its DP over its candidates (``pimdl.plan``): static (resident) or hybrid groups.
-  * TriCIM: its allocator over our T = 1 archive points (``tricim_alloc.plan``).
+  * TriCIM: its allocator over the T = 1 forms of our archive mappings (``t1_points``, ``tricim_alloc.plan``).
   * Ours: ``results_rev1/p3b_ga1024/B_<model>.json`` (the default fit report).
 """
 from __future__ import annotations
@@ -32,7 +32,8 @@ import layer_baselines as lb  # noqa: E402
 import pilot_baselines as pb  # noqa: E402
 from Genetic_Algorithm import config as cfg  # noqa: E402
 from Genetic_Algorithm.baselines import pimdl, tricim_alloc  # noqa: E402
-from Genetic_Algorithm.ga_optimizer import load_problem_mlir  # noqa: E402
+from Genetic_Algorithm import allocator as al  # noqa: E402
+from Genetic_Algorithm.ga_optimizer import archive_add, evaluate_full, load_problem_mlir  # noqa: E402
 
 OUT = lb.OUT
 log = fr.log
@@ -49,6 +50,24 @@ def macs_of(spec):
     return float(m)
 
 
+def t1_points(ours_arc, key, path, sub, exp):
+    """TriCIM's per-layer choices: every mapping of our archive in its T = 1 form (L3 folded back
+    into L2: same layout, all passes' PEs at once), evaluated and kept non-dominated. Filtering
+    the archive for T = 1 alone would lose T = 1 forms whose pass variants dominated them."""
+    spec = fr.layer_spec(path, sub, exp)
+    arc = {}
+    for p in ours_arc[(key, sub)]:
+        g = list(p.genome)
+        for d in range(len(spec.problem)):
+            t = spec.triple_choices[d][g[d]]
+            if len(t) == 4 and t[3] > 1:
+                g[d] = spec.triple_index[d][(t[0] * t[3], t[1], t[2], 1)]
+        ev = evaluate_full(spec, g)
+        if ev.feasible:
+            archive_add(arc, tuple(g), ev)
+    return [q for q in al.points_from_archive(arc) if q.passes == 1]
+
+
 def load(fn):
     return json.load(open(fn)) if os.path.exists(fn) else None
 
@@ -62,6 +81,7 @@ def main():
              if os.path.relpath(p, os.path.join(ROOT, "nn_models")).split(os.sep)[0] not in lb.EXCLUDE]
     hw8 = {s: fr.layer_spec(pilot[0][1], s, exp).hw for s in fr.SUBSTRATES}
     rows, beats, models = [], [], []
+    t1 = {}
 
     # ---- per layer (pilot)
     for k, p in pilot:
@@ -96,7 +116,9 @@ def main():
                 row = dict(model=m, substrate=s, gib=g, ours=po and dict(energy=po["energy"], latency=po["latency"]))
                 # CIMWise
                 recs = [load(lb.out_path("cimwise", s, k, 0, g)) for k in keys]
-                if all(r and r.get("status") == "ok" for r in recs):
+                if any(r and r.get("status") != "ok" for r in recs):
+                    row["CIMWise"] = dict(error="a layer has no feasible mapping")
+                elif all(recs):
                     cs = [cb.layer_cost(dict(r, model=m, layer=os.path.basename(f)), s, g) for r, f in zip(recs, files)]
                     row["CIMWise"] = (dict(energy=sum(c[0] for c in cs), latency=sum(c[1] for c in cs))
                                       if all(cs) else dict(error="a layer does not fit"))
@@ -109,7 +131,9 @@ def main():
                     row["PIM-DL"] = pimdl.plan(cand, hw)
                 # TriCIM
                 log(f"TriCIM {m} {s} {g:g} GiB")
-                row["TriCIM"] = tricim_alloc.plan([ours_arc[(k, s)] for k in keys], [macs_of(sp) for sp in specs], hw)
+                if (m, s) not in t1:
+                    t1[(m, s)] = [t1_points(ours_arc, k, f, s, exp) for k, f in zip(keys, files)]
+                row["TriCIM"] = tricim_alloc.plan(t1[(m, s)], [macs_of(sp) for sp in specs], hw)
                 models.append(row)
                 for meth in ("CIMWise", "PIM-DL", "TriCIM"):
                     b = row.get(meth)
@@ -128,7 +152,7 @@ def write(exp, rows, models, beats):
          f"Git `{cfg.git_hash()[:10]}`, dram.json sha256 `{cfg._sha(cfg.ARCH)[:12]}`. Ratio = baseline / ours "
          "(> 1: ours better). Baselines as published (D27): no passes, no allocator of ours. BERT left out for now.\n",
          "## Per layer (pilot): search quality, energy per inference and that mapping's latency\n",
-         "CIMWise: 5 seeds at the equal budget (D22), median / worst / best. PIM-DL: deterministic (its "
+         "CIMWise: 5 seeds at the equal budget (D22), median / worst / best; it minimizes energy + the layer's weight load (it reloads every layer), the table shows energy per inference without the load for both. PIM-DL: deterministic (its "
          "least-energy candidate layout). Latency of ours = the allocator's choice for the layer alone (8 GiB).\n",
          "| Method | Layer | Substrate | Seeds | Energy median | Energy worst | Energy best | Latency median | Latency worst | Latency best |",
          "|---|---|---|---|---|---|---|---|---|---|"]
