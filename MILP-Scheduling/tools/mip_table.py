@@ -67,7 +67,7 @@ def main(argv=None) -> int:
     L.append("*peak* = `code/checker.py` on the final sequence (the number reported); *windows*: "
              "count and how many ended proven optimal; *worst gap* = max over windows of "
              "(incumbent − bound) / incumbent at the time limit. Seconds = wall time of the solves.\n")
-    L.append("| run | netlist | code | mode | k / frac / m / coarse | solver | warm | peak | verified | windows (optimal) | worst gap | seconds |")
+    L.append("| run | netlist | code | mode | k / frac / m / coarse | solver | warm | peak | verified | windows (optimal) | worst objective gap | seconds |")
     L.append("|---|---|---|---|---|---|---|---|---|---|---|---|")
     for name, st in sorted(runs.items()):
         if "order" in st:      # legacy

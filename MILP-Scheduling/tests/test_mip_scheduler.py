@@ -280,3 +280,37 @@ def test_warm_best_picks_the_lower_start(tmp_path):
     scheduler.run(net, cfg, str(tmp_path / "r.json"), str(tmp_path / "w"), log=seen.append)
     line = next(s for s in seen if "start candidates" in s)
     assert "greedy M=10" in line and "dfs M=6" in line and line.endswith("using dfs")
+
+
+def test_cplex_window_resumes_over_stale_incumbent_file(tmp_path):
+    """Review finding: a stale inc_1.sol made CPLEX ask to overwrite and hang."""
+    import shutil
+    if not os.path.exists(solvers.CPLEX_BIN) or not shutil.which("stdbuf"):
+        pytest.skip("no CPLEX")
+    net = nl.load("add2_MAJ-NOT")
+    U = topo_order_of(net.gates, net.preds)
+    w = mipmodel.build_window(net, [], U, [1] * len(U))
+    wd = tmp_path / "w"
+    wd.mkdir()
+    (wd / "inc_1.sol").write_text("junk")
+    r = solvers.solve_cplex(w.model, str(wd), 60, threads=1, log=quiet)
+    assert r["status"] == "optimal" and round(r["obj"]) == 5
+
+
+def test_replay_and_parser_on_out_of_order_files():
+    """Review finding: add32_MAJ-NOT lists gates before their operands."""
+    net = nl.load("add32_MAJ-NOT")
+    U = topo_order_of(net.gates, net.preds)
+    seq = scheduler.dfs_order(net, [], U)
+    pk = verify_schedule(net, seq)["peak"]
+    assert replay.replay_adder(net, seq, pk, 32, lanes=64)["ok"]
+    nl.load("dc2_143")     # lists an output no line defines; accepted as the old parser did
+
+
+def test_resume_accepts_more_threads_and_time(tmp_path):
+    net = nl.load("add2_MAJ-NOT")
+    cfg = scheduler.default_config(k=8, solver="cpsat", window_time=30, threads=1)
+    scheduler.run(net, cfg, str(tmp_path / "a.json"), str(tmp_path / "w"), log=quiet)
+    st = scheduler.run(net, dict(cfg, threads=2, window_time=60), str(tmp_path / "a.json"),
+                       str(tmp_path / "w"), log=quiet)
+    assert st["done"]

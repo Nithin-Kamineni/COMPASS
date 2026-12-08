@@ -137,7 +137,7 @@ def decide(net: Netlist, B: int, output_policy: str = "release", free_moves: boo
         d = delta(v)
         for p in G.preds[v]:
             if lazy[p] and not (mask >> p) & 1:
-                d += 1 if G.nsucc[p] > 1 else 0   # stays if another reader remains
+                d += 1                      # computed in the block; v frees it again below if v is its only reader
         return d
 
     def dfs(mask, live):
@@ -201,8 +201,8 @@ def optimum(net: Netlist, output_policy: str = "release", free_moves: bool = Tru
     Returns {"optimum", "lower_bound", "sequence", "steps": [per-B results]}.
     If the time limit runs out, "optimum" is None and "lower_bound" is the best proven."""
     t0 = time.time()
-    B = start_bound if start_bound is not None else trivial_lower_bound(net, gates)
     lb = trivial_lower_bound(net, gates)
+    B = max(lb, start_bound) if start_bound is not None else lb   # B > lb proves nothing below B
     steps = []
     while True:
         left = None if time_limit is None else max(0.0, time_limit - (time.time() - t0))

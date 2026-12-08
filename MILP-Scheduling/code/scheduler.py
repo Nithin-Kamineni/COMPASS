@@ -113,7 +113,7 @@ def window_steps(nU: int, cfg: dict):
         steps.append(s)
         left -= s
     cm = cfg["coarse_memory"]
-    counted = [True] * f + [True if (s == 1 or cm == "counted") else
+    counted = [True] * f + [True if cm == "counted" else
                             ("secondary" if cm == "secondary" else False) for s in steps[f:]]
     return steps, counted, f, False
 
@@ -121,6 +121,17 @@ def window_steps(nU: int, cfg: dict):
 def _fingerprint(net: Netlist, cfg: dict) -> str:
     keep = {k: cfg.get(k) for k in CONFIG_KEYS}
     return hashlib.sha1((net.sha1 + json.dumps(keep, sort_keys=True)).encode()).hexdigest()[:16]
+
+
+# keys that change the result; threads / time limits / chunk may differ on resume
+METHOD_KEYS = ("k", "frac", "m", "coarse_memory", "solver", "asap_alap", "warm", "z_binary",
+               "cplex_settings", "seed")
+
+
+def _same_method(state, net, cfg) -> bool:
+    old = state.get("config", {})
+    return (state.get("netlist", {}).get("sha1") == net.sha1 and
+            all(old.get(k) == cfg.get(k) for k in METHOD_KEYS))
 
 
 def _save(path, state):
@@ -136,7 +147,7 @@ def run(net: Netlist, cfg: dict, ckpt: str, workdir: str, log=solvers.default_lo
     if os.path.exists(ckpt):
         with open(ckpt) as f:
             state = json.load(f)
-        if state.get("fingerprint") != fp:
+        if not _same_method(state, net, cfg):
             raise SystemExit(f"checkpoint {ckpt} was written for another netlist/config "
                              f"({state.get('fingerprint')} != {fp}); use another --out")
         log(f"resuming from {ckpt}: {len(state['fixed'])} gates fixed, "
@@ -199,10 +210,13 @@ def run(net: Netlist, cfg: dict, ckpt: str, workdir: str, log=solvers.default_lo
             # keep only a valid topological completion as the saved start
             cur["best_order"] = _topo_complete(net, fixed, cur["best_order"], U)
             cur["best_obj"] = obj
+            cur["best_M"] = vals.get("M")
             cur["bound"] = bound
             cur["elapsed"] = elapsed0 + (time.time() - t_start)
             _save(ckpt, state)
-            log(f"window {widx}: incumbent M = {obj}, bound = {bound}, checkpoint saved")
+            extra = "" if "Mc" not in w.model.vtype else f" (objective {obj}, bound {bound}; weighted M and look-ahead Mc)"
+            log(f"window {widx}: incumbent M = {vals.get('M')}" +
+                (extra or f", bound = {bound}") + ", checkpoint saved")
 
         limit = max(1.0, float(cfg["window_time"]) - elapsed0)
         if cfg["solver"] == "cplex":
@@ -236,7 +250,8 @@ def run(net: Netlist, cfg: dict, ckpt: str, workdir: str, log=solvers.default_lo
         carry = order[nfix:]
         state["current"] = None
         _save(ckpt, state)
-        log(f"window {widx} done: status={res['status']} M={res['obj']} bound={res['bound']} "
+        log(f"window {widx} done: status={res['status']} M={state['windows'][-1]['M']} "
+            f"objective={res['obj']} bound={res['bound']} "
             f"{window_secs:.0f}s; peak of the fixed prefix so far = {prefix_peak}")
     v = verify_schedule(net, state["fixed"])
     state["done"] = True

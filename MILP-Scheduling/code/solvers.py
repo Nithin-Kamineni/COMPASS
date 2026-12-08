@@ -70,6 +70,9 @@ def solve_cplex(model, workdir: str, time_limit: float, threads: int = 1, start:
     os.makedirs(workdir, exist_ok=True)
     lp = os.path.join(workdir, "window.lp")
     model.write_lp(lp)
+    for old in os.listdir(workdir):       # a stale inc_k.sol would make CPLEX ask
+        if old.startswith("inc_") and old.endswith(".sol"):   # to overwrite (and hang)
+            os.remove(os.path.join(workdir, old))
     mst = os.path.join(workdir, "start.mst")
     if start:
         write_mst(mst, start)
@@ -152,7 +155,8 @@ def solve_cplex(model, workdir: str, time_limit: float, threads: int = 1, start:
             else:
                 status = "none"
             bound = float(mb.group(1)) if mb else (obj if status == "optimal" else None)
-            result.update(status=status, obj=obj, bound=bound)
+            if status != "none" or result["obj"] is None:
+                result.update(status=status, obj=obj, bound=bound)
             path = os.path.join(workdir, sol)
             if obj is not None and os.path.exists(path):
                 vals = read_sol(path)

@@ -1,6 +1,6 @@
 #!/bin/bash
 # One P8b scheduler run per array task: line N (1-based = task id) of the runs file.
-#   sbatch --array=1-K tools/mip_runs.sbatch RUNS_FILE
+#   cd MILP-Scheduling && sbatch --array=1-K tools/mip_runs.sbatch RUNS_FILE   (logs_rev1/ is relative to the submit dir)
 # A line is: NAME<TAB>legacy|new<TAB>arguments. Re-submitting resumes "new" runs
 # from their checkpoint JSON (DD-4); every log line is time stamped.
 #SBATCH --account=rewetz

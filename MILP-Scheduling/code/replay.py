@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import random
 
-from netlist import Netlist
+from netlist import Netlist, topo_order_of
 
 LANES = 4096
 
@@ -87,7 +87,8 @@ def simulate(net: Netlist, input_rows: dict, lanes: int = LANES) -> dict:
     """Direct gate-level evaluation (reference for the replay)."""
     mask = (1 << lanes) - 1
     v = dict(input_rows)
-    for g, (op, ops) in net.gates.items():
+    for g in topo_order_of(net.gates, net.preds):
+        op, ops = net.gates[g]
         vals = [(0 if o == "constant0" else mask) if isinstance(o, str) else v[o] for o in ops]
         v[g] = _gate(op, vals, mask)
     return v

@@ -116,9 +116,9 @@ def parse(path: str) -> Netlist:
         preds[g] = ps
         for a in ps:
             succs[a].append(g)
-    for o in outputs:
-        if o not in gates and o not in inset:
-            raise ValueError(f"{path}: output {o} is not defined")
+    undefined = [o for o in outputs if o not in gates and o not in inset]
+    if undefined:          # some ISCAS/RevLib files list outputs no line defines (as the
+        outputs = [o for o in outputs if o not in undefined]   # old parser, they are ignored)
     # acyclicity
     order = topo_order_of(gates, preds)
     if len(order) != len(gates):
