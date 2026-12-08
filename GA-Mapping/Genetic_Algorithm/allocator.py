@@ -95,9 +95,27 @@ def mckp(layers: Sequence[Sequence[Point]], cap: int, key: str = "energy",
         return None
     if sum(min(p.pe for p in c) for c in layers) > cap:
         return None
-    if solver == "dp" or (solver == "auto" and _dp_size(layers, cap) <= 2_000_000):
+    # exact shortcut: each layer's best point (fewest PEs among ties) already fits together
+    free = [min(range(len(c)), key=lambda j: (getattr(c[j], key), c[j].pe)) for c in layers]
+    if solver == "auto" and sum(layers[l][j].pe for l, j in enumerate(free)) <= cap:
+        return free
+    if solver == "dp":
         return _mckp_dp(layers, cap, key)
+    if solver == "auto":
+        # the sparse DP keeps only non-dominated (PE total, cost) states, which stay few in
+        # practice (BERT: 97 layers in 0.1 s); fall back to the ILP if they do not
+        try:
+            return _mckp_dp(layers, cap, key, max_states=DP_MAX_STATES)
+        except _TooManyStates:
+            pass
     return _mckp_ilp(layers, cap, key)
+
+
+class _TooManyStates(Exception):
+    pass
+
+
+DP_MAX_STATES = 2_000_000
 
 
 def _dp_size(layers, cap) -> int:
@@ -105,7 +123,7 @@ def _dp_size(layers, cap) -> int:
         max(len(c) for c in layers) // 8
 
 
-def _mckp_dp(layers, cap, key):
+def _mckp_dp(layers, cap, key, max_states=None):
     """DP over the distinct reachable PE totals (sparse dict); exact."""
     # state: total pe -> (cost, back-pointers)
     states: Dict[int, Tuple[float, Tuple[int, ...]]] = {0: (0.0, ())}
@@ -130,6 +148,8 @@ def _mckp_dp(layers, cap, key):
         states = pruned
         if not states:
             return None
+        if max_states is not None and len(states) > max_states:
+            raise _TooManyStates
     return list(min(states.values(), key=lambda s: s[0])[1])
 
 
@@ -257,7 +277,8 @@ def _lex_ilp(layers, cap, first, second, bound=None):
         layers, idx0 = _slack_filter(layers, bound[0], bound[1])
         if any(not c for c in layers):
             return None
-    ch = _ilp_select(layers, cap, first, b1)
+    # stage 1: the exact single-constraint knapsack (DP when small) unless a bound applies
+    ch = mckp(layers, cap, key=first) if bound is None else _ilp_select(layers, cap, first, b1)
     if ch is None:
         return None
     best = sum(getattr(layers[l][j], first) for l, j in enumerate(ch))
