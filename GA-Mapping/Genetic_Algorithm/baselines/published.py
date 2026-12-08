@@ -22,7 +22,8 @@ What a search baseline gets here:
   (``search_common.our_evals``), counted by ``PublishedFitness`` exactly as ``Fitness.evals``
   (distinct genomes; a cached genome is free), for each capacity.
 * Result: the best mapping by the method's objective among every feasible mapping it evaluated
-  (every method here keeps its best-so-far). Nothing else: no archive, no pass variants.
+  (GAMMA and ARES keep their best-so-far), or, for a method that returns a set (``RETURNS_FRONT``:
+  MEDEA's final front), the best of that set. Nothing else: no archive, no pass variants.
 
 A method module (``baselines/<name>.py``) exposes ``NAME``, ``OBJECTIVE`` ("energy" |
 "latency"), ``SETTINGS`` and ``search(spec, fit, rng) -> list[genome]``; ``fit(g)`` returns the
@@ -152,15 +153,21 @@ def run_published(name: str, spec: ProblemSpec, budget: int, seed: int, log=None
     info: Dict[str, Any] = {"method": name, "objective": mod.OBJECTIVE, "seed": seed,
                             "evals": fit.evals, "budget": int(budget), "stopped_by": stopped,
                             "seconds": time.time() - t0, "returned": len(out)}
-    if fit.best is None:
+    pick = fit.best
+    front = [tuple(g) for g in out if fit.point(g) is not None] if getattr(mod, "RETURNS_FRONT", False) else []
+    if front:
+        # a method that returns a set (MEDEA's final front): its best point by the objective
+        k = 0 if mod.OBJECTIVE == "energy" else 1
+        pick = min(front, key=lambda g: (fit.point(g)[k], fit.point(g)))
+    if pick is None:
         info.update(feasible=False, genome=None)
         return info
-    c, ev = published_cost(spec, fit.best)
-    info.update(feasible=True, genome=list(fit.best), energy=c.energy, latency=c.latency, pe=c.pe,
+    c, ev = published_cost(spec, pick)
+    info.update(feasible=True, genome=list(pick), energy=c.energy, latency=c.latency, pe=c.pe,
                 e_run=c.e_run, e_load=c.e_load, t_run=c.t_run, t_load=c.t_load,
                 breakdown=ev.breakdown.as_dict())
-    if getattr(mod, "RETURNS_FRONT", False):
-        info["front"] = [[list(g), list(fit.point(g))] for g in out if fit.point(g) is not None]
+    if front:
+        info["front"] = [[list(g), list(fit.point(g))] for g in front]
     if log:
         log(f"{name} s{seed}: {fit.evals}/{budget} evals ({stopped}), best E {c.energy:.4g} pJ "
             f"L {c.latency:.4g} ns")
