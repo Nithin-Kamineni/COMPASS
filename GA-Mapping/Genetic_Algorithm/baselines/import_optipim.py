@@ -507,8 +507,10 @@ def import_dir(log_root: str, level: str, arch_json: str, out_jsonl: str,
 
 
 def import_heur(heur_root: str, variant: str, arch_json: str, out_jsonl: str,
-                substrate: str = "majority", chip_pes: Optional[int] = None) -> int:
-    """Score OptiPIM's shipped HEUR mappings on our layers.
+                substrate: str = "majority", chip_pes: Optional[int] = None, rule_gap: bool = True) -> int:
+    """Score OptiPIM's shipped HEUR mappings on our layers; layers without a shipped trace get the
+    same heuristic's mapping from ``heur.rule`` (``heur_trace`` = "rule (heur.py)"), unless
+    ``rule_gap`` is False (then they are recorded as "missing").
 
     ``heur_root`` = ``<OptiPIM>/baseline_mappings``; ``variant`` = "heuristic_1" or
     "heuristic_2". A trace is matched to our layer by network and identical loop bounds
@@ -526,10 +528,16 @@ def import_heur(heur_root: str, variant: str, arch_json: str, out_jsonl: str,
     for model, mlir in all_layers(MODELS):
         prob = tuple(load_problem_mlir(str(mlir)).problem)
         hit = by_shape.get((model, prob))
-        if hit is None:
+        if hit is None and not rule_gap:
             rows.append({"model": model, "layer": mlir.name, "level": "bank", "mode": variant,
                          "status": "missing", "note": "no OptiPIM HEUR trace with this shape"})
             continue
+        if hit is None:
+            # P6c-4: no shipped trace (MobileNet-V2, EfficientNet-B0, U-Net transposed convs):
+            # the same mapping from the reverse-engineered rule (baselines/heur.py)
+            from . import heur
+            sp = load_problem_mlir(str(mlir))
+            hit = (heur.trace_text(sp.problem, sp.kernel, variant, sp.stride, sp.dilation), "rule (heur.py)")
         res = trace_to_result(hit[0], model, mlir.name, level="bank")
         res.mode = variant
         try:

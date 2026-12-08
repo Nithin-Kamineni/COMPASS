@@ -1,6 +1,6 @@
 # Imported baselines vs ours, per model (baselines as published)
 
-Git `dbae5ef6bd`. Baselines: own mapping per layer, weights loaded before every layer every inference, no allocator, no passes; inter-subarray copies counted per operation (rows 0-255 = subarray 0). Ours: whole model resident (`results_rev1/p3b_ga1024/B_<model>.json`). Ratio = baseline / ours (> 1: ours better). Left out for now: bert.
+Git `9c6dcb7521`. Baselines: own mapping per layer, weights loaded before every layer every inference, no allocator, no passes; inter-subarray copies counted per operation (rows 0-255 = subarray 0). Ours: whole model resident (`results_rev1/p3b_ga1024/B_<model>.json`). Ratio = baseline / ours (> 1: ours better). Left out for now: bert.
 
 
 ## OptiPIM
@@ -49,16 +49,16 @@ Git `dbae5ef6bd`. Baselines: own mapping per layer, weights loaded before every 
 | vgg16 | MAGIC | 16/16 | 1.26 | 26.94 | 1.27 | 18.32 |
 | resnet50 | MAGIC | 54/54 | 1.77 | 19.53 | 1.77 | 9.25 |
 | resnet152 | MAGIC | 156/156 | 1.82 | 12.17 | 1.82 | 3.81 |
-| mobilenet_v2 | MAGIC | 0/53 | n/a (53 layers unmapped) | - | n/a (53 layers unmapped) | - |
-| efficientnet_b0 | MAGIC | 0/50 | n/a (50 layers unmapped) | - | n/a (50 layers unmapped) | - |
-| unet | MAGIC | 19/23 | n/a (4 layers unmapped) | - | n/a (4 layers unmapped) | - |
+| mobilenet_v2 | MAGIC | 53/53 | 1.75 | 23.22 | 1.75 | 20.82 |
+| efficientnet_b0 | MAGIC | 50/50 | 1.78 | 27.39 | 1.78 | 25.48 |
+| unet | MAGIC | 23/23 | 1.41 | 22.79 | does not fit | - |
 | alexnet | SIM-DRAM | 8/8 | 4.21 | 15.41 | 4.21 | 14.51 |
 | vgg16 | SIM-DRAM | 16/16 | 8.42 | 33.22 | 8.42 | 33.20 |
 | resnet50 | SIM-DRAM | 54/54 | 3.18 | 20.69 | 3.18 | 14.28 |
 | resnet152 | SIM-DRAM | 156/156 | 3.29 | 19.90 | 3.29 | 4.67 |
-| mobilenet_v2 | SIM-DRAM | 0/53 | n/a (53 layers unmapped) | - | n/a (53 layers unmapped) | - |
-| efficientnet_b0 | SIM-DRAM | 0/50 | n/a (50 layers unmapped) | - | n/a (50 layers unmapped) | - |
-| unet | SIM-DRAM | 19/23 | n/a (4 layers unmapped) | - | n/a (4 layers unmapped) | - |
+| mobilenet_v2 | SIM-DRAM | 53/53 | 2.31 | 27.57 | 2.31 | 26.58 |
+| efficientnet_b0 | SIM-DRAM | 50/50 | 2.65 | 35.14 | 2.65 | 34.33 |
+| unet | SIM-DRAM | 23/23 | 5.39 | 23.91 | does not fit | - |
 
 ## HEUR-2
 
@@ -68,13 +68,13 @@ Git `dbae5ef6bd`. Baselines: own mapping per layer, weights loaded before every 
 | vgg16 | MAGIC | 16/16 | 1.42 | 11.56 | does not fit | - |
 | resnet50 | MAGIC | 54/54 | 1.64 | 21.90 | 1.64 | 10.55 |
 | resnet152 | MAGIC | 156/156 | 1.64 | 15.44 | 1.64 | 4.96 |
-| mobilenet_v2 | MAGIC | 0/53 | n/a (53 layers unmapped) | - | n/a (53 layers unmapped) | - |
-| efficientnet_b0 | MAGIC | 0/50 | n/a (50 layers unmapped) | - | n/a (50 layers unmapped) | - |
-| unet | MAGIC | 19/23 | n/a (4 layers unmapped) | - | n/a (4 layers unmapped) | - |
+| mobilenet_v2 | MAGIC | 53/53 | 1.80 | 22.59 | 1.80 | 20.22 |
+| efficientnet_b0 | MAGIC | 50/50 | 1.84 | 26.46 | 1.84 | 24.67 |
+| unet | MAGIC | 23/23 | 1.43 | 11.21 | does not fit | - |
 | alexnet | SIM-DRAM | 8/8 | 3.68 | 47.06 | 3.68 | 45.13 |
 | vgg16 | SIM-DRAM | 16/16 | 5.47 | 11.13 | does not fit | - |
 | resnet50 | SIM-DRAM | 54/54 | 2.82 | 23.49 | 2.82 | 16.29 |
 | resnet152 | SIM-DRAM | 156/156 | 2.91 | 25.85 | 2.90 | 6.12 |
-| mobilenet_v2 | SIM-DRAM | 0/53 | n/a (53 layers unmapped) | - | n/a (53 layers unmapped) | - |
-| efficientnet_b0 | SIM-DRAM | 0/50 | n/a (50 layers unmapped) | - | n/a (50 layers unmapped) | - |
-| unet | SIM-DRAM | 19/23 | n/a (4 layers unmapped) | - | n/a (4 layers unmapped) | - |
+| mobilenet_v2 | SIM-DRAM | 53/53 | 2.34 | 26.88 | 2.34 | 25.90 |
+| efficientnet_b0 | SIM-DRAM | 50/50 | 2.68 | 34.13 | 2.68 | 33.37 |
+| unet | SIM-DRAM | 23/23 | 3.21 | 10.30 | does not fit | - |
