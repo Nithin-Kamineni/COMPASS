@@ -9,4 +9,4 @@
 # usage (from GA-Mapping/): sbatch tools/submit_archives.sh <outdir> [--models a,b] [--set k=v]
 ml python/3.10
 out="$1"; shift
-python3 tools/fit_report.py archive --shard ${SLURM_ARRAY_TASK_ID}/8 --procs 8 --out "$out" "$@"
+python3 -u tools/fit_report.py archive --shard ${SLURM_ARRAY_TASK_ID}/8 --procs 8 --out "$out" "$@"

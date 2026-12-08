@@ -386,6 +386,9 @@ def _ilp_latency_within_energy(layers, cap, lim, info):
         prob += pulp.lpSum((layers[l][j].energy - mins[l]) / se * v for (l, j), v in x.items()) <= 1
         return prob, x
 
+    import sys as _sys, time as _time
+    print(f"[{_time.strftime('%H:%M:%S')}] allocator ILP: {sum(map(len, layers))} candidates, "
+          f"time limit {ILP_TIME_LIMIT_S} s", file=_sys.stderr, flush=True)
     lp, _ = build("Continuous")
     lp.solve(pulp.PULP_CBC_CMD(msg=False))
     bound = pulp.value(lp.objective) * sl if pulp.LpStatus[lp.status] == "Optimal" else None

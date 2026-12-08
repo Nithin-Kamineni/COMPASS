@@ -14,7 +14,12 @@ import json
 
 
 def load(p):
-    return {(r["model"], r["substrate"]): r for r in json.load(open(p))}
+    """One fit-report JSON, or a glob of per-model JSONs (reports sharded with --models)."""
+    import glob
+    out = {}
+    for f in sorted(glob.glob(p)) or [p]:
+        out.update({(r["model"], r["substrate"]): r for r in json.load(open(f))})
+    return out
 
 
 def plan(r, gib, which="ours"):

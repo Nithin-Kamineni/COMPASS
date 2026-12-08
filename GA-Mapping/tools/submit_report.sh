@@ -9,4 +9,4 @@
 # writes <out-prefix>.md and <out-prefix>.json; knobs from data_config/experiment.json + --set
 ml python/3.10
 arc="$1"; out="$2"; shift 2
-python3 tools/fit_report.py report --archives "$arc" --json "$out.json" "$@" > "$out.md.tmp" && mv "$out.md.tmp" "$out.md"
+python3 -u tools/fit_report.py report --archives "$arc" --json "$out.json" "$@" > "$out.md.tmp" && mv "$out.md.tmp" "$out.md"

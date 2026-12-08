@@ -115,7 +115,10 @@ def archive_job(args, pool=None):
     from Genetic_Algorithm.ga_optimizer import archive_add, evaluate_full
     units = [(path, sub, exp, k, r) for k in range(int(exp["budget_steps"]))
              for r in range(GAConfig().restarts)]
-    for gs, ev in (pool.imap(_ga_unit, units) if pool else map(_ga_unit, units)):
+    log(f"{sub} {os.path.basename(path)}: {len(units)} GA runs")
+    for n_done, (gs, ev) in enumerate(pool.imap(_ga_unit, units) if pool else map(_ga_unit, units), 1):
+        if n_done % 5 == 0 or n_done == len(units):
+            log(f"{sub} {os.path.basename(path)}: {n_done}/{len(units)} GA runs, {time.time() - t0:.0f} s")
         evals += ev
         for g in gs:
             archive_add(merged, tuple(g), evaluate_full(spec, g))
@@ -145,7 +148,7 @@ def cmd_archive(a):
             print(archive_job(j, pool), flush=True)
 
 
-def load_archives(d, exp):
+def load_archives(d, exp):  # noqa: C901
     """Archives of directory ``d``, re-evaluated with the current cost model / dram.json. The
     archive-shaping knobs recorded in each file must equal ``exp``'s; files without provenance
     (results_rev1/archives_v2, before P3b) are option A at the default row budget and load only
@@ -180,6 +183,11 @@ def load_archives(d, exp):
         arc[(x["key"], x["substrate"])] = al.points_from_archive(
             {tuple(g): archive_point(evaluate_full(spec, g)) for g, _v in x["archive"]})
     return arc
+
+
+def log(msg):
+    """Progress line on stderr (the job log), flushed at once, so a stuck job is visible."""
+    print(f"[{time.strftime('%H:%M:%S')}] {msg}", file=sys.stderr, flush=True)
 
 
 def plan_row(layers, hw_, pipelined, exp):
@@ -223,6 +231,8 @@ def cmd_report(a):
                        min_layer_pe=min_pe, provenance=cfg.provenance(exp, hw0), plans={})
             cells = []
             for g in caps:
+                t_case = time.time()
+                log(f"{m} {sub} {g:g} GiB: allocating {len(layers)} layers")
                 hw_ = cfg.hw_for_capacity(hw0, g)
                 if min_pe > hw_.max_pe:
                     row["plans"][str(g)] = None
@@ -233,6 +243,8 @@ def cmd_report(a):
                 seq = ours if ours.fits else plan_row(layers, hw_, False, exp)
                 row["plans"][str(g)] = dict(ours=ours.__dict__, sequential=seq.__dict__,
                                             pes_per_bank=hw_.pes_per_bank, max_pe=hw_.max_pe)
+                log(f"{m} {sub} {g:g} GiB: done in {time.time() - t_case:.0f} s "
+                    f"({'resident' if ours.fits else f'{len(ours.groups)} groups'}; {ours.notes})")
                 T = [t for t in ours.passes]
                 tdesc = (f"T>1 on {sum(t > 1 for t in T)}/{len(T)} layers, max T {max(T)}"
                          + (f", uniform T {ours.fixed_T}" if ours.fixed_T else ""))

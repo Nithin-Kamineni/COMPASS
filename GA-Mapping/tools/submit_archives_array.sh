@@ -11,4 +11,4 @@
 # 6 processes. usage (from GA-Mapping/): sbatch tools/submit_archives_array.sh <outdir> [--models a,b]
 ml python/3.10
 out="$1"; shift
-python3 tools/fit_report.py archive --shard ${SLURM_ARRAY_TASK_ID}/238 --procs 6 --out "$out" "$@"
+python3 -u tools/fit_report.py archive --shard ${SLURM_ARRAY_TASK_ID}/238 --procs 6 --out "$out" "$@"

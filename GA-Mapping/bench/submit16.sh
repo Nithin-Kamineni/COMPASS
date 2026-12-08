@@ -8,4 +8,4 @@
 #SBATCH --output=bench/logs/gabench.%A_%a.out
 # usage (from GA-Mapping/): sbatch bench/submit.sh <variants> <outdir>
 ml python/3.10
-python3 bench/ga_bench.py run --variants "$1" --procs 8 --shard ${SLURM_ARRAY_TASK_ID}/16 --out "$2"
+python3 -u bench/ga_bench.py run --variants "$1" --procs 8 --shard ${SLURM_ARRAY_TASK_ID}/16 --out "$2"
