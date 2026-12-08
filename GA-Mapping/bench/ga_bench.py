@@ -112,7 +112,7 @@ for _n in [256 * 2 ** _k for _k in range(4)]:   # 256 .. 2048
     for _g in (50, 100, 200):
         VARIANTS[f"N{_n}G{_g}"] = dict(C, population=_n, generations=_g, elite=max(10, _n // 25))
 # R2.6 ablation (P7, session C4): smaller populations and the tournament size, combined with the
-# production operators, e.g. K:F3-F4-F6-F10-P-N128G200-T5 (elite as above, at least 10)
+# production operators, e.g. K:F3+F4+F6+F10+P+N128G200+T5 (elite as above, at least 10)
 for _n in (64, 128):
     VARIANTS[f"N{_n}G200"] = dict(C, population=_n, generations=200, elite=max(10, _n // 25))
 for _k in (2, 3, 5, 8):

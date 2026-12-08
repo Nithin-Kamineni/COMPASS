@@ -702,7 +702,7 @@ def rule2_archive(spec, imports: Sequence[Dict], sub_cfg: Dict,
     arc: Dict[Tuple[int, ...], Tuple[float, ...]] = {}
     for m in imports:
         # v and the copies were computed at import time for subarrays of ``rows`` rows
-        # (numRowPhysical: baselines keep no scheduler rows), independent of our row budget
+        # (numRowPhysical - the reserved rows of the scheduler they were imported with, DC4-3)
         for h in pass_variants(spec, m["genome"], max_T):
             p = rule2_point(spec, h, m["spread"], m["copies"], sub_cfg, max_T, m.get("rows"))
             if p is not None:

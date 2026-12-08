@@ -217,6 +217,8 @@ def model_cells(sched, exp, arc, model, sub, g):  # noqa: C901
                 out[nm] = dict(error="not imported")
                 continue
             rows = [r for r in map(json.loads, open(fn)) if r["model"] == model]
+            if any(r.get("scheduler") != sched for r in rows):
+                raise SystemExit(f"{fn}: imported with another scheduler than {sched} (re-run the import step)")
             ok = [r for r in rows if r["status"] == "ok"]
             if len(ok) < len(rows) or not rows:
                 out[nm] = dict(error=f"{len(rows) - len(ok)} layers unmapped")

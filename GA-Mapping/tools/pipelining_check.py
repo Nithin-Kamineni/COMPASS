@@ -6,8 +6,10 @@ reload overlap our method has (D4b): layer i+1's weights are written while layer
 **only into banks layer i does not use** (D19: no writes into a computing bank). So the overlap
 is allowed when the two layers' banks fit on the chip together,
 ceil(PE_i / PEs per bank) + ceil(PE_{i+1} / PEs per bank) <= banks; otherwise the load stays
-sequential. Pipelined latency = t_load_0 + sum_i t_run_i + sum_i (overlap ? max(0, t_load_{i+1} -
-t_run_i) : t_load_{i+1}). Energy does not change (the same bits move). Ours: the default fit
+sequential. Inferences run back to back, so the first layer's load may also overlap the last
+layer of the previous inference (as our group plan's cycle does). Pipelined latency per inference
+= sum_i t_run_i + sum over the cyclic transitions i -> i+1 (mod L) of
+(overlap ? max(0, t_load_{i+1} - t_run_i) : t_load_{i+1}). Energy does not change (the same bits move). Ours: the default fit
 report (whole model resident at 8 GiB, so nothing to hide; pipelined groups at 2 GiB) with its
 sequential-reload plan as the "without" column.
 
@@ -47,16 +49,18 @@ def pipelined(layers, hw):
     banks = hw.num_channels * hw.banks_per_channel
     nb = [max(1, math.ceil(pe / hw.pes_per_bank)) for _, _, pe in layers]
     seq = sum(r + l for r, l, _ in layers)
-    pip = layers[0][1] + sum(r for r, _, _ in layers)
+    pip = sum(r for r, _, _ in layers)
     ov = 0
-    for i in range(len(layers) - 1):
-        r_i, l_next = layers[i][0], layers[i + 1][1]
-        if nb[i] + nb[i + 1] <= banks:
+    L = len(layers)
+    for i in range(L):
+        j = (i + 1) % L
+        r_i, l_next = layers[i][0], layers[j][1]
+        if L > 1 and nb[i] + nb[j] <= banks:
             pip += max(0.0, l_next - r_i)
             ov += 1
         else:
             pip += l_next
-    return seq, pip, ov, len(layers) - 1
+    return seq, pip, ov, L
 
 
 def cimwise_layer(r, model, f, sub, g):
@@ -69,6 +73,8 @@ def cimwise_layer(r, model, f, sub, g):
 
 def main():  # noqa: C901
     exp = cfg.load_experiment()
+    if os.path.abspath(cfg.ARCH) != os.path.abspath(os.path.join(ROOT, "data_config", "dram.json")):
+        raise SystemExit("this check reads default-hardware results: unset ESO_ARCH")
     caps = exp["capacity_GiB"]
     rows = []
     for model in fr.MODELS:
