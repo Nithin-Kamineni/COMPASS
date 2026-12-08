@@ -31,7 +31,7 @@
  "windows": [],
  "current": {
   "index": 0,
-  "elapsed": 3602.134702205658,
+  "elapsed": 4503.424605846405,
   "best_order": [
    51,
    99,
@@ -203,7 +203,7 @@
    48
   ],
   "best_obj": 11.0,
-  "bound": 6.0666666667,
+  "bound": 7.0,
   "restarts": 0
  },
  "done": false,

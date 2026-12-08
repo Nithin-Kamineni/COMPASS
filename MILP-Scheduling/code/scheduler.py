@@ -113,7 +113,7 @@ def window_steps(nU: int, cfg: dict):
         steps.append(s)
         left -= s
     cm = cfg["coarse_memory"]
-    counted = [True] * f + [True if cm == "counted" else
+    counted = [True] * f + [True if (m == 1 or cm == "counted") else
                             ("secondary" if cm == "secondary" else False) for s in steps[f:]]
     return steps, counted, f, False
 
