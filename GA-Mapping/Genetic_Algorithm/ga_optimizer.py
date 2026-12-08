@@ -597,6 +597,22 @@ def normalize_passes(spec: ProblemSpec, genome: Sequence[int]) -> List[int]:
     return best
 
 
+def method_archive(spec: ProblemSpec, genomes: Sequence[Sequence[int]],
+                   max_T: Optional[int] = None) -> Dict[Tuple[int, ...], Tuple[float, ...]]:
+    """Fairness rule (D20, hand-off to session C): any method's mappings get the same pass loop
+    and the same allocator. ``genomes`` may come from a spec without passes: the choice lists of a
+    passes spec start with the same triples in the same order, so the indices are unchanged.
+    Returns the non-dominated archive of the genomes and all their feasible pass variants, ready
+    for ``allocator.points_from_archive`` and ``allocator.plan_model``."""
+    arc: Dict[Tuple[int, ...], Tuple[float, ...]] = {}
+    for g in genomes:
+        for h in pass_variants(spec, g, max_T):
+            ev = evaluate_full(spec, h)
+            if ev.feasible:
+                archive_add(arc, tuple(h), ev)
+    return arc
+
+
 # ------------------------------------------------------------------------- #
 # GA driver                                                                  #
 # ------------------------------------------------------------------------- #

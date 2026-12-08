@@ -201,3 +201,25 @@ def test_passes_off_ga_identical_to_rev1():
         s = spec_for(path, sub)
         g, f, _t, _m = run_ga(s, GAConfig(seed=seed, generations=15))
         assert list(g) == g_ref and f == f_ref, (path, sub, seed)
+
+
+def test_method_archive_takes_option_a_genomes():
+    """Session C hand-off: a baseline's genome (no passes) is valid in the passes spec, evaluates
+    identically there, and its archive holds it or a variant that is no worse in every axis."""
+    from Genetic_Algorithm.ga_optimizer import method_archive
+    rng = random.Random(12)
+    for path in sample_layers(10):
+        a, b = spec_for(path, "majority"), spec_for(path, "majority", passes=True)
+        gs = []
+        for _ in range(20):
+            g = random_genome(a, rng)
+            repair(a, g, rng)
+            if evaluate_full(a, g).feasible:
+                gs.append(g)
+        for g in gs:
+            assert evaluate_full(b, g).breakdown == replace(evaluate_full(a, g).breakdown)
+        arc = method_archive(b, gs)
+        for g in gs:
+            e = evaluate_full(b, g)
+            key = (e.breakdown.total, e.breakdown.total + e.breakdown.e_filt_once, e.counts.n_pe, e.breakdown.latency)
+            assert any(all(x <= y for x, y in zip(v[:4], key)) for v in arc.values())
