@@ -1,0 +1,67 @@
+netlist,substrate,mode,kind,rows,num_arrays,valid,reason,pi,po,our_gates,mapsim_gates,compute_instr,arrays_used,copies,cycles,peak_rows,peak_inter_rows,runtime_s,wall_s,checked_below,fail_below
+adder_12bit,magic,l-level,budget,41,8,1,,25,13,120,100,100,2,11,93,35,23,0.0380918,0.187,,
+adder_12bit,magic,l-level,single,68,1,1,,25,13,120,100,100,1,0,100,67,42,0.00402843,0.089,42,stalled (no free row)
+adder_12bit,magic,po,budget,41,8,1,,25,13,120,100,100,2,4,70,41,26,0.064908,0.216,,
+adder_12bit,magic,po,single,68,1,1,,25,13,120,100,100,1,0,100,67,42,0.00400989,0.101,42,stalled (no free row)
+adder_12bit,magic,woia,budget,41,8,1,,25,13,120,100,100,2,34,117,41,20,0.103181,0.166,,
+adder_12bit,magic,woia,single,68,1,1,,25,13,120,100,100,1,0,100,67,42,0.00381324,0.051,42,stalled (no free row)
+adder_18bit,magic,l-level,budget,53,8,1,,37,19,182,151,151,2,25,149,53,35,0.0443948,0.201,,
+adder_18bit,magic,l-level,single,100,1,1,,37,19,182,151,151,1,0,151,99,62,0.028568,0.164,62,stalled (no free row)
+adder_18bit,magic,po,budget,53,8,1,,37,19,182,151,151,2,28,146,50,29,0.0731474,0.102,,
+adder_18bit,magic,po,single,100,1,1,,37,19,182,151,151,1,0,151,99,62,0.0220637,0.194,62,stalled (no free row)
+adder_18bit,magic,woia,budget,53,8,1,,37,19,182,151,151,2,59,195,53,34,0.177869,0.26,,
+adder_18bit,magic,woia,single,100,1,1,,37,19,182,151,151,1,0,151,99,62,0.00605134,0.027,62,stalled (no free row)
+adder_23bit,magic,l-level,budget,63,8,1,,47,24,237,190,190,2,30,187,59,37,0.0690157,0.206,,
+adder_23bit,magic,l-level,single,125,1,1,,47,24,237,190,190,1,0,190,124,77,0.0131856,0.115,77,stalled (no free row)
+adder_23bit,magic,po,budget,63,8,1,,47,24,237,190,190,2,36,184,63,35,0.154651,0.263,,
+adder_23bit,magic,po,single,125,1,1,,47,24,237,190,190,1,0,190,124,77,0.0373785,0.085,77,stalled (no free row)
+adder_23bit,magic,woia,budget,63,8,1,,47,24,237,190,190,2,69,239,63,47,0.152707,0.175,,
+adder_23bit,magic,woia,single,125,1,1,,47,24,237,190,190,1,0,190,124,77,0.0184863,0.042,77,stalled (no free row)
+adder_29bit,magic,l-level,budget,75,8,1,,59,30,291,248,248,2,42,239,75,40,0.193094,0.276,,
+adder_29bit,magic,l-level,single,118,1,1,,59,30,291,248,248,1,0,248,112,53,0.0220363,0.09,58,input partitions exceed arrays
+adder_29bit,magic,po,budget,75,8,1,,59,30,291,248,248,2,42,239,75,40,0.247585,0.384,,
+adder_29bit,magic,po,single,118,1,1,,59,30,291,248,248,1,0,248,112,53,0.0996707,0.172,58,input partitions exceed arrays
+adder_29bit,magic,woia,budget,75,8,1,,59,30,291,248,248,2,82,314,75,61,0.80018,0.839,,
+adder_29bit,magic,woia,single,113,1,1,,59,30,291,248,248,1,0,248,112,53,0.0260156,0.167,53,stalled (no free row)
+adder_4bit,magic,l-level,budget,25,8,1,,9,5,38,34,34,1,0,34,23,14,0.0345017,0.164,,
+adder_4bit,magic,l-level,single,24,1,1,,9,5,38,34,34,1,0,34,23,14,0.00454527,0.069,14,stalled (no free row)
+adder_4bit,magic,po,budget,25,8,1,,9,5,38,34,34,1,0,34,23,14,0.0395559,0.077,,
+adder_4bit,magic,po,single,24,1,1,,9,5,38,34,34,1,0,34,23,14,0.000723316,0.131,14,stalled (no free row)
+adder_4bit,magic,woia,budget,25,8,1,,9,5,38,34,34,1,0,34,23,14,0.00637234,0.211,,
+adder_4bit,magic,woia,single,24,1,1,,9,5,38,34,34,1,0,34,23,14,0.00093891,0.088,14,stalled (no free row)
+add10_MAJ-NOT,majority,l-level,budget,36,8,1,,20,11,102,66,66,2,2,44,29,18,0.0377426,0.2,,
+add10_MAJ-NOT,majority,l-level,single,49,1,1,,20,11,102,66,66,1,0,66,48,28,0.0024432,0.047,28,stalled (no free row)
+add10_MAJ-NOT,majority,po,budget,36,8,1,,20,11,102,66,66,2,2,44,29,18,0.00989514,0.216,,
+add10_MAJ-NOT,majority,po,single,49,1,1,,20,11,102,66,66,1,0,66,48,28,0.00234993,0.086,28,stalled (no free row)
+add10_MAJ-NOT,majority,woia,budget,36,8,1,,20,11,102,66,66,2,18,77,36,16,0.0514067,0.091,,
+add10_MAJ-NOT,majority,woia,single,49,1,1,,20,11,102,66,66,1,0,66,48,28,0.00543686,0.047,28,stalled (no free row)
+add16_MAJ-NOT,majority,l-level,budget,48,8,1,,32,17,168,108,108,2,2,72,42,23,0.0201233,0.136,,
+add16_MAJ-NOT,majority,l-level,single,74,1,1,,32,17,168,108,108,1,0,108,73,41,0.0395735,0.242,41,stalled (no free row)
+add16_MAJ-NOT,majority,po,budget,48,8,1,,32,17,168,108,108,2,2,72,42,23,0.0242293,0.202,,
+add16_MAJ-NOT,majority,po,single,74,1,1,,32,17,168,108,108,1,0,108,73,41,0.00383667,0.065,41,stalled (no free row)
+add16_MAJ-NOT,majority,woia,budget,48,8,1,,32,17,168,108,108,2,38,120,48,24,0.122957,0.175,,
+add16_MAJ-NOT,majority,woia,single,74,1,1,,32,17,168,108,108,1,0,108,73,41,0.0122328,0.035,41,stalled (no free row)
+add21_MAJ-NOT,majority,l-level,budget,58,8,1,,42,22,223,143,143,2,2,89,45,26,0.125061,0.275,,
+add21_MAJ-NOT,majority,l-level,single,89,1,1,,42,22,223,143,143,1,0,143,88,46,0.00707831,0.146,46,stalled (no free row)
+add21_MAJ-NOT,majority,po,budget,58,8,1,,42,22,223,143,143,2,2,89,45,26,0.0295132,0.098,,
+add21_MAJ-NOT,majority,po,single,89,1,1,,42,22,223,143,143,1,0,143,88,46,0.026853,0.07,46,stalled (no free row)
+add21_MAJ-NOT,majority,woia,budget,58,8,1,,42,22,223,143,143,2,54,150,58,32,0.198086,0.352,,
+add21_MAJ-NOT,majority,woia,single,89,1,1,,42,22,223,143,143,1,0,143,88,46,0.00837763,0.031,46,stalled (no free row)
+add27_MAJ-NOT,majority,l-level,budget,70,8,1,,54,28,289,185,185,2,1,116,54,32,0.0338442,0.121,,
+add27_MAJ-NOT,majority,l-level,single,108,1,1,,54,28,289,185,185,1,0,185,106,52,0.0231018,0.06,53,input partitions exceed arrays
+add27_MAJ-NOT,majority,po,budget,70,8,1,,54,28,289,185,185,2,1,116,54,32,0.0345355,0.127,,
+add27_MAJ-NOT,majority,po,single,108,1,1,,54,28,289,185,185,1,0,185,106,52,0.0253169,0.09,53,input partitions exceed arrays
+add27_MAJ-NOT,majority,woia,budget,70,8,1,,54,28,289,185,185,2,72,191,70,41,0.499866,0.59,,
+add27_MAJ-NOT,majority,woia,single,107,1,1,,54,28,289,185,185,1,0,185,106,52,0.0443424,0.073,52,stalled (no free row)
+add32_MAJ-NOT,majority,l-level,budget,80,8,1,,64,33,344,220,220,2,19,203,64,27,0.0854626,0.196,,
+add32_MAJ-NOT,majority,l-level,single,128,1,1,,64,33,344,220,220,1,0,220,100,36,0.0126804,0.103,63,input partitions exceed arrays
+add32_MAJ-NOT,majority,po,budget,80,8,1,,64,33,344,220,220,2,6,175,58,20,0.0497958,0.076,,
+add32_MAJ-NOT,majority,po,single,128,1,1,,64,33,344,220,220,1,0,220,100,36,0.060989,0.085,63,input partitions exceed arrays
+add32_MAJ-NOT,majority,woia,budget,80,8,1,,64,33,344,220,220,2,40,260,80,30,0.127339,0.165,,
+add32_MAJ-NOT,majority,woia,single,101,1,1,,64,33,344,220,220,1,0,220,100,36,0.0165743,0.066,36,stalled (no free row)
+add8_MAJ-NOT,majority,l-level,budget,32,8,1,,16,9,80,52,52,2,13,65,32,16,0.0559166,0.148,,
+add8_MAJ-NOT,majority,l-level,single,39,1,1,,16,9,80,52,52,1,0,52,38,22,0.00245624,0.085,22,stalled (no free row)
+add8_MAJ-NOT,majority,po,budget,32,8,1,,16,9,80,52,52,2,13,65,32,16,0.0331865,0.125,,
+add8_MAJ-NOT,majority,po,single,39,1,1,,16,9,80,52,52,1,0,52,38,22,0.00169322,0.043,22,stalled (no free row)
+add8_MAJ-NOT,majority,woia,budget,32,8,1,,16,9,80,52,52,2,13,65,32,16,0.140465,0.174,,
+add8_MAJ-NOT,majority,woia,single,39,1,1,,16,9,80,52,52,1,0,52,38,22,0.00141683,0.075,22,stalled (no free row)

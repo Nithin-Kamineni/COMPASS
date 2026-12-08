@@ -1,0 +1,159 @@
+diff --git a/src/MAPSIM.cpp b/src/MAPSIM.cpp
+index 5526b33..a7e11d4 100755
+--- a/src/MAPSIM.cpp
++++ b/src/MAPSIM.cpp
+@@ -1,4 +1,6 @@
+ #include "Scheduler.h"
++#include <chrono>
++#include <cstdlib>
+ 
+ std::string runtype = "";
+ std::string strBench = "";
+@@ -10,6 +12,9 @@ int main(int argc, char* argv[]) {
+   std::ofstream ofCSV;
+   string strResultName = "result.csv";
+   ofCSV.open(strResultName.c_str(), std::ofstream::out);
++  // ESO P6d patch: the original row (bench, m_bestNet size, m_nCross) printed
++  // a never-assigned net and an uninitialised int; write the real metrics.
++  ofCSV << "bench,rows,mode,num_arrays,status,gates,arrays_used,copies,cycles,peak_rows,peak_inter_rows,runtime_s,pis,pos\n";
+   string strLine;
+   int nArrayRow;
+   istringstream sstream;
+@@ -18,6 +23,8 @@ int main(int argc, char* argv[]) {
+     sstream.clear();
+     sstream.str(strLine);
+     sstream >> strBench >> nArrayRow;
++    int nArrays = 0;  // ESO patch: optional third column = number of arrays
++    if (!(sstream >> nArrays)) nArrays = 0;
+     cout << " " << strBench << "\n";
+     Scheduler MyScheduler;
+     MyScheduler.m_netlist.m_strBench = strBench;
+@@ -30,11 +37,24 @@ int main(int argc, char* argv[]) {
+     } else{
+       MyScheduler.m_netlist.m_nNumArray = 8;
+     }
++    if (nArrays > 0) MyScheduler.m_netlist.m_nNumArray = nArrays;
++    const char *mc = getenv("MAPSIM_MAX_CYCLES");
++    MyScheduler.m_netlist.m_nMaxCycle = mc ? atol(mc) : 0;
++    auto t0 = std::chrono::steady_clock::now();
+     MyScheduler.GreateFeatureSubgraph();
+-    MyScheduler.CRScheduleMult(runtype);
+-    int nImproveIter = 0;
+-
+-    ofCSV << strBench << "," << MyScheduler.m_bestNet.m_vecNode.size() << "," << MyScheduler.m_bestNet.m_nCross << "\n";
++    // == CRScheduleMult(runtype), which runs MASS_Opt on a copy and discards it
++    NetList net = MyScheduler.m_netlist;
++    net.MASS_Opt(MyScheduler.reversepartition);
++    double rt = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
++    int used = 0, peak = 0, peakInter = 0;
++    for (int a = 0; a < (int)net.m_vecPeakRows.size(); a++) {
++      used += (net.m_vecPeakRows[a] > 0);
++      peak = max(peak, net.m_vecPeakRows[a]);
++      peakInter = max(peakInter, net.m_vecPeakInter[a]);
++    }
++    ofCSV << strBench << "," << nArrayRow << "," << runtype << "," << net.m_nNumArray << "," << net.m_nStatus << ","
++          << net.m_vecNode.size() << "," << used << "," << net.copnum << "," << net.m_nCycle << ","
++          << peak << "," << peakInter << "," << rt << "," << net.m_nNumPI << "," << net.m_vecnPO.size() << "\n";
+     ofCSV.flush();
+   }
+   if (bOK)
+diff --git a/src/Netlist.cpp b/src/Netlist.cpp
+index 79d8da1..15336c7 100755
+--- a/src/Netlist.cpp
++++ b/src/Netlist.cpp
+@@ -938,6 +938,23 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
+   }
+   vector<Node> vecPI(m_nNumPI);
+   m_vecIn = vecPI;
++  m_vecPeakRows.assign(m_nNumArray, 0);
++  m_vecPeakInter.assign(m_nNumArray, 0);
++  m_nCycle = 0;
++  m_nStatus = 0;
++  if ((long)m_nNumPI > (long)m_nArrayRow * m_nNumArray) {  // ESO patch: would index past the arrays
++    m_nStatus = 1;
++    cout << ">>> status: PI overflow" << endl;
++    return;
++  }
++  if ((runtype == "l-level" || runtype == "po") && num_parrays > m_nNumArray) {
++    // ESO patch: GreateFeatureSubgraph splits the PIs into num_parrays >= 2 partitions
++    // whenever |PI| > rows/2, and each partition needs its own array; with fewer
++    // arrays the placement below would write past m_matMemStatus.
++    m_nStatus = 4;
++    cout << ">>> status: partitions exceed arrays" << endl;
++    return;
++  }
+   vector<int> rowpoint(num_parrays, 0);
+   for (int i = 0; i < num_parrays; i++) {
+     parray2array[i].push_back(i);
+@@ -975,6 +992,11 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
+         continue;
+       }
+       if (rowpoint[pair.second] >= m_nArrayRow - 1) {
++        if (currentp >= m_nNumArray) {  // ESO patch: spill array would not exist
++          m_nStatus = 1;
++          cout << ">>> status: PI overflow" << endl;
++          return;
++        }
+         parray2array[pair.second].push_back(currentp);
+         currentp++;
+         rowpoint[pair.second] = 0;
+@@ -1037,6 +1059,7 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
+   m_vecnSchedule.clear();
+   int nScheduledNode = 0;
+   int nNumNode = m_vecNode.size();
++  int nIdle = 0;  // ESO patch: consecutive cycles without any action
+   while (nScheduledNode < nNumNode) {
+     vector<string> todolist(m_nNumArray, "");
+     // if ((clock() - gStart) / CLOCKS_PER_SEC > gTimeOut)
+@@ -1190,7 +1213,32 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
+       cout << s << " ";
+     }
+     cout << endl;
+-  }
++    for (int a = 0; a < m_nNumArray; a++) {  // ESO patch: peak row occupancy
++      int occ = 0, inter = 0;
++      for (int v : m_matMemStatus[a]) {
++        occ += (v != -1);
++        inter += (v >= m_nNumPI);
++      }
++      m_vecPeakRows[a] = max(m_vecPeakRows[a], occ);
++      m_vecPeakInter[a] = max(m_vecPeakInter[a], inter);
++    }
++    // ESO patch: a cycle with no action leaves the state unchanged, so the next
++    // one is identical: MAPSIM has deadlocked (no free row). Stop after 100.
++    bool bIdle = true;
++    for (const string &s : todolist) bIdle = bIdle && s.empty();
++    nIdle = bIdle ? nIdle + 1 : 0;
++    if (nIdle >= 100) {
++      m_nStatus = 3;
++      cout << ">>> status: stalled" << endl;
++      break;
++    }
++    if (m_nMaxCycle > 0 && time >= m_nMaxCycle && nScheduledNode < nNumNode) {
++      m_nStatus = 2;
++      cout << ">>> status: cycle limit" << endl;
++      break;
++    }
++  }
++  m_nCycle = time;
+   cout << ">>> copy: " << copnum << " cycle: " << time << endl;
+ }
+ 
+diff --git a/src/Netlist.h b/src/Netlist.h
+index bbaa0a1..c830edc 100755
+--- a/src/Netlist.h
++++ b/src/Netlist.h
+@@ -107,5 +107,13 @@ public:
+   int m_nArrayBegin;
+   vector<vector<int>> m_vecvecClkInst;
+   vector<vector<int>> m_matMemStatus;
++  // ESO P6d patch: metrics MAPSIM computes but never stores, and guards for
++  // the cases its code does not handle (PIs that do not fit, endless loops).
++  vector<int> m_vecPeakRows;   // peak occupied rows per array (PIs included)
++  vector<int> m_vecPeakInter;  // peak rows holding gate results per array
++  int m_nCycle = 0;
++  int m_nStatus = 0;           // 0 ok, 1 PIs exceed the arrays, 2 cycle limit hit, 3 stalled,
++                               // 4 more input partitions than arrays
++  long m_nMaxCycle = 0;        // 0 = no limit
+   std::map<int, std::vector<int>> parray2array;
+ };
