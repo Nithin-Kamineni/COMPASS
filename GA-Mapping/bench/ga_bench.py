@@ -158,7 +158,11 @@ def cmd_run(a):
     os.makedirs(a.out, exist_ok=True)
     with Pool(a.procs) as pool:
         res = pool.map(job, jobs, chunksize=1)
-    out = os.path.join(a.out, f"{a.variants.replace(',', '_').replace(':', '').replace('+', '-')}.shard{i}of{k}.json")
+    stem = a.variants.replace(',', '_').replace(':', '').replace('+', '-')
+    if len(stem) > 150:   # many variants (R2.6 ablation): the file system limits names to 255 bytes
+        import hashlib
+        stem = f"{len(names)}variants_{hashlib.sha1(a.variants.encode()).hexdigest()[:12]}"
+    out = os.path.join(a.out, f"{stem}.shard{i}of{k}.json")
     with open(out + ".tmp", "w") as f:
         json.dump({"cfgs": cfgs, "results": res, "provenance": cfgmod.provenance(EXP)}, f)
     os.replace(out + ".tmp", out)
