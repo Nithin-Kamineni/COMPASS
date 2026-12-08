@@ -144,10 +144,24 @@ def load_archives(d, exp):
                 raise SystemExit(f"{fn}: pre-P3b archive (option A, {LEGACY_ROWS} rows) does not match the "
                                  f"requested knobs (passes={exp['passes']})")
         else:
-            bad = [k for k in ARCHIVE_KNOBS if k != "budget_steps" and rec[k] != exp[k]]
+            bad = [k for k in ARCHIVE_KNOBS if k not in ("budget_steps", "max_T") and rec[k] != exp[k]]
+            # an archive built with a T limit cannot serve a larger (or no) limit; the allocator
+            # applies a smaller max_T by dropping points
+            if rec["max_T"] is not None and (exp["max_T"] is None or exp["max_T"] > rec["max_T"]):
+                bad.append("max_T")
             if bad:
                 raise SystemExit(f"{fn}: archive built with different {bad}")
-        spec = layer_spec(os.path.join(ROOT, x["layer"]), x["substrate"], exp)
+        # genomes index the choice lists the archive was built with (its own max_T)
+        spec = layer_spec(os.path.join(ROOT, x["layer"]), x["substrate"],
+                          dict(exp, max_T=rec["max_T"]) if rec else exp)
+        if exp["passes"] and exp["max_T"] is not None:
+            # max_T ablation: re-expand every archived mapping into its pass variants with
+            # T <= max_T (the unlimited archive may have pruned them: a variant with more
+            # passes and the same latency dominates on SIM-DRAM)
+            from Genetic_Algorithm.ga_optimizer import method_archive
+            a2 = method_archive(spec, [g for g, _v in x["archive"]], cfg.max_T(exp))
+            arc[(x["key"], x["substrate"])] = al.points_from_archive(a2)
+            continue
         arc[(x["key"], x["substrate"])] = al.points_from_archive(
             {tuple(g): archive_point(evaluate_full(spec, g)) for g, _v in x["archive"]})
     return arc
@@ -188,8 +202,8 @@ def cmd_report(a):
                                         depthwise=s.depthwise)
                     wbits += c.unique_filt_bits
             best_sum = sum(min(p.energy for p in c) for c in layers)
-            min_pe = max(min(p.pe for p in c if cfg.max_T(exp) is None or p.passes <= cfg.max_T(exp))
-                         for c in layers)
+            min_pe = max(min((p.pe for p in c if cfg.max_T(exp) is None or p.passes <= cfg.max_T(exp)),
+                             default=float("inf")) for c in layers)
             row = dict(model=m, substrate=sub, weights_bits=wbits, best_sum=best_sum,
                        min_layer_pe=min_pe, provenance=cfg.provenance(exp, hw0), plans={})
             cells = []
@@ -197,7 +211,8 @@ def cmd_report(a):
                 hw_ = cfg.hw_for_capacity(hw0, g)
                 if min_pe > hw_.max_pe:
                     row["plans"][str(g)] = None
-                    cells.append(f"no layer mapping fits ({min_pe:,} PEs needed)")
+                    cells.append(f"no layer mapping fits ({min_pe:,} PEs needed)" if min_pe != float("inf")
+                                 else "a layer has no mapping within max_T on the chip")
                     continue
                 ours = plan_row(layers, hw_, exp["reload_mode"] == "pipelined", exp)
                 seq = ours if ours.fits else plan_row(layers, hw_, False, exp)

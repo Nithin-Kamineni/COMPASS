@@ -238,14 +238,40 @@ def _sums(layers, ch):
             sum(layers[l][j].latency for l, j in enumerate(ch)))
 
 
+def _slack_filter(layers, attr, limit):
+    """Exact reduction: a point whose ``attr`` exceeds its layer's minimum by more than the
+    slack (limit - sum of the minima) cannot be in any selection with sum attr <= limit.
+    Returns (reduced layers, index map)."""
+    mins = [min(getattr(p, attr) for p in c) for c in layers]
+    slack = limit - sum(mins)
+    tol = abs(limit) * 1e-12
+    idx = [[j for j, p in enumerate(c) if getattr(p, attr) - mins[l] <= slack + tol]
+           for l, c in enumerate(layers)]
+    return [[layers[l][j] for j in js] for l, js in enumerate(idx)], idx
+
+
 def _lex_ilp(layers, cap, first, second, bound=None):
     b1 = [] if bound is None else [bound]
+    if bound is not None:
+        layers0 = layers
+        layers, idx0 = _slack_filter(layers, bound[0], bound[1])
+        if any(not c for c in layers):
+            return None
     ch = _ilp_select(layers, cap, first, b1)
     if ch is None:
         return None
     best = sum(getattr(layers[l][j], first) for l, j in enumerate(ch))
-    ch2 = _ilp_select(layers, cap, second, b1 + [(first, best * (1 + REL_TOL))])
-    return ch2 if ch2 is not None else ch
+    lim = best * (1 + REL_TOL)
+    red, idx = _slack_filter(layers, first, lim)
+    if all(len({getattr(p, first) for p in c}) == 1 for c in red) and bound is None:
+        # every layer must take a point at its minimum of ``first``: a single-constraint MCKP
+        ch2 = mckp(red, cap, key=second)
+    else:
+        ch2 = _ilp_select(red, cap, second, b1 + [(first, lim)])
+    out = ch if ch2 is None else [idx[l][j] for l, j in enumerate(ch2)]
+    if bound is not None:
+        out = [idx0[l][j] for l, j in enumerate(out)]
+    return out
 
 
 def select(layers: Sequence[Sequence[Point]], cap: int, objective: str = "energy_then_latency",
