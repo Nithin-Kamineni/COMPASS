@@ -410,7 +410,14 @@ def import_dir(log_root: str, level: str, arch_json: str, out_jsonl: str,
                                  "matmul, batch_matmul only)"})
             continue
         try:
-            rows.append(score(res, str(mlir), arch_json, substrate, chip_pes))
+            rec = score(res, str(mlir), arch_json, substrate, chip_pes)
+            txt = log.read_text()
+            if "\nSURROGATE:" in txt:
+                rec["surrogate"] = "depthwise run as a conv with one input channel (optipim_run.depthwise_surrogate)"
+            fb = re.search(r"^FALLBACK: (.*)$", txt, re.M)
+            if fb:
+                rec["fallback"] = fb.group(1)     # OptiPIM settings tried (optipim_run.FALLBACK)
+            rows.append(rec)
         except Exception as e:  # recorded, never dropped
             rows.append({"model": res.model, "layer": res.layer, "level": level,
                          "status": "error", "note": f"{type(e).__name__}: {e}"})
