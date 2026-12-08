@@ -27,7 +27,7 @@
 | 1 | **A — GA + model** (P1 → P2 → P3) | `Run session A of CODE_IMPLEMENTATION_PLAN.md` | **now** | read the P3 finding and Decision A-7 | ✅ |
 | 1 | **B — Baseline sources** (P4 + P5) | `Run session B of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside A | none | ✅ |
 | 1b | **A2 — Weight-stationary passes** (P3b, option B, D20) | the prompt in `prompts/session_A2_option_B.md` | **now** (A and B are ✅) | approve its plan before it codes | ✅ |
-| 2 | **C — Baseline harness** (P6a: prerequisites, re-score, MAGIC copy cost D24, shared harness, Random, Timeloop, 12-layer pilot) | `Run session C of CODE_IMPLEMENTATION_PLAN.md` | **now** (A, A2, B are ✅; A2 merged 2026-12-08) | read the pilot gap table (P6a-9) | ⬜ |
+| 2 | **C — Baseline harness** (P6a: prerequisites, re-score, MAGIC copy cost D24, shared harness, Random, Timeloop, 12-layer pilot) | `Run session C of CODE_IMPLEMENTATION_PLAN.md` | **now** (A, A2, B are ✅; A2 merged 2026-12-08) | read the pilot gap table (P6a-9) | ✅ merged into `main` 2026-12-08 (re-score with operand-level copies running) |
 | 2 | **S — Scheduler baseline** (P6d: MAPSIM) | `Run session S of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside C (touches only `MILP-Scheduling/` and `Baselines/MAPSIM/`) | none | ✅ (merged into `rev1` 2026-12-08, `7c19c9d`) |
 | 2b | **C2 — GA-family baselines** (P6b: GAMMA, ARES, MEDEA) | `Run session C2 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅ (harness merged into `rev1`) | read its pilot rows | ⬜ |
 | 2b | **C3 — Other baselines** (P6c: CIMWise SA, TriCIM allocator, PIM-DL, HEUR gap) | `Run session C3 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅, alongside C2 | read its pilot rows | ⬜ |
@@ -35,7 +35,7 @@
 | 3 | **D — Paper** (P9 → P10 → P11) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | when C4 is ✅ | don't edit on overleaf.com while D runs; review the text diff | ⬜ |
 | — | **Resume** any session that stopped or ran out of context | the same line again | anytime | none | — |
 
-The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-07). Cluster jobs up to 600 CPU-h are pre-approved (D11), so sessions submit them without asking.
+The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-07). **Since 2026-12-08 everything is merged into `main`** (rev1, rev1-A, -A2, -B, -C, -S; pushed to GitHub): new sessions (C2, C3, C4, D) branch from `main` and merge back into `main` (read `rev1` as `main` in the rules below). Cluster jobs up to 600 CPU-h are pre-approved (D11), so sessions submit them without asking.
 
 > **⚠ Re-score before any comparison (2026-12-07).** `rev1` now charges compute energy per column: SIM-DRAM 3.15 pJ and MAGIC 1.97 pJ per 16-bit add, multiply = 16 adds, `E_data` = 3.97 pJ/bit (accepted by the user; sources in `GA-Mapping/data_config/dram.sources.md` §9). Every result scored before merge `9e30647` used the old energies and is stale: session B's `GA-Mapping/Results_rev1/optipim*/` and `optipim_heur/` files (OptiPIM, ASIC, HEUR), and session A's `results_rev1/archives/` + `fit_report.md` (replaced by `archives_v2/` + `fit_report_v2.md`). Sessions B and C re-score all baseline mappings with the current `cost_model` before P6/P7 use them, and every result file records the git hash it was scored with.
 
