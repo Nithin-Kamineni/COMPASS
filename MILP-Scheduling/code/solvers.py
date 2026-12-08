@@ -86,6 +86,19 @@ def solve_cplex(model, workdir: str, time_limit: float, threads: int = 1, start:
 
     threading.Thread(target=reader, daemon=True).start()
     counter = [0]
+    t_start = time.time()
+    last = {"line": time.time(), "info": "starting"}
+    stop_hb = threading.Event()
+
+    def heartbeat():
+        # CPLEX can be silent for a long time (root cuts); show it is alive
+        while not stop_hb.wait(60):
+            if time.time() - last["line"] >= 300:
+                log(f"{tag}| (heartbeat) solving, {time.time() - t_start:.0f}s elapsed; "
+                    f"last: {last['info']}")
+                last["line"] = time.time()
+
+    threading.Thread(target=heartbeat, daemon=True).start()
 
     def send(cmds: list[str]) -> list[str]:
         counter[0] += 1
@@ -104,6 +117,9 @@ def solve_cplex(model, workdir: str, time_limit: float, threads: int = 1, start:
             lines.append(line)
             if line.strip():
                 log(f"{tag}| {line}")
+                last["line"] = time.time()
+                if re.match(r"\s*[*]?\s*\d+[+]?\s+\d+", line):
+                    last["info"] = line.strip()
 
     t0 = time.time()
     result = {"status": "none", "obj": None, "bound": None, "seconds": 0.0, "values": None}
@@ -162,6 +178,7 @@ def solve_cplex(model, workdir: str, time_limit: float, threads: int = 1, start:
             except subprocess.TimeoutExpired:
                 pass
     finally:
+        stop_hb.set()
         if proc.poll() is None:
             proc.kill()
         proc.wait()
