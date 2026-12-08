@@ -39,12 +39,8 @@ def hand_check(P, pts, budget):
         s = rc.simulate(pt, spec, budget)
         st, ld, io_ = s["compute"], s["load"], s["io"]
         D = 16
-        waves_sum = 0
+        waves_sum = int(st["rows_ch"])     # rows of channel 0 = (bank, wave) pairs that compute
         pes_ch = int(st["pes_ch"])
-        banks, ppr = int(st["banks"]), int(st["pes_per_row"])
-        for b in range(banks):
-            slots = pes_ch // banks + (1 if b < pes_ch % banks else 0)
-            waves_sum += math.ceil(slots / ppr)
         T = exp["steps"]
         acc = exp["n_red"] * exp["passes"]          # accumulating steps (lockstep columns)
         bkrd = (T * 2064 + acc * 129) * waves_sum            # per-bank equivalent

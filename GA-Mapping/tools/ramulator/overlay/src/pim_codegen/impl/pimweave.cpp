@@ -7,12 +7,11 @@
 // data each column touches at each step is enumerated by OptiPIM's own layout code, independently of
 // the analytical counts. Extra keys: "PEs: <number of PEs of the layer>".
 //
-// What is simulated: channel 0 of the chip with all of its banks. PEs are spread over the channels
-// first (PE p -> channel p mod n_ch, n_ch = min(chip_channels, PEs)), then over the banks of a
-// channel; a bank holds `pes_per_row` PEs side by side in one DRAM row (a PE = `lanes_per_pe`
-// bitlines = one column of `dq` bits when dq = 256); the PEs of a bank beyond one row are later
-// waves, executed one after the other in the same subarray (no subarray-level parallelism, Decision
-// A-3). Every PE runs the same command at the same time (lockstep, D19), so all channels behave like
+// What is simulated: channel 0 of the chip with all of its banks. PEs fill DRAM rows first
+// (`pes_per_row` PEs side by side in one row; a PE = `lanes_per_pe` bitlines = one column of `dq`
+// bits when dq = 256), rows go round-robin over n_ch = min(chip_channels, rows) channels and over the
+// banks of a channel; a bank's rows beyond the first are later waves, executed one after the other in
+// the same subarray (no subarray-level parallelism, Decision A-3). Every PE runs the same command at the same time (lockstep, D19), so all channels behave like
 // channel 0 and energy counts are multiplied by n_ch outside the simulator.
 //
 // Commands (all through the controller's priority buffer, so each bank keeps program order):
@@ -80,10 +79,11 @@ class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
     }
 
     // PEs of bank b in wave w
+    long m_rows_ch = 1, m_last_row_pes = 1;
     long pes_in(int b, int w) {
-      long n = m_slots[b] - (long)w * m_pes_per_row;
-      if (n < 0) return 0;
-      return std::min<long>(n, m_pes_per_row);
+      long k = (long)w * m_banks + b;               // row k of channel 0 -> bank k mod banks, wave k / banks
+      if (k >= m_rows_ch) return 0;
+      return (k == m_rows_ch - 1) ? m_last_row_pes : m_pes_per_row;
     }
 
     // one BKWR (to_host = false) or RD (to_host = true) per PE for each of `bitrows` bit-rows
@@ -196,16 +196,26 @@ class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
 
       long col_pe = layout->m_spatial_cols;
       long T = layout->m_sequential_steps;
-      m_n_ch = (int)std::min<long>(m_chip_channels, m_n_pe);
-      m_pes_ch = (m_n_pe + m_n_ch - 1) / m_n_ch;
-      m_slots.assign(m_banks, m_pes_ch / m_banks);
-      for (int b = 0; b < (int)(m_pes_ch % m_banks); b++) m_slots[b]++;
+      // Placement: PEs fill DRAM rows first (32 per 1 KB row, so a row-wide AAP drives only used
+      // mats except in the layer's last row), rows go round-robin over the channels, and the rows
+      // of a channel over its banks; a bank's rows beyond the first are sequential waves (A-3).
+      long rows_total = (m_n_pe + m_pes_per_row - 1) / m_pes_per_row;
+      m_n_ch = (int)std::min<long>(m_chip_channels, rows_total);
+      m_rows_ch = (rows_total + m_n_ch - 1) / m_n_ch;          // channel 0 holds rows 0, n_ch, 2 n_ch, ...
+      bool last_in_ch0 = ((rows_total - 1) % m_n_ch) == 0;
+      long last_pes = m_n_pe - (rows_total - 1) * m_pes_per_row;
+      m_last_row_pes = last_in_ch0 ? last_pes : m_pes_per_row;
+      m_pes_ch = (m_rows_ch - 1) * m_pes_per_row + m_last_row_pes;
+      m_slots.assign(m_banks, 0);
       m_waves.assign(m_banks, 0);
       m_max_waves = 0;
-      for (int b = 0; b < m_banks; b++) {
-        m_waves[b] = (int)((m_slots[b] + m_pes_per_row - 1) / m_pes_per_row);
-        m_max_waves = std::max(m_max_waves, m_waves[b]);
+      for (long k = 0; k < m_rows_ch; k++) {
+        int b = (int)(k % m_banks);
+        m_slots[b] += (k == m_rows_ch - 1) ? m_last_row_pes : m_pes_per_row;
+        m_waves[b]++;
       }
+      for (int b = 0; b < m_banks; b++) m_max_waves = std::max(m_max_waves, m_waves[b]);
+      std::cout << "PW rows_total " << rows_total << "\nPW rows_ch " << m_rows_ch << std::endl;
 
       // ---- counting pass over every step: which data are new in the PE's columns -------------
       int nt = layout->n_tensors, ot = layout->m_output_tensor, wt = layout->m_weight_tensor;
