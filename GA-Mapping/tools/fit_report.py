@@ -197,7 +197,11 @@ def load_archives(d, exp):  # noqa: C901
                 raise SystemExit(f"{fn}: pre-P3b archive (option A, {LEGACY_ROWS} rows) does not match the "
                                  f"requested knobs (passes={exp['passes']})")
         else:
-            bad = [k for k in ARCHIVE_KNOBS if k not in ("budget_steps", "max_T") and rec[k] != exp[k]]
+            bad = [k for k in ARCHIVE_KNOBS if k not in ("budget_steps", "max_T", "reserved_rows") and rec[k] != exp[k]]
+            # only the rows this file's substrate and scheduler reserve matter (a scheduler added to
+            # the table, e.g. MAPSIM in session C4, does not invalidate the other archives)
+            if rec["reserved_rows"][x["substrate"]][rec["scheduler"]] != exp["reserved_rows"][x["substrate"]][exp["scheduler"]]:
+                bad.append("reserved_rows")
             # an archive built with a T limit cannot serve a larger (or no) limit; the allocator
             # applies a smaller max_T by dropping points
             if rec["max_T"] is not None and (exp["max_T"] is None or exp["max_T"] > rec["max_T"]):

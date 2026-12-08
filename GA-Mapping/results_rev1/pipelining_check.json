@@ -1,0 +1,1133 @@
+{
+ "git": "b61e81c449ba29f6f662b8a8e160d0cca6494c0e",
+ "rows": [
+  {
+   "method": "Ours",
+   "model": "alexnet",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 1091240.6068359374,
+   "pipelined": 1091240.6068359374,
+   "overlapped": "resident"
+  },
+  {
+   "method": "CIMWise",
+   "model": "alexnet",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 2383079.528939054,
+   "pipelined": 1771217.8055538863,
+   "overlapped": "8/8",
+   "ours_latency": 1091240.6068359374
+  },
+  {
+   "method": "Ours",
+   "model": "alexnet",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 1281623.0068359373,
+   "pipelined": 1281623.0068359373,
+   "overlapped": "resident"
+  },
+  {
+   "method": "CIMWise",
+   "model": "alexnet",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 1713175.1111706386,
+   "pipelined": 1494223.170790443,
+   "overlapped": "5/8",
+   "ours_latency": 1281623.0068359373
+  },
+  {
+   "method": "Ours",
+   "model": "alexnet",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 39829394.00683594,
+   "pipelined": 39829394.00683594,
+   "overlapped": "resident"
+  },
+  {
+   "method": "CIMWise",
+   "model": "alexnet",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 62929029.80604791,
+   "pipelined": 46015968.213566706,
+   "overlapped": "8/8",
+   "ours_latency": 39829394.00683594
+  },
+  {
+   "method": "Ours",
+   "model": "alexnet",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 41422286.00683594,
+   "pipelined": 41422286.00683594,
+   "overlapped": "resident"
+  },
+  {
+   "method": "CIMWise",
+   "model": "alexnet",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 48896945.5487477,
+   "pipelined": 43539821.00683594,
+   "overlapped": "8/8",
+   "ours_latency": 41422286.00683594
+  },
+  {
+   "method": "Ours",
+   "model": "vgg16",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 21630550.58359375,
+   "pipelined": 21630550.58359375,
+   "overlapped": "resident"
+  },
+  {
+   "method": "CIMWise",
+   "model": "vgg16",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 52076843.85412677,
+   "pipelined": 51680173.122222215,
+   "overlapped": "4/16",
+   "ours_latency": 21630550.58359375
+  },
+  {
+   "method": "Ours",
+   "model": "vgg16",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 31707029.583593745,
+   "pipelined": 31707029.583593745,
+   "overlapped": "resident"
+  },
+  {
+   "method": "Ours",
+   "model": "vgg16",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 812260622.1835938,
+   "pipelined": 812260622.1835938,
+   "overlapped": "resident"
+  },
+  {
+   "method": "CIMWise",
+   "model": "vgg16",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 902372195.6210938,
+   "pipelined": 885852027.6210938,
+   "overlapped": "9/16",
+   "ours_latency": 812260622.1835938
+  },
+  {
+   "method": "Ours",
+   "model": "vgg16",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 812260622.1835938,
+   "pipelined": 812260622.1835938,
+   "overlapped": "resident"
+  },
+  {
+   "method": "Ours",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 8179091.253710934,
+   "pipelined": 8179091.253710934,
+   "overlapped": "resident"
+  },
+  {
+   "method": "GAMMA",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 11140908.919633096,
+   "pipelined": 8293305.944858329,
+   "overlapped": "53/54",
+   "ours_latency": 8179091.253710934
+  },
+  {
+   "method": "ARES",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 5874027.280099824,
+   "pipelined": 5874027.2800998185,
+   "overlapped": "0/54",
+   "ours_latency": 8179091.253710934
+  },
+  {
+   "method": "MEDEA",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 7881568.78810196,
+   "pipelined": 7869610.91261746,
+   "overlapped": "1/54",
+   "ours_latency": 8179091.253710934
+  },
+  {
+   "method": "Random",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 11710998.672785174,
+   "pipelined": 8953896.119522912,
+   "overlapped": "48/54",
+   "ours_latency": 8179091.253710934
+  },
+  {
+   "method": "Timeloop",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 11411941.16806734,
+   "pipelined": 8582701.242105007,
+   "overlapped": "54/54",
+   "ours_latency": 8179091.253710934
+  },
+  {
+   "method": "CIMWise",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 13237467.158255259,
+   "pipelined": 8980492.567948725,
+   "overlapped": "54/54",
+   "ours_latency": 8179091.253710934
+  },
+  {
+   "method": "Ours",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 16417471.053710952,
+   "pipelined": 16417471.053710952,
+   "overlapped": "resident"
+  },
+  {
+   "method": "GAMMA",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 8799894.733846594,
+   "pipelined": 7675877.720377607,
+   "overlapped": "41/54",
+   "ours_latency": 16417471.053710952
+  },
+  {
+   "method": "ARES",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 5832925.057877605,
+   "pipelined": 5832925.057877611,
+   "overlapped": "0/54",
+   "ours_latency": 16417471.053710952
+  },
+  {
+   "method": "MEDEA",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 7859354.7689887155,
+   "pipelined": 7859354.768988715,
+   "overlapped": "0/54",
+   "ours_latency": 16417471.053710952
+  },
+  {
+   "method": "Random",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 9002610.946766486,
+   "pipelined": 7578357.720377609,
+   "overlapped": "47/54",
+   "ours_latency": 16417471.053710952
+  },
+  {
+   "method": "Timeloop",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 8817296.25652276,
+   "pipelined": 7516855.498155386,
+   "overlapped": "43/54",
+   "ours_latency": 16417471.053710952
+  },
+  {
+   "method": "CIMWise",
+   "model": "resnet50",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 9552583.203823552,
+   "pipelined": 7401531.053710943,
+   "overlapped": "54/54",
+   "ours_latency": 16417471.053710952
+  },
+  {
+   "method": "Ours",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 241063005.05371094,
+   "pipelined": 241063005.05371094,
+   "overlapped": "resident"
+  },
+  {
+   "method": "GAMMA",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 356661256.3353405,
+   "pipelined": 247855702.21226358,
+   "overlapped": "54/54",
+   "ours_latency": 241063005.05371094
+  },
+  {
+   "method": "ARES",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 239637667.61067995,
+   "pipelined": 220516777.61067995,
+   "overlapped": "54/54",
+   "ours_latency": 241063005.05371094
+  },
+  {
+   "method": "MEDEA",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 348994804.6430328,
+   "pipelined": 247855702.21226358,
+   "overlapped": "54/54",
+   "ours_latency": 241063005.05371094
+  },
+  {
+   "method": "Random",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 356467248.75639313,
+   "pipelined": 248923262.63331622,
+   "overlapped": "54/54",
+   "ours_latency": 241063005.05371094
+  },
+  {
+   "method": "Timeloop",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 352779588.4487008,
+   "pipelined": 248923262.63331622,
+   "overlapped": "54/54",
+   "ours_latency": 241063005.05371094
+  },
+  {
+   "method": "CIMWise",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 357698256.75639313,
+   "pipelined": 247450910.63331622,
+   "overlapped": "54/54",
+   "ours_latency": 241063005.05371094
+  },
+  {
+   "method": "Ours",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 343858779.05371094,
+   "pipelined": 343858779.05371094,
+   "overlapped": "resident"
+  },
+  {
+   "method": "GAMMA",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 279412301.36458236,
+   "pipelined": 247507629.05371094,
+   "overlapped": "54/54",
+   "ours_latency": 343858779.05371094
+  },
+  {
+   "method": "ARES",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 224993360.58061492,
+   "pipelined": 220363158.58061492,
+   "overlapped": "38/54",
+   "ours_latency": 343858779.05371094
+  },
+  {
+   "method": "MEDEA",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 275872702.0045822,
+   "pipelined": 247507629.05371094,
+   "overlapped": "54/54",
+   "ours_latency": 343858779.05371094
+  },
+  {
+   "method": "Random",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 277912996.2698454,
+   "pipelined": 247507629.05371094,
+   "overlapped": "54/54",
+   "ours_latency": 343858779.05371094
+  },
+  {
+   "method": "Timeloop",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 276860488.1098454,
+   "pipelined": 247507629.05371094,
+   "overlapped": "54/54",
+   "ours_latency": 343858779.05371094
+  },
+  {
+   "method": "CIMWise",
+   "model": "resnet50",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 285533004.6560758,
+   "pipelined": 256780977.05371094,
+   "overlapped": "54/54",
+   "ours_latency": 343858779.05371094
+  },
+  {
+   "method": "Ours",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 36964042.65371099,
+   "pipelined": 36964042.65371099,
+   "overlapped": "resident"
+  },
+  {
+   "method": "GAMMA",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 30210452.51602952,
+   "pipelined": 22510455.989302747,
+   "overlapped": "155/156",
+   "ours_latency": 36964042.65371099
+  },
+  {
+   "method": "ARES",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 16398303.502322065,
+   "pipelined": 16398303.502321966,
+   "overlapped": "0/156",
+   "ours_latency": 36964042.65371099
+  },
+  {
+   "method": "MEDEA",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 22720547.099213097,
+   "pipelined": 22708589.223728698,
+   "overlapped": "1/156",
+   "ours_latency": 36964042.65371099
+  },
+  {
+   "method": "Random",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 35000821.42834078,
+   "pipelined": 28490734.652856167,
+   "overlapped": "120/156",
+   "ours_latency": 36964042.65371099
+  },
+  {
+   "method": "Timeloop",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 29717418.065037068,
+   "pipelined": 22654568.442104988,
+   "overlapped": "156/156",
+   "ours_latency": 36964042.65371099
+  },
+  {
+   "method": "CIMWise",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 35645818.46081937,
+   "pipelined": 25255420.27051285,
+   "overlapped": "156/156",
+   "ours_latency": 36964042.65371099
+  },
+  {
+   "method": "Ours",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 111491629.25371091,
+   "pipelined": 111491629.25371091,
+   "overlapped": "resident"
+  },
+  {
+   "method": "GAMMA",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 24875500.956068814,
+   "pipelined": 21922678.253710944,
+   "overlapped": "113/156",
+   "ours_latency": 111491629.25371091
+  },
+  {
+   "method": "ARES",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 16289503.502322055,
+   "pipelined": 16289503.502321932,
+   "overlapped": "0/156",
+   "ours_latency": 111491629.25371091
+  },
+  {
+   "method": "MEDEA",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 22657373.080099855,
+   "pipelined": 22657373.080099948,
+   "overlapped": "0/156",
+   "ours_latency": 111491629.25371091
+  },
+  {
+   "method": "Random",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 26592098.76898872,
+   "pipelined": 21650224.920377582,
+   "overlapped": "149/156",
+   "ours_latency": 111491629.25371091
+  },
+  {
+   "method": "Timeloop",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 25358390.12318947,
+   "pipelined": 21608207.14259982,
+   "overlapped": "141/156",
+   "ours_latency": 111491629.25371091
+  },
+  {
+   "method": "CIMWise",
+   "model": "resnet152",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 27140603.600219972,
+   "pipelined": 21473398.253710918,
+   "overlapped": "156/156",
+   "ours_latency": 111491629.25371091
+  },
+  {
+   "method": "Ours",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 701012421.0537109,
+   "pipelined": 701012421.0537109,
+   "overlapped": "resident"
+  },
+  {
+   "method": "GAMMA",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 1042962507.5353414,
+   "pipelined": 703878310.2122635,
+   "overlapped": "156/156",
+   "ours_latency": 701012421.0537109
+  },
+  {
+   "method": "ARES",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 677185219.61068,
+   "pipelined": 621321481.61068,
+   "overlapped": "156/156",
+   "ours_latency": 701012421.0537109
+  },
+  {
+   "method": "MEDEA",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 997449015.8430337,
+   "pipelined": 703878310.2122635,
+   "overlapped": "156/156",
+   "ours_latency": 701012421.0537109
+  },
+  {
+   "method": "Random",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 1004921459.9563941,
+   "pipelined": 704945870.6333162,
+   "overlapped": "156/156",
+   "ours_latency": 701012421.0537109
+  },
+  {
+   "method": "Timeloop",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 1001233799.6487017,
+   "pipelined": 704945870.6333162,
+   "overlapped": "156/156",
+   "ours_latency": 701012421.0537109
+  },
+  {
+   "method": "CIMWise",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 1049045779.9563941,
+   "pipelined": 703473518.6333162,
+   "overlapped": "156/156",
+   "ours_latency": 701012421.0537109
+  },
+  {
+   "method": "Ours",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 2932632554.053711,
+   "pipelined": 2932632554.053711,
+   "overlapped": "resident"
+  },
+  {
+   "method": "GAMMA",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 799415704.5905288,
+   "pipelined": 703530237.0537109,
+   "overlapped": "156/156",
+   "ours_latency": 2932632554.053711
+  },
+  {
+   "method": "ARES",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 634547624.5806149,
+   "pipelined": 620692782.5806149,
+   "overlapped": "106/156",
+   "ours_latency": 2932632554.053711
+  },
+  {
+   "method": "MEDEA",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 785278934.0305283,
+   "pipelined": 703530237.0537109,
+   "overlapped": "156/156",
+   "ours_latency": 2932632554.053711
+  },
+  {
+   "method": "Random",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 787319228.2957915,
+   "pipelined": 703530237.0537109,
+   "overlapped": "156/156",
+   "ours_latency": 2932632554.053711
+  },
+  {
+   "method": "Timeloop",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 786266720.1357914,
+   "pipelined": 703530237.0537109,
+   "overlapped": "156/156",
+   "ours_latency": 2932632554.053711
+  },
+  {
+   "method": "CIMWise",
+   "model": "resnet152",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 801281131.2204003,
+   "pipelined": 717860385.0537109,
+   "overlapped": "156/156",
+   "ours_latency": 2932632554.053711
+  },
+  {
+   "method": "Ours",
+   "model": "mobilenet_v2",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 1781845.0302734363,
+   "pipelined": 1781845.0302734363,
+   "overlapped": "resident"
+  },
+  {
+   "method": "CIMWise",
+   "model": "mobilenet_v2",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 4173974.883715241,
+   "pipelined": 2993955.1500291834,
+   "overlapped": "53/53",
+   "ours_latency": 1781845.0302734363
+  },
+  {
+   "method": "Ours",
+   "model": "mobilenet_v2",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 1781845.0302734363,
+   "pipelined": 1781845.0302734363,
+   "overlapped": "resident"
+  },
+  {
+   "method": "CIMWise",
+   "model": "mobilenet_v2",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 2778106.4417642946,
+   "pipelined": 2037618.3636067691,
+   "overlapped": "53/53",
+   "ours_latency": 1781845.0302734363
+  },
+  {
+   "method": "Ours",
+   "model": "mobilenet_v2",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 42816319.03027344,
+   "pipelined": 42816319.03027344,
+   "overlapped": "resident"
+  },
+  {
+   "method": "CIMWise",
+   "model": "mobilenet_v2",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 111035310.05110677,
+   "pipelined": 76885337.17610677,
+   "overlapped": "53/53",
+   "ours_latency": 42816319.03027344
+  },
+  {
+   "method": "Ours",
+   "model": "mobilenet_v2",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 42816319.03027344,
+   "pipelined": 42816319.03027344,
+   "overlapped": "resident"
+  },
+  {
+   "method": "CIMWise",
+   "model": "mobilenet_v2",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 68902614.31777343,
+   "pipelined": 49813000.28027344,
+   "overlapped": "53/53",
+   "ours_latency": 42816319.03027344
+  },
+  {
+   "method": "Ours",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 1880517.5646484361,
+   "pipelined": 1880517.5646484361,
+   "overlapped": "resident"
+  },
+  {
+   "method": "GAMMA",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 5377132.769106974,
+   "pipelined": 3879800.65110677,
+   "overlapped": "50/50",
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "method": "ARES",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 1222597.66226469,
+   "pipelined": 1222597.6622646889,
+   "overlapped": "0/50",
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "method": "MEDEA",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 2044632.8970089068,
+   "pipelined": 1983099.003268176,
+   "overlapped": "25/50",
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "method": "Random",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 4237085.7848294135,
+   "pipelined": 2875399.1564308438,
+   "overlapped": "50/50",
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "method": "Timeloop",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 4241755.90920359,
+   "pipelined": 3090146.9354817695,
+   "overlapped": "50/50",
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "method": "CIMWise",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 3416893.1166998846,
+   "pipelined": 2216369.576569733,
+   "overlapped": "50/50",
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "method": "Ours",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 1880517.5646484361,
+   "pipelined": 1880517.5646484361,
+   "overlapped": "resident"
+  },
+  {
+   "method": "GAMMA",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 3094754.4982766374,
+   "pipelined": 2194760.6393012134,
+   "overlapped": "50/50",
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "method": "ARES",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 1218750.216276192,
+   "pipelined": 1218750.2162761912,
+   "overlapped": "0/50",
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "method": "MEDEA",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 2022257.3666927125,
+   "pipelined": 2022257.3666927097,
+   "overlapped": "0/50",
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "method": "Random",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 2661995.493119875,
+   "pipelined": 2024222.4232658604,
+   "overlapped": "49/50",
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "method": "Timeloop",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 2680066.259274818,
+   "pipelined": 2091382.6833984363,
+   "overlapped": "50/50",
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "method": "CIMWise",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 2526267.069582935,
+   "pipelined": 1965940.6715324938,
+   "overlapped": "49/50",
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "method": "Ours",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 43810888.76464844,
+   "pipelined": 43810888.76464844,
+   "overlapped": "resident"
+  },
+  {
+   "method": "GAMMA",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 107061274.94173177,
+   "pipelined": 71739402.70735677,
+   "overlapped": "50/50",
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "method": "ARES",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 37755566.45839844,
+   "pipelined": 26248536.077148438,
+   "overlapped": "50/50",
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "method": "MEDEA",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 100696762.94173177,
+   "pipelined": 65374890.70735677,
+   "overlapped": "50/50",
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "method": "Random",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 110274988.94173177,
+   "pipelined": 74295295.26985677,
+   "overlapped": "50/50",
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "method": "Timeloop",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 109421212.94173177,
+   "pipelined": 73783290.70735677,
+   "overlapped": "50/50",
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "method": "CIMWise",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 104797603.44173177,
+   "pipelined": 69792093.70735677,
+   "overlapped": "50/50",
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "method": "Ours",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 43810888.76464844,
+   "pipelined": 43810888.76464844,
+   "overlapped": "resident"
+  },
+  {
+   "method": "GAMMA",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 66855161.20839844,
+   "pipelined": 47004976.96777344,
+   "overlapped": "50/50",
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "method": "ARES",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 27341055.91201183,
+   "pipelined": 23763563.514648438,
+   "overlapped": "50/50",
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "method": "MEDEA",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 64301183.20839844,
+   "pipelined": 46991857.82714844,
+   "overlapped": "50/50",
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "method": "Random",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 67165625.20839843,
+   "pipelined": 46991857.82714844,
+   "overlapped": "50/50",
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "method": "Timeloop",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 66881033.20839844,
+   "pipelined": 47004976.96777344,
+   "overlapped": "50/50",
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "method": "CIMWise",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 65899348.70839844,
+   "pipelined": 46675495.32714844,
+   "overlapped": "50/50",
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "method": "Ours",
+   "model": "unet",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 13830783.858593749,
+   "pipelined": 13830783.858593749,
+   "overlapped": "resident"
+  },
+  {
+   "method": "CIMWise",
+   "model": "unet",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 17378462.46122138,
+   "pipelined": 15855322.058593752,
+   "overlapped": "23/23",
+   "ours_latency": 13830783.858593749
+  },
+  {
+   "method": "Ours",
+   "model": "unet",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 21024604.658593748,
+   "pipelined": 21024604.658593748,
+   "overlapped": "resident"
+  },
+  {
+   "method": "Ours",
+   "model": "unet",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 488063212.05859375,
+   "pipelined": 488063212.05859375,
+   "overlapped": "resident"
+  },
+  {
+   "method": "CIMWise",
+   "model": "unet",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 577079268.8914118,
+   "pipelined": 547802448.2773438,
+   "overlapped": "23/23",
+   "ours_latency": 488063212.05859375
+  },
+  {
+   "method": "Ours",
+   "model": "unet",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 488344276.05859375,
+   "pipelined": 488344276.05859375,
+   "overlapped": "resident"
+  },
+  {
+   "method": "Ours",
+   "model": "bert",
+   "substrate": "magic",
+   "gib": 8,
+   "sequential": 31792869.750000004,
+   "pipelined": 31792869.750000004,
+   "overlapped": "resident"
+  },
+  {
+   "method": "Ours",
+   "model": "bert",
+   "substrate": "magic",
+   "gib": 2,
+   "sequential": 62722428.14999995,
+   "pipelined": 62722428.14999995,
+   "overlapped": "resident"
+  },
+  {
+   "method": "Ours",
+   "model": "bert",
+   "substrate": "majority",
+   "gib": 8,
+   "sequential": 930506481.75,
+   "pipelined": 930506481.75,
+   "overlapped": "resident"
+  },
+  {
+   "method": "Ours",
+   "model": "bert",
+   "substrate": "majority",
+   "gib": 2,
+   "sequential": 1423468629.75,
+   "pipelined": 1423468629.75,
+   "overlapped": "resident"
+  }
+ ]
+}

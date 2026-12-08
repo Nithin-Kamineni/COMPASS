@@ -1,0 +1,7 @@
+netlist,substrate,mode,kind,rows,num_arrays,valid,reason,pi,po,our_gates,mapsim_gates,compute_instr,arrays_used,copies,cycles,peak_rows,peak_inter_rows,runtime_s,wall_s,checked_below,fail_below
+c6288,magic,l-level,budget,48,8,1,,32,32,1970,2303,2303,6,571,1566,48,48,5.81617,5.951,,
+c6288,magic,l-level,single,115,1,1,,32,32,1970,2303,2303,1,0,2303,114,82,0.717682,0.755,82,stalled (no free row)
+c6288,magic,po,budget,48,8,1,,32,32,1970,2303,2303,6,563,1860,48,48,6.17008,6.21,,
+c6288,magic,po,single,115,1,1,,32,32,1970,2303,2303,1,0,2303,114,82,0.741115,0.779,82,stalled (no free row)
+c6288,magic,woia,budget,48,8,1,,32,32,1970,2303,2303,7,726,1998,48,48,2.56429,2.602,,
+c6288,magic,woia,single,115,1,1,,32,32,1970,2303,2303,1,0,2303,114,82,0.729696,0.766,82,stalled (no free row)

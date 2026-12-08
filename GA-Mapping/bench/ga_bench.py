@@ -111,6 +111,12 @@ VARIANTS = {
 for _n in [256 * 2 ** _k for _k in range(4)]:   # 256 .. 2048
     for _g in (50, 100, 200):
         VARIANTS[f"N{_n}G{_g}"] = dict(C, population=_n, generations=_g, elite=max(10, _n // 25))
+# R2.6 ablation (P7, session C4): smaller populations and the tournament size, combined with the
+# production operators, e.g. K:F3+F4+F6+F10+P+N128G200+T5 (elite as above, at least 10)
+for _n in (64, 128):
+    VARIANTS[f"N{_n}G200"] = dict(C, population=_n, generations=200, elite=max(10, _n // 25))
+for _k in (2, 3, 5, 8):
+    VARIANTS[f"T{_k}"] = dict(C, tournament_k=_k)
 
 
 def combined(keep):
@@ -146,13 +152,18 @@ def cmd_run(a):
             cfgs[n] = combined(n[2:].split("+"))
         else:
             cfgs[n] = VARIANTS[n]
-    jobs = [(n, cfgs[n], L, s, sd) for n in names for L in LAYERS for s in SUBSTRATES for sd in SEEDS]
+    seeds = range(a.seeds) if a.seeds else SEEDS
+    jobs = [(n, cfgs[n], L, s, sd) for n in names for L in LAYERS for s in SUBSTRATES for sd in seeds]
     i, k = (int(x) for x in a.shard.split("/"))
     jobs = jobs[i::k]
     os.makedirs(a.out, exist_ok=True)
     with Pool(a.procs) as pool:
         res = pool.map(job, jobs, chunksize=1)
-    out = os.path.join(a.out, f"{a.variants.replace(',', '_').replace(':', '').replace('+', '-')}.shard{i}of{k}.json")
+    stem = a.variants.replace(',', '_').replace(':', '').replace('+', '-')
+    if len(stem) > 150:   # many variants (R2.6 ablation): the file system limits names to 255 bytes
+        import hashlib
+        stem = f"{len(names)}variants_{hashlib.sha1(a.variants.encode()).hexdigest()[:12]}"
+    out = os.path.join(a.out, f"{stem}.shard{i}of{k}.json")
     with open(out + ".tmp", "w") as f:
         json.dump({"cfgs": cfgs, "results": res, "provenance": cfgmod.provenance(EXP)}, f)
     os.replace(out + ".tmp", out)
@@ -216,6 +227,7 @@ def main():
     r.add_argument("--shard", default="0/1")
     r.add_argument("--procs", type=int, default=os.cpu_count())
     r.add_argument("--out", default=os.path.join(ROOT, "bench", "out"))
+    r.add_argument("--seeds", type=int, default=0, help="seeds 0..n-1 (default: SEEDS)")
     p = sp.add_parser("report")
     p.add_argument("outdir")
     p.add_argument("--variants", default="")

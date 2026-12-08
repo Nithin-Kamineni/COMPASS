@@ -46,7 +46,13 @@ OPTIPIM = os.environ.get("ESO_OPTIPIM") or next(
                  os.path.join(ROOT, "..", "..", "ESO", "Baselines", "OptiPIM")) if os.path.isdir(p)),
     os.path.join(ROOT, "..", "Baselines", "OptiPIM"))
 OPTIPIM = os.path.abspath(OPTIPIM)
-LOGS = os.path.join(ROOT, "Results_rev1", "optipim")
+# OptiPIM's logs (*.log) are git-ignored: a worktree has none, so fall back to the main checkout's
+LOGS = os.environ.get("ESO_OPTIPIM_LOGS") or next(
+    (p for p in (os.path.join(ROOT, "Results_rev1", "optipim"),
+                 os.path.join(ROOT, "..", "..", "ESO", "GA-Mapping", "Results_rev1", "optipim"))
+     if os.path.isdir(os.path.join(p, "bank")) and any(f.endswith(".log") for _r, _d, fs in os.walk(os.path.join(p, "bank")) for f in fs)),
+    os.path.join(ROOT, "Results_rev1", "optipim"))
+LOGS = os.path.abspath(LOGS)
 # method -> (kind, OptiPIM config dir or HEUR variant, JSONL stem)
 METHODS = {
     "optipim": ("log", "bank", "Results_rev1/optipim/bank"),
@@ -60,26 +66,38 @@ OURS = "results_rev1/archives_p3b_ga1024"
 log = fr.log
 
 
-def jsonl(method, sub):
-    return os.path.join(ROOT, f"{METHODS[method][2]}_{sub}.jsonl")
+def jsonl(method, sub, out_dir=""):
+    """The method's JSONL file; with ``out_dir`` (factorial cells, session C4) the same file name
+    in that directory."""
+    stem = METHODS[method][2]
+    if out_dir:
+        return os.path.join(out_dir, f"{os.path.basename(stem)}_{sub}.jsonl")
+    return os.path.join(ROOT, f"{stem}_{sub}.jsonl")
 
 
 def cmd_import(a):
     git = cfg.git_hash()
     sha = cfg._sha(cfg.ARCH)
+    exp = fr.experiment(a)
+    if a.out_dir:
+        os.makedirs(a.out_dir, exist_ok=True)
     for m in a.methods.split(","):
         kind, src, _ = METHODS[m]
         for sub in fr.SUBSTRATES:
-            out = jsonl(m, sub)
+            out = jsonl(m, sub, a.out_dir)
+            # DC4-3: the baseline reserves the rows of the experiment's scheduler in every subarray
+            res_rows = int(exp["reserved_rows"][sub][exp["scheduler"]])
             t0 = time.time()
             if kind == "log":
-                imp.import_dir(LOGS, src, cfg.ARCH, out, sub)
+                imp.import_dir(LOGS, src, cfg.ARCH, out, sub, reserved_rows=res_rows)
             else:
-                imp.import_heur(os.path.join(OPTIPIM, "baseline_mappings"), src, cfg.ARCH, out, sub)
+                imp.import_heur(os.path.join(OPTIPIM, "baseline_mappings"), src, cfg.ARCH, out, sub,
+                                reserved_rows=res_rows)
             rows = [json.loads(x) for x in open(out)]
             for r in rows:
                 r["git"] = git
                 r["dram_sha256"] = sha
+                r["scheduler"] = exp["scheduler"]
             with open(out + ".tmp", "w") as f:
                 f.write("".join(json.dumps(r) + "\n" for r in rows))
             os.replace(out + ".tmp", out)
@@ -242,6 +260,7 @@ def main():
         q.add_argument("--models", default="")
         q.add_argument("--ours", default=OURS)
         q.add_argument("--procs", type=int, default=os.cpu_count())
+        q.add_argument("--out-dir", default="", help="import: write the JSONL files here (factorial cells)")
     a = ap.parse_args()
     {"import": cmd_import, "archives": cmd_archives, "report": cmd_report}[a.cmd](a)
 

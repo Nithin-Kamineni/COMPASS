@@ -17,10 +17,10 @@
   "scheduler": "ESO",
   "_scheduler": "whose reserved rows set our row budget (numRowPhysical - reserved_rows[substrate][scheduler])",
   "reserved_rows": {
-    "magic": {"ESO": 16, "SIMPLEX": 24, "CONE": 58, "STAR": 70, "LOGIC": 58},
-    "majority": {"ESO": 16, "SIMPLEX": 92, "CONE": 26, "STAR": 72, "LOGIC": 192}
+    "magic": {"ESO": 16, "SIMPLEX": 24, "CONE": 58, "STAR": 70, "LOGIC": 58, "MAPSIM": 83},
+    "majority": {"ESO": 16, "SIMPLEX": 92, "CONE": 26, "STAR": 72, "LOGIC": 192, "MAPSIM": 67}
   },
-  "_reserved_rows": "rows each logic scheduler keeps for intermediates, per substrate (moved unchanged from cli.py FRAMEWORK_OFFSETS_*)",
+  "_reserved_rows": "rows each logic scheduler keeps for intermediates, per substrate (moved unchanged from cli.py FRAMEWORK_OFFSETS_*). ESO and CONE = their 16-bit multiplication rows in paper Table 1. MAPSIM (session C4, rule C4-3) = its one-array intermediate rows for the 16-bit multiplier: SIM-DRAM mul16_MAJ-NOT 67 (MILP-Scheduling/Results_rev1/mapsim.md), MAGIC ISCAS-85 c6288 (16x16 multiplier, NOR netlist) 115 - 32 inputs = 83 (MILP-Scheduling/Results_rev1/mapsim_c4/raw_c6288.csv)",
   "budget_steps": 13,
   "_budget_steps": "archive GA runs at PE budgets chip >> k, k = 0 .. budget_steps-1 (13: down to 128 PEs)",
   "reload_mode": "pipelined",
