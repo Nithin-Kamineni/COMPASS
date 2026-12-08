@@ -31,7 +31,7 @@
 | 2 | **S — Scheduler baseline** (P6d: MAPSIM) | `Run session S of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside C (touches only `MILP-Scheduling/` and `Baselines/MAPSIM/`) | none | ✅ (merged into `rev1` 2026-12-08, `7c19c9d`) |
 | 2b | **C2 — GA-family baselines** (P6b: GAMMA, ARES, MEDEA) | `Run session C2 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅ (harness merged into `rev1`) | read its pilot rows | ✅ merged into `main` 2026-12-08; pilot (ResNet-50 + EfficientNet-B0, seed 0) in `GA-Mapping/results_rev1/published/gap.md`; gate D26: latency only (ARES everywhere, all methods on ResNet-50 at 2 GiB) |
 | 2b | **C3 — Other baselines** (P6c: CIMWise SA, TriCIM allocator, PIM-DL, HEUR gap) | `Run session C3 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅, alongside C2 | read its pilot rows | ✅ merged into `main` 2026-12-08 (`033151b`); gate D26 cases accepted by you (latency only) |
-| 2c | **C4 — Runs** (P7 → P8) | `Run session C4 of CODE_IMPLEMENTATION_PLAN.md` | when C2, C3 and S are ✅ | pick the hardware config from its sweep table | 🔄 running (2026-12-08): sweep submitted first (DC4-1); factorial waits for your pick |
+| 2c | **C4 — Runs** (P7 → P8) | `Run session C4 of CODE_IMPLEMENTATION_PLAN.md` | when C2, C3 and S are ✅ | pick the hardware config from its sweep table | ✅ merged into `main` 2026-12-08: default hardware kept (your pick), factorial not run (DC4-4); results `GA-Mapping/results_rev1/SUMMARY.md` |
 | 2c | **C5 — Ramulator 2 check** (P7b: our model vs. cycle-level simulation, energy / latency / EDP) | `Run session C5 of CODE_IMPLEMENTATION_PLAN.md` | **now** (C2 ✅; alongside C4) | look at the random-pool results (DC5-5) before the rest runs | ⬜ |
 | 2d | **D — MIP scheduler** (P8b: R3.1, R2.5, R3.7; 16-bit adder first) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | **now** (touches only `MILP-Scheduling/`, alongside C4/C5) | answer DD-1 … DD-4; look at the 16-bit adder results before other netlists run | 🔄 running (2026-12-08): DD-1…4 answered; worktree `../ESO_D`, branch `rev1-D` |
 | 2e | **Y — Results runs** (every result and ablation the paper still needs, ours and baselines) | `Run session Y of CODE_IMPLEMENTATION_PLAN.md` | after C4, C5 and D; **its list of runs comes from you** (not planned yet) | give the list of results-section runs | ⬜ |
@@ -630,7 +630,7 @@ Compute: about 15 CPU-h per search method per seed for all 119 shapes × 2 subst
 | OptiPIM | missing | |
 | Random, Timeloop, GAMMA, ARES, MEDEA, CIMWise, TriCIM | — | |
 
-## Phase P7 — Full runs (session C4) ⬜
+## Phase P7 — Full runs (session C4) ✅ (reduced scope, DC4-1..5)
 
 | Run | Grid | Output |
 |---|---|---|
@@ -640,7 +640,7 @@ Compute: about 15 CPU-h per search method per seed for all 119 shapes × 2 subst
 | GA ablation (R2.6) | population {64…512} × k {2,3,5,8} × 5 seeds × 12 layers | figure data |
 | Front (R3.8) | NSGA-II, all mappers, 3 models, equal budget | hypervolume table |
 
-- [ ] One-layer smoke job before each array; shard with `--shard i/n` on `rewetz-b`. Write `Results_rev1/SUMMARY.md` with one table per run.
+- [x] Done (C4, 2026-12-08), summary in `GA-Mapping/results_rev1/SUMMARY.md`: hardware sweep one factor at a time (`results_rev1/sweep/sweep.md`; gain over the best baseline 1.21× default, channels 1.21× (latency only), 512 rows 1.23×, buffer off 1.39×; **you kept the default**); GA ablation (`results_rev1/ga_ablation.md`: insensitive to population 512–2048 and tournament 2–5, default has the smallest worst run); pipelining check (`results_rev1/pipelining_check.md`: hides 0–32% of baseline latency, energy unchanged); imported baselines re-imported with our MIP's 16 reserved rows (ratios move ≤ 0.06). Not run: factorial (DC4-4), NSGA-II front table (R3.8, open). Review (rule 5) done, 6 findings fixed; suite 142 passed.
 
 **Session C4 (2026-12-08), branch `rev1-C4`, worktree `../ESO_C4`.** Decisions (by you, 2026-12-08):
 
@@ -649,6 +649,8 @@ Compute: about 15 CPU-h per search method per seed for all 119 shapes × 2 subst
 | DC4-1 | Order of sweep and factorial | **Sweep first**, you pick the hardware, then the factorial runs once at that configuration; GA ablation, pipelining check and P8 run while you decide |
 | DC4-2 | Compute scope | **Run the mappers mainly.** The MIP scheduler results for the adder/multiplier netlists stand (close to optimal): no MIP re-runs (D16a's Table 1 re-runs dropped); the scheduler factor of the factorial enters only through each scheduler's reserved rows |
 | DC4-3 | Rows of the imported baselines (OptiPIM, ASIC/CoSA, HEUR) | **They reserve the rows of the cell's scheduler** (256 − reserved data rows per subarray), as the original paper gave them CONE's rows; until now they used all 256 rows |
+| DC4-4 | Factorial (later the same day) | **Not run for now.** Every baseline uses our MIP's reserved rows (16); OptiPIM/ASIC/HEUR re-imported with them (DC4-3 at ESO). `tools/factorial.py` stays for later |
+| DC4-5 | How to run C4 (user rule) | Only the runs that give insight; sweeps one factor at a time from the default on few layers; reuse existing runs. Endurance: a load-balancing argument in the text, no computation |
 
 Choices made in code (rule 6):
 
@@ -658,7 +660,7 @@ Choices made in code (rule 6):
 | C4-2 | A configuration keeps 32 banks/channel, 256 columns/PE, 409.6 bit/ns per channel (= one HBM2E or HBM3 channel) and the capacity (PEs per bank follow); rows 512: SIM-DRAM energy per add × rows/256 (bitline length, the scaling dram.json already applies to Ambit's 1024-row value), MAGIC per-cell values unchanged; MAGIC computes in every crossbar of a bank (as at the default) | physics of the existing dram.json derivations |
 | C4-3 | MAPSIM's reserved rows = its one-array intermediate rows for the 16-bit multiplier, the same rule that gives MIP 16 / CONE 26 (SIM-DRAM) and 16 / 58 (MAGIC) from Table 1: SIM-DRAM 67 (`mapsim.md`), MAGIC from ISCAS-85 c6288 (16×16 multiplier, NOR netlist in `MILP-Scheduling/data/MAGIC-NOR_iscas85/`) | Table 1 rule |
 
-## Phase P8 — Optional (session C4) ⬜
+## Phase P8 — Optional (session C4): endurance as a text argument (DC4-5); MIP items dropped (DC4-2); output reuse open
 - [ ] ReRAM endurance: writes per row per inference; lifetime with and without rotating the freed rows.
 - [ ] ~~MIP items~~ **moved to session D (P8b), 2026-12-08.** Was: MIP: `z` binary + `verify_schedule()` on all stored schedules (R3.1). D16a: 16-bit decomposition re-runs for Table 1. The rule-based k/m from netlist statistics, checked against existing logs (R2.5).
 - [ ] Output reuse between layers, if the layouts match (R2.2).
