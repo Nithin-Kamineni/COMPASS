@@ -139,7 +139,7 @@ def cmd_report(a):
             for s in fr.SUBSTRATES:
                 po = ours[(k, s)]
                 eo, lo = min(q.energy for q in po), _single(po, hw8[s], exp)
-                er, lr, ev = [], [], []
+                er, lr, ev, sd = [], [], [], []
                 for seed in SEEDS:
                     pb = arcs[seed].get((k, s))
                     if pb is None:
@@ -148,10 +148,11 @@ def cmd_report(a):
                     lr.append(_single(pb, hw8[s], exp) / lo)
                     fn = os.path.join(OUT, f"archives_{m}_s{seed}", sc.archive_name(k, s))
                     ev.append(json.load(open(fn))["evals"])
+                    sd.append(seed)
                 r = dict(method=m, layer=os.path.basename(p), substrate=s, seeds=len(er),
-                         energy=er, latency=lr, evals=ev)
+                         energy=er, latency=lr, evals=ev, seed_ids=sd)
                 rows.append(r)
-                for seed, (e, l) in enumerate(zip(er, lr)):
+                for seed, e, l in zip(sd, er, lr):
                     if e < 1 - 1e-9 or l < 1 - 1e-9:
                         beats.append(dict(method=m, layer=r["layer"], substrate=s, seed=seed,
                                           energy_ratio=e, latency_ratio=l))

@@ -195,17 +195,32 @@ def test_timeloop_victory_condition_and_mutation(monkeypatch):
     assert fit.evals < 10 ** 9 and len(out) <= 1
 
 
-def test_timeloop_rejects_invalid_mappings():
-    """No repair: every archived point is a sample the model found feasible as drawn."""
+def test_timeloop_rejects_invalid_mappings(monkeypatch):
+    """No repair: every genome is evaluated exactly as drawn. The draws are recorded; each must
+    be in the cache with its own (unrepaired) fitness, and invalid draws must occur and score
+    the plain penalty."""
+    from Genetic_Algorithm.ga_optimizer import PENALTY_FIT
     spec = spec_of(CONV, "majority")
     sk = replace(spec, pe_budget=spec.hw.max_pe >> 12)
     fit = sc.BudgetFitness(sk, 3000, graded=False)
+    drawn = []
+    real = tl.random_if
+    monkeypatch.setattr(tl, "random_if", lambda s, r: drawn.append(real(s, r)) or list(drawn[-1]))
     try:
         tl.search(sk, fit, random.Random(1))
     except sc.Exhausted:
         pass
-    for g in fit.archive:
-        assert evaluate_full(sk, g).feasible
+    n = len(sk.problem)
+    bad = 0
+    for k, f in fit.cache.items():
+        assert list(k[:n]) in drawn                 # the factor genes are exactly a draw
+        ev = evaluate_full(sk, k)
+        if not ev.feasible:
+            bad += 1
+            assert f == PENALTY_FIT
+        else:
+            assert f == ev.fitness
+    assert bad > 0
     assert cm is not None
 
 

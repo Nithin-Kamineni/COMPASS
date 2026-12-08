@@ -600,6 +600,11 @@ def rule2_archive(spec, imports: Sequence[Dict], sub_cfg: Dict,
     from ..ga_optimizer import archive_add_point, pass_variants
     arc: Dict[Tuple[int, ...], Tuple[float, ...]] = {}
     for m in imports:
+        # v and the copy schedule were computed at import time for the subarray height ``rows``
+        # (dram.json numRow); another row budget (e.g. --set scheduler=CONE) needs a re-import
+        if "rows" in m and int(m["rows"]) != spec.hw.num_row:
+            raise ValueError(f"imported at {m['rows']} rows per subarray, spec has {spec.hw.num_row}: "
+                             "re-run tools/rescore_imports.py import + archives with this row budget")
         for h in pass_variants(spec, m["genome"], max_T):
             p = rule2_point(spec, h, m["spread"], m["copies"], sub_cfg, max_T)
             if p is not None:
