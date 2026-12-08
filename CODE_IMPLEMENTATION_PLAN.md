@@ -35,7 +35,7 @@
 | 2c | **C5 — Ramulator 2 check** (P7b: our model vs. cycle-level simulation, energy / latency / EDP) | `Run session C5 of CODE_IMPLEMENTATION_PLAN.md` | **now** (C2 ✅; alongside C4) | look at the random-pool results (DC5-5) before the rest runs | ⬜ |
 | 2d | **D — MIP scheduler** (P8b: R3.1, R2.5, R3.7; 16-bit adder first) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | **now** (touches only `MILP-Scheduling/`, alongside C4/C5) | answer DD-1 … DD-4; look at the 16-bit adder results before other netlists run | ⬜ |
 | 2e | **Y — Results runs** (every result and ablation the paper still needs, ours and baselines) | `Run session Y of CODE_IMPLEMENTATION_PLAN.md` | after C4, C5 and D; **its list of runs comes from you** (not planned yet) | give the list of results-section runs | ⬜ |
-| 3 | **X — Release** (P9r: anonymized code artifact, R2.9) | `Run session X of CODE_IMPLEMENTATION_PLAN.md` | when Y is ✅ (results final), alongside Z | choose host + license (DX-1, DX-2) | ⬜ |
+| 3 | **X — Release** (P9r: anonymized code artifact, R2.9) | `Run session X of CODE_IMPLEMENTATION_PLAN.md` | when Y is ✅ (results final), alongside Z | give the anonymous GitHub repo link (DX-1) | ⬜ |
 | 3 | **Z — Paper** (P10 → P11) | `Run session Z of CODE_IMPLEMENTATION_PLAN.md` | when Y is ✅ | don't edit on overleaf.com while Z runs; review the text diff | ⬜ |
 | — | **Resume** any session that stopped or ran out of context | the same line again | anytime | none | — |
 
@@ -743,10 +743,10 @@ Answers R2.9 ("code not open source"). Starts when Y's results are final, alongs
 - [ ] **X-4 Clean-machine test:** fresh clone of the artifact in a new directory on a compute node, new environment, run the README's quick commands (tests + one figure from committed results + one small GA layer + one small MIP); the output matches the committed numbers.
 - [ ] **X-5 Publish (DX-1):** upload, link into the paper (Z) and the rebuttal (R2.9 answer).
 
-| # | Question | Options (suggested first) |
+| # | Question | Decision (by you, 2026-12-08) |
 |---|---|---|
-| DX-1 | Where | **(a) anonymous.4open.science now, public GitHub on acceptance.** (b) Zenodo with a DOI now (not anonymous unless uploaded anonymously) |
-| DX-2 | License | **(a) MIT** (as GAMMA). (b) BSD-3. (c) Apache-2.0 |
+| DX-1 | Where | **anonymous.4open.science now, public GitHub on acceptance.** You provide the anonymous GitHub repository link; X pushes the anonymized artifact there and uses its anonymous.4open.science link in the paper and rebuttal |
+| DX-2 | License | **MIT** (`LICENSE` file in the artifact) |
 
 ## Phases P9–P11 — after the code (session Z) ⬜
 
