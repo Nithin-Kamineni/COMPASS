@@ -223,6 +223,79 @@ def transfer_schedule(c, sub_rows: int, data_width: int) -> Dict[int, float]:
     return copies
 
 
+def operand_copy_schedule(kernel: str, triples, combs, layer, sub_rows: int,
+                          data_width: int) -> Dict[int, float]:
+    """Row copies per PE (= per column: all columns of a PE copy in lockstep), by hop distance,
+    for one bank-level column, counted operation by operation (session C, 2026-12-08, user
+    decision; replaces ``transfer_schedule``).
+
+    The column's rows are indexed 0 .. H-1 (H <= 8192, OptiPIM's bank column) and row r lies in
+    subarray r // ``sub_rows`` (256: rows 0-255 are subarray 0). Layout (OptiPIM prints no row
+    placement; our assumption): inputs, then filters, then outputs, each value ``data_width``
+    consecutive rows (bit-serial), values in index order (inputs by (n, channel, h, w) of the
+    distinct input coordinates the column reads; filters by (k, c, r, s); outputs by (n, k, p, q)).
+    Every MAC of the column is a multiply in x f and an add of the product into its output o.
+    All operands of an operation must be in one subarray: the operation runs in the subarray of
+    in, f or o that needs the fewest copies (ties: fewest hops), and every operand elsewhere is
+    copied in (``data_width`` rows over |subarray difference| hops); when it runs away from o, the
+    product is copied to o's subarray. Returns {hop: rows copied per PE per pass}."""
+    import numpy as np
+    from .. import cost_model as cm
+    D = int(data_width)
+    l0 = [int(t[2]) for t in triples]
+    if kernel == "conv2d":
+        N, K, P, Q, C, R, S = range(7)
+        l2 = [int(t[0]) * (int(t[3]) if len(t) == 4 else 1) for t in triples]
+        l1 = [int(t[1]) for t in triples]
+        cP, cQ, cR, cS = combs
+        aP = cm.alpha_level0(cP, l2[P], l1[P]) * int(layer.stride[0])
+        aQ = cm.alpha_level0(cQ, l2[Q], l1[Q]) * int(layer.stride[1])
+        aR = cm.alpha_level0(cR, l2[R], l1[R]) * int(layer.dilation[0])
+        aS = cm.alpha_level0(cS, l2[S], l1[S]) * int(layer.dilation[1])
+        n, k, p, q, c, r, s = (a.ravel() for a in np.indices(l0))
+        ch = k if layer.depthwise else c
+        h, w = aP * p + aR * r, aQ * q + aS * s
+        in_key = np.stack([n, ch, h, w], 1)
+        fil_key = np.stack([k, c, r, s], 1)
+        out_key = np.stack([n, k, p, q], 1)
+    elif kernel == "gemm":
+        n, k, p, q, r = (a.ravel() for a in np.indices(l0))
+        in_key = np.stack([n, p, q], 1)
+        fil_key = np.stack([n, q, r], 1)
+        out_key = np.stack([n, k, p, r], 1)
+    else:
+        raise ValueError(kernel)
+    _, i_in = np.unique(in_key, axis=0, return_inverse=True)
+    u_fil, i_fil = np.unique(fil_key, axis=0, return_inverse=True)
+    u_out, i_out = np.unique(out_key, axis=0, return_inverse=True)
+    n_in = int(i_in.max()) + 1
+    n_fil = len(u_fil)
+    sa_in = (i_in.ravel() * D) // sub_rows
+    sa_fil = ((n_in + i_fil.ravel()) * D) // sub_rows
+    sa_out = ((n_in + n_fil + i_out.ravel()) * D) // sub_rows
+    best_n = best_h = None
+    hops_by_dst = []
+    for dst in (sa_in, sa_fil, sa_out):
+        hi, hf, ho = np.abs(sa_in - dst), np.abs(sa_fil - dst), np.abs(sa_out - dst)
+        cnt = (hi > 0).astype(int) + (hf > 0) + (ho > 0)
+        tot = hi + hf + ho
+        hops_by_dst.append((hi, hf, ho))
+        key = cnt * 10 ** 9 + tot
+        if best_n is None:
+            best_n, choice = key, np.zeros(len(key), dtype=int)
+        else:
+            better = key < best_n
+            best_n = np.where(better, key, best_n)
+            choice = np.where(better, len(hops_by_dst) - 1, choice)
+    copies: Dict[int, float] = {}
+    for j, (hi, hf, ho) in enumerate(hops_by_dst):
+        sel = choice == j
+        for hop in (hi[sel], hf[sel], ho[sel]):
+            for hval, cnt in zip(*np.unique(hop[hop > 0], return_counts=True)):
+                copies[int(hval)] = copies.get(int(hval), 0.0) + float(cnt) * D
+    return copies
+
+
 def lisa_interp(hops: Sequence[float], vals: Sequence[float], h: float) -> float:
     """Linear interpolation in a published (hops, value) table; linear extrapolation
     with the last slope beyond its end."""
@@ -357,8 +430,11 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, substrate: str = "
                    "(layer file changed since OptiPIM ran, or an operator OptiPIM reads differently)")
         return rec
     rec["coeffs_match"] = check_coeffs(res)
+    # A converted baseline column is stacked over subarrays of numRowPhysical rows (256): rows
+    # 0-255 are subarray 0 (session C, 2026-12-08). Our own mappings keep numRow (240) per PE.
+    sub_rows = int(json.loads(Path(arch_json).read_text())["numRowPhysical"])
     if res.level == "bank":
-        sm = bank_to_subarray(res, layer, hw.num_row, hw.num_col)
+        sm = bank_to_subarray(res, layer, sub_rows, hw.num_col)
     else:
         pes = math.prod(t[0] for t in res.triples)
         h = counts_for(res, res.triples, layer).rows_needed
@@ -366,11 +442,12 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, substrate: str = "
     genome = to_genome(layer, sm.triples, res.combs if res.kernel == "conv2d" else None)
     c = counts_for(res, sm.triples, layer)
     v = cm.violations(c, hw, chip_pes)
-    row_ok = v.row <= 0 or sm.vertical_spread > 1      # rule 2 makes the overflow legal
+    row_ok = c.rows_needed <= sub_rows or sm.vertical_spread > 1   # rule 2 makes the overflow legal
     sub_cfg = json.loads(Path(arch_json).read_text())["substrates"][hw.substrate]
     b = cm.evaluate(c, hw)
-    # Computation-driven inter-subarray copies (rule 2). Counts on the bank-level column.
-    copies = (transfer_schedule(counts_for(res, res.triples, layer), hw.num_row, hw.data_width)
+    # Inter-subarray copies, operation by operation, on the bank-level column (rule 2).
+    copies = (operand_copy_schedule(res.kernel, res.triples, genome_combs(res), layer, sub_rows,
+                                    hw.data_width)
               if sm.vertical_spread > 1 else {})
     e_intra, t_intra, e_copy = copy_cost(sub_cfg, hw, copies, sm.compute_pes)
     e_once = sm.intra_bits * (e_copy.get(1) if sub_cfg.get("LISA_copy") and copies else
@@ -382,7 +459,8 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, substrate: str = "
                intra_bits=sm.intra_bits, indexing_preserved=sm.indexing_preserved,
                feasible_in_our_model=bool(v.pe <= 0 and v.col <= 0 and row_ok
                                           and sm.capacity_pes <= (chip_pes or hw.max_pe)),
-               fits_one_subarray=sm.vertical_spread == 1,
+               fits_one_subarray=sm.vertical_spread == 1, subarray_rows=sub_rows,
+               copy_model="operand-level (operand_copy_schedule)",
                intra_row_copies_per_pe={str(h): n for h, n in sorted(copies.items())},
                e_intra_once_lower_bound=e_once, t_intra_ns=t_intra,
                breakdown=b.as_dict(), energy_pj=b.total, latency_ns=b.latency,
@@ -573,7 +651,7 @@ if __name__ == "__main__":
 # points, in the ``archive_point`` layout the allocator reads (``allocator.points_from_archive``).
 
 def rule2_point(spec, genome: Sequence[int], spread: int, copies: Dict, sub_cfg: Dict,
-                max_T: Optional[int] = None) -> Optional[Tuple[float, ...]]:
+                max_T: Optional[int] = None, sub_rows: Optional[int] = None) -> Optional[Tuple[float, ...]]:
     """(energy, energy + weight load, capacity PEs, latency, t_io, t_compute, weight-load energy,
     weight host bits, weight array bits, T) of ``genome`` on ``spec`` (whole chip) with ``spread``
     stacked subarrays per compute PE and ``copies`` = row copies per PE per pass by hop (str or int
@@ -585,7 +663,8 @@ def rule2_point(spec, genome: Sequence[int], spread: int, copies: Dict, sub_cfg:
     c = spec_counts(spec, genome)
     v = cm.violations(c, hw, None, max_T if max_T is not None else spec.max_T)
     cap_pes = c.n_pe * int(spread)
-    if v.col > 0 or v.t > 0 or cap_pes > hw.max_pe or (int(spread) == 1 and v.row > 0):
+    rows = hw.num_row if sub_rows is None else int(sub_rows)
+    if v.col > 0 or v.t > 0 or cap_pes > hw.max_pe or (int(spread) == 1 and c.rows_needed > rows):
         return None
     b = cm.evaluate(c, hw)
     cp = {int(h): float(n) for h, n in copies.items()}
@@ -607,13 +686,10 @@ def rule2_archive(spec, imports: Sequence[Dict], sub_cfg: Dict,
     from ..ga_optimizer import archive_add_point, pass_variants
     arc: Dict[Tuple[int, ...], Tuple[float, ...]] = {}
     for m in imports:
-        # v and the copy schedule were computed at import time for the subarray height ``rows``
-        # (dram.json numRow); another row budget (e.g. --set scheduler=CONE) needs a re-import
-        if "rows" in m and int(m["rows"]) != spec.hw.num_row:
-            raise ValueError(f"imported at {m['rows']} rows per subarray, spec has {spec.hw.num_row}: "
-                             "re-run tools/rescore_imports.py import + archives with this row budget")
+        # v and the copies were computed at import time for subarrays of ``rows`` rows
+        # (numRowPhysical: baselines keep no scheduler rows), independent of our row budget
         for h in pass_variants(spec, m["genome"], max_T):
-            p = rule2_point(spec, h, m["spread"], m["copies"], sub_cfg, max_T)
+            p = rule2_point(spec, h, m["spread"], m["copies"], sub_cfg, max_T, m.get("rows"))
             if p is not None:
                 archive_add_point(arc, tuple(h), p)
     return arc

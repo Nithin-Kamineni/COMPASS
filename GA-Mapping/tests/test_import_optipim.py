@@ -274,14 +274,33 @@ class TestTransferSchedule(unittest.TestCase):
         log = GA_ROOT / "Results_rev1/optipim/bank/resnet50/layerinfo.resnet50.l12.conv12.linalg.log"
         if not log.exists():
             self.skipTest("OptiPIM logs not present")
-        r = imp.score(imp.parse_log(log.read_text()), str(CONV), ARCH, "majority")
-        self.assertEqual(r["intra_row_copies_per_pe"], {"1": 960.0, "2": 608.0, "3": 480.0, "4": 64.0})
-        want = 0.0
+        res = imp.parse_log(log.read_text())
+        r = imp.score(res, str(CONV), ARCH, "majority")
+        spec = apply_arch_from_file(load_problem_mlir(str(CONV)), ARCH, "majority")
+        want_copies = imp.operand_copy_schedule(res.kernel, res.triples, imp.genome_combs(res), spec, 256, 16)
+        self.assertEqual(r["intra_row_copies_per_pe"], {str(h): n for h, n in sorted(want_copies.items())})
+        want = t_want = 0.0
         for hop, n in r["intra_row_copies_per_pe"].items():
             want += n * 256 * r["compute_pes"] * imp.lisa_interp([1, 7, 15], [0.09, 0.12, 0.17], int(hop)) * 1e6 / 65536
+            t_want += n * imp.lisa_interp([1, 7, 15], [148.5, 196.5, 260.5], int(hop))
         self.assertAlmostEqual(r["breakdown"]["e_intra"], want, delta=1e-6 * want)
-        self.assertAlmostEqual(r["t_intra_ns"], 960 * 148.5 + 608 * 156.5 + 480 * 164.5 + 64 * 172.5)
-        self.assertGreater(r["breakdown"]["e_intra"], r["e_intra_once_lower_bound"])
+        self.assertAlmostEqual(r["t_intra_ns"], t_want * math.ceil(r["compute_pes"] / (8 * 32 * 32)))
+        self.assertEqual(r["vertical_spread"], math.ceil(r["column_rows"] / 256))
+
+    def test_operand_level_hand_example(self):
+        """GEMM column with q = 20 MACs: in 20, fil 20, out 1 values of 16 rows, 16 per
+        256-row subarray. in q -> subarray q // 16; fil q -> (20 + q) // 16; out -> 40 // 16 = 2.
+        q 0-11: in 0, fil 1, out 2 -> run in subarray 1 (copy in 1 hop, product 1 hop);
+        q 12-15: in 0, fil 2, out 2 -> run in 2, copy in 2 hops; q 16-19: in 1 -> copy 1 hop.
+        hop 1: (12 x 2 + 4) x 16 = 448 rows, hop 2: 4 x 16 = 64 rows."""
+        from types import SimpleNamespace
+        layer = SimpleNamespace(stride=(1, 1), dilation=(1, 1), depthwise=False)
+        triples = [(1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 20), (1, 1, 1)]
+        self.assertEqual(imp.operand_copy_schedule("gemm", triples, None, layer, 256, 16),
+                         {1: 448.0, 2: 64.0})
+        # everything in one subarray: no copies
+        small = [(1, 1, 1), (1, 1, 1), (1, 1, 1), (1, 1, 4), (1, 1, 1)]
+        self.assertEqual(imp.operand_copy_schedule("gemm", small, None, layer, 256, 16), {})
 
 
 class TestMagicCopyCost(unittest.TestCase):

@@ -109,7 +109,7 @@ def cmd_archives(a):
                 groups[key].append({"genome": r["genome"], "spread": r["vertical_spread"],
                                     "copies": r["intra_row_copies_per_pe"], "model": r["model"],
                                     "layer": r["layer"], "git": r.get("git"),
-                                    "rows": int(cfg.dram()["numRow"])})
+                                    "rows": int(r["subarray_rows"])})
             n_empty = 0
             for key, ims in sorted(groups.items()):
                 spec = fr.layer_spec(paths[key], sub, exp)

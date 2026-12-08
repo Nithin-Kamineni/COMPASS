@@ -71,7 +71,7 @@ def test_five_layers_by_hand_against_evaluate_full(sub):
                 waves = 1
             e_hand += n * 256 * n_pe * e_bit
             t_hand += n * t_row * waves
-        p = imp.rule2_point(spec, r["genome"], v, r["intra_row_copies_per_pe"], d)
+        p = imp.rule2_point(spec, r["genome"], v, r["intra_row_copies_per_pe"], d, sub_rows=256)
         assert p is not None
         assert p[0] == pytest.approx(ev.breakdown.total + e_hand, rel=1e-4)   # e_bit rounded to 5 digits
         assert p[2] == n_pe * v == r["capacity_pes"]
