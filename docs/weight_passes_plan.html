@@ -55,7 +55,7 @@ a { color: var(--accent); }
 </style>
 
 <main>
-<p class="meta">COMPASS / PIMWeave TODAES revision · mapping model · proposal for discussion · updated 2026-12-07</p>
+<p class="meta">COMPASS / PIMWeave TODAES revision · mapping model · decided (option B) · measured results 2026-12-08</p>
 <h1>Weight-stationary passes: letting a crossbar reuse its weights over time</h1>
 <p class="lede">Why most models do not fit on the chip under the current mapping model, how the current process works step by step, what we propose to add, and how the results would move.</p>
 
@@ -398,7 +398,7 @@ Latency = T · (compute of one pass) + I/O time</pre>
 <li><strong>Fixed passes (Neural Cache):</strong> rows are reused across passes, but the number of passes follows from the hardware and the layer size. It is not optimised and not traded against the other layers, so latency is spent where it buys nothing.</li>
 <li><strong>Ours:</strong> T is a decision variable per layer. The GA gives each layer mappings with different T, and the knapsack decides for the whole model which layers take passes. Latency is spent only where it frees the most crossbars.</li>
 </ul>
-<p>On the real models (Section 4) the searched T is never slower than a fixed T and up to 18% faster, at the same energy: for example ResNet152 on SIM-DRAM goes from 1.33× to 1.09× A's latency, and BERT on MAGIC from 2.07× to 1.69×.</p>
+<p>On the real models (Section 4, measured) the searched T is faster than a fixed T at equal energy on every deep model: ResNet152 on SIM-DRAM goes from 1.32× to 1.00× option A's latency, U-Net on SIM-DRAM from 2.02× to 0.98×, ResNet50 on MAGIC from 1.38× to 1.11×.</p>
 
 <h3>Is it physically realistic?</h3>
 <ul>
@@ -408,35 +408,35 @@ Latency = T · (compute of one pass) + I/O time</pre>
 <li><strong>ReRAM wear:</strong> inputs are written once per pass, the same total as today. The weight-reload writes (5–22 GB per inference) disappear. MAGIC's logic itself writes far more cells: about 1.1 × 10<sup>13</sup> cell writes per ResNet50 inference from computing, against 4.6 × 10<sup>10</sup> from weight reloads. Endurance is dominated by the computation in either option. Spread evenly over the 8 GiB chip by wear-levelling, that is about 154 writes per cell per inference; at an endurance of 10<sup>12</sup> cycles (Lee et al., Nature Materials 2011) the chip lasts about 20 years at 10 ResNet50 inferences per second, and about 1.7 years running back to back.</li>
 </ul>
 
-<h2>4. How the results would change (A → B)</h2>
+<h2>4. How the results changed (A → B), measured 2026-12-08</h2>
 <div class="tbl"><table>
-<tr><th>Quantity</th><th>Option A (today)</th><th>Option B (expected)</th></tr>
-<tr><td>Models that fit, 8 GiB</td><td>3 of 8</td><td class="good">8 of 8 (the largest single layer, in VGG16, needs 0.9 M crossbars at T = 1; any layer can shrink by up to N·P·Q)</td></tr>
-<tr><td>Models that fit, 2 GiB</td><td>2 of 8 (VGG16 and U-Net cannot run one layer)</td><td class="good">likely 8 of 8, with larger T (about 29 on average for VGG16)</td></tr>
-<tr><td>Energy per inference, the 3 models that fit today</td><td>reference</td><td>unchanged</td></tr>
-<tr><td>Energy per inference, the other 5</td><td>+15 to +41% over the per-layer optimum</td><td class="good">back to the per-layer optimum: 13–29% lower than A</td></tr>
-<tr><td>Weight reload writes on MAGIC</td><td>5.6–21.7 GB per inference</td><td class="good">0 at 8 GiB</td></tr>
+<tr><th>Quantity</th><th>Option A</th><th>Option B (measured; estimate before implementation in brackets)</th></tr>
+<tr><td>Models that fit, 8 GiB</td><td>3 of 8</td><td class="good">8 of 8 (estimate: 8 of 8)</td></tr>
+<tr><td>Models that fit, 2 GiB</td><td>2 of 8 (VGG16 and U-Net cannot run one layer)</td><td class="good">8 of 8, with larger T (VGG16 up to 112 on SIM-DRAM) (estimate: likely 8 of 8)</td></tr>
+<tr><td>Energy per inference, the 3 models that fit today</td><td>reference</td><td>within 0.1% (and 1–12% faster: the archive now keeps latency)</td></tr>
+<tr><td>Energy per inference, the other 5</td><td>+15 to +41% over the per-layer optimum</td><td class="good">within 0.1% of the per-layer optimum: 13–30% lower than A (estimate: 13–29%)</td></tr>
+<tr><td>Weight reload writes on MAGIC</td><td>5.6–21.7 GB per inference</td><td class="good">0 at 8 and 2 GiB</td></tr>
 <tr><td>Latency, SIM-DRAM</td><td>layers run in waves of 8,192 crossbars</td><td>unchanged while N_PE / T ≥ 8,192; reload time disappears</td></tr>
 <tr><td>Latency, MAGIC</td><td>all crossbars run at once</td><td class="warn">compute time grows by T on layers that get passes; reload time disappears</td></tr>
 <tr><td>Energy–latency trade-off (R3.8)</td><td>small</td><td class="good">real: T trades crossbars and latency at equal energy, which the NSGA-II front will show</td></tr>
 <tr><td>Gap to baselines</td><td colspan="2">Depends on session C. Fairness rule: every baseline gets the same pass loop and the same allocator. Per-layer energy gaps should stay similar; the capacity-driven reload penalty disappears for every method.</td></tr>
 </table></div>
-<h3>Energy, latency and EDP per model (estimate, 8 GiB, B relative to A)</h3>
+<h3>Energy, latency and EDP per model (measured 2026-12-08, 8 GiB, B relative to A)</h3>
 <div class="tbl"><table>
 <tr><th>Model</th><th>Substrate</th><th>Energy B/A</th><th>Latency B/A<br>fixed T → searched T</th><th>EDP B/A<br>fixed T → searched T</th></tr>
-<tr><td>AlexNet, MobileNetV2, EfficientNet-B0</td><td>both</td><td class="num">1.00</td><td class="num">1.00 → 1.00 (T = 1)</td><td class="num">1.00 → 1.00</td></tr>
-<tr><td rowspan="2">ResNet50</td><td>SIM-DRAM</td><td class="num">0.79</td><td class="num">1.05 (T = 4) → 0.98</td><td class="num">0.84 → <span class="good">0.77</span></td></tr>
-<tr><td>MAGIC</td><td class="num">0.74</td><td class="num">1.26 (T = 4) → 1.12</td><td class="num">0.93 → <span class="good">0.83</span></td></tr>
-<tr><td rowspan="2">U-Net</td><td>SIM-DRAM</td><td class="num">0.87</td><td class="num">1.01 (T = 7) → 0.99</td><td class="num">0.88 → <span class="good">0.86</span></td></tr>
-<tr><td>MAGIC</td><td class="num">0.83</td><td class="num">1.01 (T = 7) → 0.87</td><td class="num">0.84 → <span class="good">0.73</span></td></tr>
-<tr><td rowspan="2">VGG16</td><td>SIM-DRAM</td><td class="num">0.87</td><td class="num">1.01 (T = 8) → 1.00</td><td class="num">0.88 → <span class="good">0.87</span></td></tr>
-<tr><td>MAGIC</td><td class="num">0.83</td><td class="num">0.84 (T = 8) → 0.83</td><td class="num">0.70 → <span class="good">0.69</span></td></tr>
-<tr><td rowspan="2">BERT-base</td><td>SIM-DRAM</td><td class="num">0.76</td><td class="num">1.57 (T = 8) → 1.33</td><td class="num"><span class="bad">1.20</span> → 1.02</td></tr>
-<tr><td>MAGIC</td><td class="num">0.71</td><td class="num">2.07 (T = 8) → 1.69</td><td class="num"><span class="bad">1.47</span> → <span class="bad">1.20</span></td></tr>
-<tr><td rowspan="2">ResNet152</td><td>SIM-DRAM</td><td class="num">0.80</td><td class="num">1.33 (T = 7) → 1.09</td><td class="num"><span class="bad">1.07</span> → <span class="good">0.87</span></td></tr>
-<tr><td>MAGIC</td><td class="num">0.75</td><td class="num">2.09 (T = 7) → 1.79</td><td class="num"><span class="bad">1.57</span> → <span class="bad">1.35</span></td></tr>
+<tr><td>AlexNet, MobileNetV2, EfficientNet-B0</td><td>both</td><td class="num">1.00</td><td class="num">0.88–1.00 (T = 1) → 0.88–1.00</td><td class="num">0.89–1.00 → 0.89–1.00</td></tr>
+<tr><td rowspan="2">ResNet50</td><td>SIM-DRAM</td><td class="num">0.79</td><td class="num">0.98 (T = 4) → 0.97</td><td class="num">0.80 → <span class="good">0.77</span></td></tr>
+<tr><td>MAGIC</td><td class="num">0.74</td><td class="num">1.38 (T = 4) → 1.11</td><td class="num">1.02 → <span class="good">0.82</span></td></tr>
+<tr><td rowspan="2">U-Net</td><td>SIM-DRAM</td><td class="num">0.87</td><td class="num">2.02 (T = 49) → 0.98</td><td class="num"><span class="bad">1.76</span> → <span class="good">0.86</span></td></tr>
+<tr><td>MAGIC</td><td class="num">0.83</td><td class="num">0.99 (T = 7) → 0.87</td><td class="num">0.82 → <span class="good">0.72</span></td></tr>
+<tr><td rowspan="2">VGG16</td><td>SIM-DRAM</td><td class="num">0.87</td><td class="num">1.14 (T = 49) → 1.00</td><td class="num"><span class="bad">1.04</span> → <span class="good">0.87</span></td></tr>
+<tr><td>MAGIC</td><td class="num">0.84</td><td class="num">0.80 (T = 8) → 0.79</td><td class="num">0.67 → <span class="good">0.66</span></td></tr>
+<tr><td rowspan="2">BERT-base</td><td>SIM-DRAM</td><td class="num">0.76</td><td class="num">1.63 (T = 8) → pending</td><td class="num"><span class="bad">1.24</span> → pending</td></tr>
+<tr><td>MAGIC</td><td class="num">0.70</td><td class="num">2.02 (T = 8) → pending</td><td class="num"><span class="bad">1.42</span> → pending</td></tr>
+<tr><td rowspan="2">ResNet152</td><td>SIM-DRAM</td><td class="num">0.80</td><td class="num">1.32 (T = 7) → 1.00</td><td class="num"><span class="bad">1.06</span> → <span class="good">0.80</span></td></tr>
+<tr><td>MAGIC</td><td class="num">0.75</td><td class="num">2.08 (T = 7) → 1.72</td><td class="num"><span class="bad">1.56</span> → <span class="bad">1.30</span></td></tr>
 </table></div>
-<p>How this was estimated: every layer keeps today's energy-best mapping, so energy is the same for both B columns. Passes divide the layer's crossbar (L2) factors of N, P, Q (K, P for matrix multiplications), so T can only take values those factors allow. <em>Fixed T</em>: one T for every layer, the smallest that fits the 8 GiB chip (a layer whose factors do not allow T uses the largest value below it). <em>Searched T</em>: the exact knapsack picks each layer's T to minimise the model's latency within the chip. A is the current fit report (layer groups with reloads; the swap partly hidden). The latency on MAGIC grows because all crossbars already run at once there, so every pass adds time; on SIM-DRAM many passes are free. Real numbers come from implementing B, where the GA can also pick a different mapping for each T. Script: <span class="mono">/blue/rewetz/vkamineni/.claude_scratch/passes_example.py</span>.</p>
+<p>Measured with the implemented option B (Phase P3b): GA population 1024, 200 generations, 2 runs per crossbar budget; searched T = least model latency within 0.1% of the minimum energy (decision D21); fixed T = the smallest uniform T that fits; A = the same cost model without passes (layer groups with pipelined reload, including the cited time to write the weight copies into the arrays). Differences from the estimate: energy within 0.01 on every model; the searched T is faster than estimated on SIM-DRAM (ResNet152 1.00× vs 1.09×) and similar on MAGIC (1.72× vs 1.79×); the fixed T is worse than estimated on SIM-DRAM for U-Net and VGG16 (a uniform T of 49 is needed). BERT under the tolerance rule is pending; under a strict energy-first rule its attention layers take T up to 128 for 0.1% energy and 6.3× (MAGIC) / 5.6× (SIM-DRAM) A's latency, which is why D21 adds the tolerance. Full tables: <code>GA-Mapping/results_rev1/p3b_tables.md</code>.</p>
 
 <h2>5. Pros and cons</h2>
 <div class="two">
@@ -454,7 +454,7 @@ Latency = T · (compute of one pass) + I/O time</pre>
 <p class="good">+ A real energy–latency trade-off for R3.8.</p>
 <p class="good">+ Energy per layer is unchanged, so the existing GA and the per-layer comparisons carry over.</p>
 <p class="bad">− Method change: one new decision variable per output dimension, new equations and text (Table 1, Eqs. for N_PE, N_in, N_out, latency).</p>
-<p class="bad">− Latency grows on deep models with MAGIC: estimated EDP 1.35× worse on ResNet152 and 1.20× worse on BERT (on SIM-DRAM 0.87× and 1.02×).</p>
+<p class="bad">− Latency grows on deep models with MAGIC: measured EDP 1.30× worse on ResNet152 (0.80× on SIM-DRAM); BERT pending.</p>
 <p class="bad">− About 1.5 days of work, and sessions C and D wait for it.</p>
 </div>
 </div>

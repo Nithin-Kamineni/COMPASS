@@ -80,6 +80,7 @@ The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-
 | D19 | SIM-DRAM PE size | **256×256 for both**, as in the paper. A 256×256 PE is one DRAM **mat** (a tile of a subarray with its own local sense amplifiers). The realism condition is that all mats sharing a subarray row execute the same row command in **lockstep**. This holds when one layer computes at a time with the same row layout in every PE, which is our execution model. Consequence: a pipelined weight reload may only write into banks that are not computing, never into a mat of a subarray that is computing. Stated in the paper and enforced in P3 |
 | D18 | Ramulator Fig. 12 | Keep it, with a sentence that it validates the compute + I/O terms |
 | D20 | Weight copies / capacity (2026-12-07) | **Option B adopted:** weight-stationary passes, a searched pass count T per layer on N, P, Q (L3), whole-model knapsack. Reasoning, estimates and knobs: `docs/weight_passes_plan.html` (= artifact https://claude.ai/artifact/X8VXTMjCfNv4Byd7gbXUui); write-up material: `paper.md`. Implemented in Phase P3b (session A2). Every baseline gets the same pass loop and allocator |
+| D21 | Allocator rule with passes (2026-12-08) | **Least model latency among the choices within 0.1% of the minimum energy** (`energy_tolerance` in `experiment.json`; 0 = strict). Reason: passes lower the energy of BERT's attention GEMMs slightly (stationary activation stored T times fewer, D12), so the strict minimum took T up to 128 there and bought 0.1% energy with 6.3× (MAGIC) / 5.6× (SIM-DRAM) option A's latency |
 
 ### Session A: review (rule 5)
 An independent review subagent read the diff `pre-rev1..rev1-A`, brute-forced the knapsack (3,000 cases) and the group DP (~7,400 cases) and found them exact. Fixed: the bench's baseline variants now spell out every operator flag (the measured numbers were produced before the defaults changed, so they stand); reload time and "reload MB" count only the bits on the host link (unique bits with the buffer), and copies written into arrays are reported separately; attention GEMMs no longer count as reloads; `merge_results.py` merges in execution order per seed; `--input-buffer on/off` runs no longer overwrite the default run; `--no-arch` now fails with a message. Kept on purpose: MAGIC copies pay the cited ReRAM write energy (0.0238 pJ/bit); a pipelined step whose two groups cannot use disjoint banks runs sequentially instead of being forbidden (VGG16 layers alone need > half the chip).
@@ -133,11 +134,11 @@ DBLP and Google Scholar block automated queries from the cluster, so do a 1-minu
 |---|---|---|---|---|
 | R1.1 name | P9/P10 | no | needs D17 | B (sources): `Baseline-Papers/COMPASS-R12/GUIDE.md` (what the other COMPASS does; the collision is name only). Rename: D |
 | R1.2, R1.6, R2.8 related work | P4 papers → P10 text | no | — | B (sources): "How it relates to our paper" in COMPASS-R12, MIREDO, Fast-OverlaPIM, PIMSYN GUIDEs; CoSA, OptiPIM, PIM-DL (B-1) GUIDEs. Text: D (P10) |
-| R1.3 GA not new | **P2** (factor-move, repair, measured table) | ✅ | — | A: P2 table (bench/ga_bench.py, 9,600+2,560 runs): constraint-directed factor-move repair (F3) cuts the worst run from +19.5% to +3.5%; free factor-move mutation (F2) helps only without repair. Open: paper text (D) |
+| R1.3 GA not new | **P2** (factor-move, repair, measured table) | ✅ | — | A: P2 table (bench/ga_bench.py, 9,600+2,560 runs): constraint-directed factor-move repair (F3) cuts the worst run from +19.5% to +3.5%; free factor-move mutation (F2) helps only without repair. Open: paper text (D) A2: population sweep (1024 × 200, 2 restarts: 320/320 bench pairs at the best known; exhaustive check of 6 GEMM layers: GA finds the global optimum 12/12); niching knob F15 measured. |
 | R1.4 rolling horizon | P10 text | no | — | |
 | R1.5 citation | P10 | no | — | |
-| R2.1 idealistic architecture | **P3** (channels, contention, placement) + P7 sensitivity | ✅ | — | A (partial): HBM2E geometry, cited parameters (`data_config/dram.sources.md`), channel-bounded I/O, realistic PE concurrency (Decision A-3), capacity enforced, D19 bank-disjoint reload. Sensitivity sweep: C (P7) |
-| R2.2 data-flow | P3 (pipelined reload, groups) + P10 text; P8 output reuse optional | ✅ | — | A (partial): weights resident + layer groups + pipelined reload (`allocator.py`, fit report). Output reuse between layers (P8): open |
+| R2.1 idealistic architecture | **P3** (channels, contention, placement) + P7 sensitivity | ✅ | — | A (partial): HBM2E geometry, cited parameters (`data_config/dram.sources.md`), channel-bounded I/O, realistic PE concurrency (Decision A-3), capacity enforced, D19 bank-disjoint reload. Sensitivity sweep: C (P7) A2: cited in-bank copy-write time for weight reloads (`dram.sources.md` §10); weight-stationary passes use only existing row commands (lockstep D19). |
+| R2.2 data-flow | P3 (pipelined reload, groups) + P10 text; P8 output reuse optional | ✅ | — | A (partial): weights resident + layer groups + pipelined reload (`allocator.py`, fit report). Output reuse between layers (P8): open A2: weight-stationary passes (L3 over N, P, Q; D20) give a temporal dataflow inside a layer: weights stay, inputs and outputs stream per pass (`GA-Mapping/results_rev1/p3b_tables.md`). |
 | R2.3 MLIR flow | P10 text + figure | no | — | |
 | R2.4 one memory level | **P3** input buffer + host level | ✅ | — | A: input buffer level (D6) in `cost_model._move_energy`, on by default; test `test_buffer_charges_unique_bits_on_host_link` |
 | R2.5 k, m tuning | P8 minimal (rule + existing logs) | partial | MIP de-prioritized by you. The response will use the rule plus existing runs, not a full grid | |
@@ -145,13 +146,13 @@ DBLP and Google Scholar block automated queries from the cluster, so do a 1-minu
 | R2.7 ISA / banks | P3 config + P10 table | ✅ | — | B (sources): `SIMDRAM/GUIDE.md` "Facts our revision needs" (bbop ISA Table 1, µOp format, control unit, op counts, bank/subarray organization, one bbop at a time) |
 | R2.9 open source | P9 release cleanup | small | needs D5 (from REVISION plan): anonymous artifact | |
 | R3.1 MIP | P10 equations + P8 verifier | small | — | |
-| R3.2 capacity | **P1/P3** (enforced, 8 or 2 GiB) | ✅ | — | A: per-layer cap + whole-model knapsack (`allocator.py`, `tests/test_allocator.py`); fit report `results_rev1/fit_report.md`. Result: 8 GiB kept (2 GiB fails) |
+| R3.2 capacity | **P1/P3** (enforced, 8 or 2 GiB) | ✅ | — | A: per-layer cap + whole-model knapsack (`allocator.py`, `tests/test_allocator.py`); fit report `results_rev1/fit_report.md`. Result: 8 GiB kept (2 GiB fails) A2 (P3b): with passes all 8 models fit at 8 GiB and at 2 GiB, every model within 0.1% of its per-layer energy optimum; the 5 that reloaded save 13–30% energy and 5.6–21.7 GB of ReRAM writes per inference (`p3b_tables.md`). |
 | R3.3 energy model | **P1** cost model, **P3** weights-in-memory, **P6** shared scoring | ✅ | — | A (partial): one cost model (`cost_model.py`), E_data 3.98 everywhere, breakdown in every result JSON; baselines scored by it: C (P6) |
 | R3.4 factorial | **P6 + P7** | ✅ | — | B (partial): OptiPIM, ASIC and HEUR mappings for every layer, scored by `cost_model` (`Results_rev1/optipim*`); factorial: C |
 | R3.5 operator coverage | **P1** depthwise/transposed, P3 attention (D12), P10 coverage table | ✅ | accuracy via D15 | A: depthwise (33 layers), transposed conv (4 U-Net layers), attention operands (D12), BERT K/V; tests `test_parsed_depthwise_and_transposed_layers`, `test_attention_operand_charged_per_inference`. Accuracy (D15): D |
 | R3.6 reproducibility | **P2** (stop rule, settings logged) + P7 (5 seeds) | ✅ | — | A (partial): seeds and all GA settings written into every result JSON (`ga`, `git`, `wall_seconds`); 10-seed spread in the P2 table; F9 stall rule available (`--stall-generations`). 5-seed runs: C |
 | R3.7 Fig. 11 | P8 (D16) + P9 re-plot | partial | needs D16 | |
-| R3.8 Pareto | **P2** NSGA-II + **P7** equal budget + all baselines | ✅ | — | A (partial): `run_nsga2` (F12). Fronts at equal budget: C (P7) |
+| R3.8 Pareto | **P2** NSGA-II + **P7** equal budget + all baselines | ✅ | — | A (partial): `run_nsga2` (F12). Fronts at equal budget: C (P7) A2: T trades crossbars and latency at equal energy; allocator objectives energy-then-latency (0.1% tolerance, D21), latency-then-energy, EDP, energy under a latency limit (`allocator.select`, brute-force tests). |
 
 Not in the earlier plan and added now: weights-in-memory with the summed constraint (P3), pipelined reload (P3), BERT attention operands (D12), and the 8 GiB/2 GiB fit check (P3).
 
@@ -246,18 +247,189 @@ Source: `GA-Mapping/results_rev1/fit_report.md` (+ `.json`), from `tools/fit_rep
 **Finding that affects D2 and the paper (please read).** Weights are not the limit; their *replicas* are. In this layout every column holds its own copy of the filter values it multiplies (bit-serial SIMD needs both operands in the same column), and each mapping lays a whole layer out at once (rows ≤ 240 allow at most 15 values per column, so N_PE × 256 × N_mult = MACs forces large N_PE). ResNet50's 51 MB of weights become ~5.8 GB of stored copies, VGG16's 277 MB become 8.6 GB. So: (1) **D2 stays at 8 GiB**; the 2 GiB switch condition ("every model fits") fails, and VGG16/U-Net cannot even run one layer at 2 GiB. (2) At 8 GiB, five of eight models reload weights every inference (energy +28–61% over the no-capacity per-layer optimum). (3) On MAGIC these reloads are ReRAM writes: 5.4–22 GB of copies written per inference (VGG16 8.6 GB, ResNet50 5.8 GB, BERT 21.7 GB), while only the unique 16–277 MB cross the host link, which matters for the P8 endurance report. The per-layer cost model itself is unchanged; this is what enforcing the capacity (R3.2) exposes. A mapping model with temporal reuse of PEs inside a layer would change this, but that is a method change and is not done. **Update 2026-12-07: adopted as option B (D20), implemented in Phase P3b.**
 - Pipelined reload (D4b/D19): a step overlaps the next group's reload with compute only when both groups fit in disjoint banks; otherwise that step is sequential. Reloads use the same channels as activation I/O and never overlap it.
 
-## Phase P3b — Weight-stationary passes, option B (session A2) ⬜
+## Phase P3b — Weight-stationary passes, option B (session A2) ⏳ (about 95%: all done except the BERT run under the 0.1% tolerance, running, and the merge into `rev1`)
 
-Decided 2026-12-07 (D20). Design, equations, estimates and the knob list: `docs/weight_passes_plan.html` sections 3, 4, 6 and 10; write-up material: `paper.md`. Worktree `../ESO_A2`, branch `rev1-A2` from `rev1` (after merging `rev1-A`). Rules 1–9 apply.
+Decided 2026-12-07 (D20). Design, equations, estimates and the knob list: `docs/weight_passes_plan.html` sections 3, 4, 6 and 10; write-up material: `paper.md`. Worktree `../ESO_A2`, branch `rev1-A2` from `rev1` (at `00708e1`, which already contains `rev1-A`). Rules 1–9 apply. Paths below are relative to `GA-Mapping/`; line numbers are on `rev1`.
 
-- [ ] First: write a detailed task plan into this section (files, functions, tests, runs, acceptance numbers) and get the user's approval before coding.
-- [ ] Cost model: L3 for N, P, Q (K, P for GEMM); T = N3·P3·Q3. T = 1 reproduces today's numbers exactly (unit test). Moving a factor from L2 to L3 keeps energy, divides crossbars and weight copies by it, multiplies passes by it (unit tests).
-- [ ] Encoding and GA: N, P, Q genes index 4-factor tuples; repair moves an L2 factor of N/P/Q into L3 on a crossbar-limit violation. Re-run `bench/ga_bench.py` in the larger space.
-- [ ] Archive (energy, crossbars, latency) and allocator: minimise energy within the capacity, then latency at that energy; groups with pipelined reload stay as the fallback.
-- [ ] Knobs (plan page §10): capacity (GiB), passes on/off, max T, fixed vs searched T, allocator objective, reserved rows, and the existing hardware/energy fields; one place holds them and every result file records them.
-- [ ] In-bank copy-write time for weight swaps (fallback path): model it with a cited write rate.
-- [ ] Re-run archives and the fit report at 8 and 2 GiB; replace the estimates in `paper.md` §7 and the plan page with measured numbers.
-- [ ] Hand-off to session C: baseline converters express each baseline's own temporal loops in L3; every method uses the same allocator.
+- [x] First: write a detailed task plan into this section (files, functions, tests, runs, acceptance numbers) and get the user's approval before coding. *Approved 2026-12-07: passes allowed on attention GEMMs; unique inputs cross the host link once.*
+
+### P3b task plan (A2-0 … A2-10)
+
+**Which genome dimensions get L3.** Conv `[N,K,P,Q,C,R,S]`: N, P, Q (indices 0, 2, 3; the filter column uses K·C·R·S, `cost_model.py:195`). Depthwise uses the conv layout `[N,C,P,Q,1,R,S]`, so the same indices (index 1 is the channel, which the filter depends on). GEMM `[N,K=1,P,Q,R]`: K and P (indices 1, 2; the filter column uses R·Q·N, `cost_model.py:208`). K = 1 always, so in practice only P varies. N is not weight-free in a GEMM (the second operand differs per batch). `tools/passes_estimate.py` already uses these sets. One function, `cost_model.pass_dims(kernel)`, returns them and is the only place they are defined.
+
+**Tuple layout.** A weight-free dimension's gene indexes a 4-tuple `(L2, L1, L0, L3)`. L3 is appended **last**, so every existing `t[0]`, `t[1]`, `t[2]` keeps its meaning. Other dimensions keep their triples. With passes off, or `max_T = 1`, the choice lists are **exactly today's lists in today's order**. Same seed therefore gives the same random draws, and option A is reproduced bit for bit, GA included.
+
+#### A2-1 Cost model (`Genetic_Algorithm/cost_model.py`) ✅
+- `layer_counts(...)` (:161) accepts 3- or 4-tuples. It computes `T = ∏ L3` over `pass_dims` and stores it in a new `LayerCounts.passes` field.
+- `n_pe = ∏ L2` is unchanged, and so is everything per PE: `col_pe`, `n_mult`, `n_red`, `rows_needed`, `in_col`, `fil_col`, `out_col`, and `tau`/`alpha_level0`. The reason is that L3 is outermost, so the level-0 step of P and Q depends only on L2, L1 and L0, as today.
+- Multiplied by T: `bits_in = T·reps·in_col·D` and `bits_out = T·reps·out_col·D` (:229-230).
+- Not multiplied: `bits_filt = reps·fil_col·D` (the weight copies, so T times fewer) and the unique bit counts. The MAC identity becomes `n_mult·n_pe·col_pe·T == MACs`.
+- `evaluate(...)` (:308):
+  - `e_mul` and `e_red` get the factor T (:314-315).
+  - `e_in` and `e_out` follow automatically from the bit counts.
+  - `e_filt_once = move(bits_filt)` is T times smaller.
+  - `t_compute = (n_mult·l_mul + n_red·l_add) · T · ceil(n_pe / concurrent_pes)` (:331-332).
+  - `t_io` is unchanged: the same host bits, with `nch = min(num_channels, n_pe)` kept as today, so PEs live in at most `n_pe` channels.
+  - Latency = `t_io + t_compute`, with no overlap between passes. That is conservative: lockstep (D19) and the shared input rows forbid writing pass i+1 while pass i computes.
+  - The `Breakdown` gains `passes`.
+- With T = 1 every expression evaluates the same operations in the same order as today. The `×T` is applied as `if T != 1`, so floating-point results are identical, not just close.
+- **Tests** (`tests/test_passes.py`, new):
+  1. **T = 1 bit for bit, all 457 layers × 2 substrates.** Genomes come from the committed `archives_v2` points plus 50 random genomes per layer. Every `LayerCounts` and `Breakdown` field must be `==` to the code at `rev1@00708e1`. The old code is loaded from `git show` into a temporary module, the same way `test_counts_vs_pre_rev1` loads `pre-rev1`. Marked `slow`; it runs on a compute node.
+  2. **L2 → L3 move property.** Sample 12 layers per model, all 457 in the slow run. For every prime factor f of an L2 factor on a pass dimension, moving f to L3 must give:
+     - unchanged integer `bits_in`, `bits_out` and unique bits;
+     - unchanged `total` energy within a relative 1e-12, and each energy term likewise;
+     - `n_pe` ÷ f, `bits_filt` and `e_filt_once` ÷ f, `passes` × f;
+     - unchanged `rows_needed` and `col_pe`;
+     - `t_compute` equal to T times the one-pass time × waves.
+  3. **Brute-force trace check.** On 3 small conv layers and 2 GEMMs with T ∈ {2, 3, 4}, the existing trace builder (`genome_trace`) runs pass by pass and must count the same input, output and weight bits. This is the independent check that a pass does not add data movement (`paper.md` §6).
+  4. **Hand-computed example.** ResNet50 layer 9: the energy-best mapping at T = 1 and T = 7 (Q split 7 × 8). Expected: 56,448 → 8,064 PEs, weight copies 3,136 → 448, and on SIM-DRAM the same compute time (7 waves vs 7 passes × 1 wave) (`paper.md` §3).
+- **Mutation checks** (`tests/mutants_passes.py`). The script applies each deliberate bug to a temporary copy and runs `test_passes.py` against it. The run passes only if every mutant fails at least one test. Mutants:
+  - (a) T missing in `bits_in`;
+  - (b) T missing in `e_mul`;
+  - (c) T applied to `bits_filt`;
+  - (d) T missing in `t_compute`;
+  - (e) L3 folded into `alpha_level0`;
+  - (f) wrong pass dimensions for GEMM (N instead of K);
+  - (g) T applied to the unique input bits.
+  The result goes into the table below.
+
+#### A2-2 Genome encoding, repair, initialisation (`divisors.py`, `ga_optimizer.py`) ✅
+- `divisors.enumerate_quads(bound, max_T)` returns `[(L2,L1,L0,1) for today's triples]` followed by the tuples with L3 > 1 and L3 ≤ `max_T`. `ProblemSpec.__post_init__` (:101-108) uses it for `pass_dims` when `spec.passes` is on, and stores `max_T`. `triple_index` stays the inverse map.
+- `decode_genome` / `spec_counts` pass the tuples through. `genome_trace`, `import_optipim.to_genome` (:259-267) and `bank_to_subarray` look up `t + (1,)` when the list holds 4-tuples.
+- **Repair (F3, `:408-437`).** On a PE violation, the first move takes the smallest prime factor of an L2 factor on a pass dimension into L3, if `T·f ≤ max_T`. The move is energy-neutral, so it is preferred. Only if no such move exists does today's L2 → L1/L0 move run. Row and column repairs are unchanged. `_move_one` (:395) gets a 4th level index.
+- `factor_move` (F2) and `local_search` (F5) iterate over the tuple's own levels (`range(len(t))`).
+- Seeded initialisation (F4, :526) is unchanged. It inherits the new repair.
+- **Final pick.** After the GA, `normalize_passes(spec, genome)` moves L3 factors back into L2 while the PE budget still holds. Of the best mapping's T-variants (all with the same energy), it therefore returns the one with the smallest latency. It is used for the cli result and for `run_nsga2`'s output.
+- **F8 shape cache.** The key is unchanged: it describes the layer, and the pass setting is not part of the layer. Archive *directories* are per configuration: `results_rev1/archives_p3b/` holds passes on with unlimited T. Every archive file records the experiment knobs, and `load_archives` refuses a directory whose recorded knobs differ from the requested ones. Option A's archives are the existing `archives_v2`, re-evaluated with the current cost model when loaded. They stay valid because the T = 1 model is unchanged (test A2-1.1).
+- **Tests** (`tests/test_encoding_passes.py`):
+  - with passes off, the choice list equals `enumerate_triples` exactly;
+  - every tuple's product equals its bound;
+  - L3 > 1 appears only on pass dimensions, and `max_T` is respected;
+  - the index round-trips;
+  - repair resolves a PE violation by an L3 move without changing energy;
+  - `normalize_passes` never increases latency and never breaks the budget;
+  - with passes off, `run_ga` gives the same genome and fitness as `rev1@00708e1` on 4 bench layers × 3 seeds.
+- **Benchmark.** `bench/ga_bench.py` gets a `passes` variant flag (variant `K:F3+F4+F6+F10+P` = defaults with passes on). Re-run on the cluster (`bench/submit.sh`, 640 runs per variant): A, the default, and default + P. Best-known for a layer is the minimum over both spaces. The larger space contains the smaller one, so the passes runs can only lower it.
+  - Current table (`bench/out_v2`): default mean +0.18%, median 0.00%, worst +7.95%, best-of-5 +0.05%, 96% within 1%, 0.82 s.
+  - **Acceptance:** the default with passes on has a mean ≤ +0.5%, worst ≤ +10%, ≥ 93% within 1%, and ≤ 2× the seconds per run.
+  - If it misses, apply F2 or F5 (which exist as flags) on top and measure them. Any change is kept only by rule 2.
+
+#### A2-3 Archive (`ga_optimizer.archive_point` :245, `archive_add` :264) ✅
+- An archive point gains `passes`. Non-domination moves from (total, total + e_filt, n_pe) to **(energy, n_pe, latency)**, plus energy-with-reload for the fallback. Energy-with-reload is still kept as a field.
+- **T-expansion.** `expand_passes(spec, genome, max_T)` takes each archived mapping and adds every variant made by moving L2 factors of pass dimensions into L3. Each variant is exactly evaluated with the cost model and has the same energy.
+  - This makes each layer's archive cover the crossbar–latency trade-off densely. The GA would otherwise rarely produce these variants, since they have the same energy.
+  - The same function gives every baseline its pass loop (A2-8).
+- `tools/fit_report.py archive` uses the new archive. The PE budgets become `chip >> k` for k = 0..`budget_steps − 1`, where `budget_steps` is a knob with default 13 (down to 128 PEs, enough for 2 GiB). T-expansion is then applied before writing.
+
+#### A2-4 Allocator (`Genetic_Algorithm/allocator.py`) ✅
+- `Point` gains `passes` (and keeps `genome`).
+- New `solve_model(layers, cap, objective, max_T, t_mode)`:
+  - **`energy_then_latency` (default):** stage 1 is today's exact `mckp(key="energy")` → E\*. Stage 2 minimises Σ latency subject to Σ pe ≤ cap and Σ energy ≤ E\*·(1 + 1e-12). That is a two-constraint MCKP, solved by an exact DP when small, otherwise by PuLP/CBC with gap 0, like today's `_mckp_ilp`.
+  - **`latency_then_energy`**: the mirror image.
+  - **`edp`**: exact. It walks the Pareto front of (ΣE, ΣL) by ε-constraint (minimise ΣL subject to ΣE ≤ ε, lowering ε to just below the last ΣE) and takes the point with the smallest product.
+  - **`energy_under_latency`**: minimum ΣE subject to ΣL ≤ a limit.
+  - `max_T` filters points.
+  - `t_mode="fixed"` reproduces the plan page's "fixed T": the smallest uniform T that fits, where each layer uses its best point whose T is the largest allowed value ≤ T.
+- `plan_model` (:165) calls `solve_model` first. The layer-group fallback (`_plan_groups` :180) runs only when even the minimum-PE points do not fit. It is unchanged apart from taking the copy-write time (A2-6).
+- **Tests** (`tests/test_allocator.py`, extended):
+  - against brute force on 2,000 random toys (2–6 layers, 1–6 points each, with ties in energy), for every objective, for `max_T` and for the fixed-T mode;
+  - DP and ILP agree;
+  - stage 2 never raises energy above stage 1;
+  - with passes off, `plan_model` returns today's plans on the `fit_report_v2` inputs (identical rows).
+
+#### A2-5 Knobs: one place, recorded everywhere ✅
+- New `data_config/experiment.json` plus a loader, `Genetic_Algorithm/config.py: load_experiment(path, overrides)`. It holds:
+  - `capacity_GiB` (list; default `[8, 2]` for the fit report, with the headline 8);
+  - `passes` (true);
+  - `max_T` (null = no limit);
+  - `t_mode` (`searched` | `fixed`);
+  - `allocator_objective` (`energy_then_latency`);
+  - `latency_limit_ns` (null);
+  - `reserved_rows` per scheduler and substrate, moved from `cli.py:20-38`, with today's values;
+  - `budget_steps`;
+  - `reload_mode` (`pipelined`).
+- Hardware and energy fields stay in `dram.json`. A capacity in GiB is turned into `pesPerBank = GiB·2³⁰·8 / (channels·banks·rows·cols)`, which must be an integer (otherwise an error). It gives 4096 for 8 GiB and 1024 for 2 GiB, as declared. `concurrentPEsPerBank` becomes `min(declared, pesPerBank)`, as `fit_report.py:125` does today.
+- Hard-coded defaults are removed from `fit_report.py` (`ROW_BUDGET`, `BUDGET_STEPS`, the 2 GiB `replace`, `data_width=16`), `ga_bench.py` (`ROW_BUDGET`), `passes_estimate.py` and `cli.py`. They read the loader instead. The cli gets flags `--experiment`, `--passes on|off`, `--max-passes`, `--t-mode`, `--capacity-gib`, and each flag overrides one field.
+- Every result JSON (cli layer entry, archives, fit report, bench) records:
+  - `experiment` (the resolved knobs);
+  - `hw` (the resolved `Hardware` fields, including overrides);
+  - `sha256` of `dram.json` and `experiment.json`;
+  - `git` (already present).
+- **Test:** grep-style. No runner contains the literals 240, 1024, 4096 or `16` as data width outside `data_config/`. Resolved knobs written by each runner, read back, equal `experiment.json`.
+
+#### A2-6 In-bank copy-write time (fallback path only) ✅
+- Today a group swap is timed by the unique host-link bits only (`allocator.py:192, 210`). Writing the copies into the arrays is not timed.
+- Add `t_array_write = max over banks of (array bits written into that bank) / (bank write rate)`, with the copies spread evenly over the receiving banks. The step becomes `t_io + max(t_compute, t_link + t_array_write)` (pipelined) or `latency + t_link + t_array_write` (sequential).
+- The DRAM rate comes from a cited row-write or copy figure. Candidates:
+  - RowClone (MICRO'13) FPM, about 90 ns per 8 KB row within a subarray;
+  - LISA RBM (already cited in `dram.json`, 148.5 ns per 8 KB row at 1 hop);
+  - for the first copy from the bank buffer, write bursts at the HBM2E per-bank column rate (JEDEC JESD235 / Micron HBM2E brief).
+- ReRAM uses a published per-row write latency (ISAAC/PUMA/MAGIC sources).
+- Each value goes into `dram.json` with a new `dram.sources.md` §10, giving the quote and the page. **If no source gives a usable number, I stop and ask you instead of choosing one** (rule 9).
+- **Test:** a hand-computed two-group example; pipelined ≤ sequential still holds.
+
+#### A2-7 Runs on HiPerGator (`rewetz-b`, sbatch/srun only) ✅ (BERT under the tolerance rule re-running with a 2-min solver cap)
+*Results: `GA-Mapping/results_rev1/p3b_tables.md` (archives `archives_p3b_ga1024`: GA 1024 × 200, 2 restarts per budget, 238 shape × substrate archives in a 238-task array). Measured numbers are in `paper.md` §7 and the plan page §4 (artifact republished 2026-12-08), each with where it differs from the estimate. GA changes made during A2 at the user's request (2026-12-08): default population 1024, 200 generations, elite 40, restarts 2 (bench sweep: runs at the best known 611 → 635/640); niching knob F15 (off; passes niche helps 2 of 4 hard kernels); progress logs in every cluster job.*
+1. **Smoke job** (`srun`, minutes): ResNet50 layer 9, both substrates, through the cli with passes on, plus `fit_report.py archive` for that one shape. I check the counts by hand against A2-1.4 and look at the recorded knobs.
+2. **Tests** on a compute node: `pytest -q tests` plus the slow 457-layer test and the mutation script.
+3. **Benchmark** (A2-2): about 3 × 640 runs, about 2 CPU-h.
+4. **Archives** `archives_p3b`: 119 shapes × 2 substrates × 13 budgets, `tools/submit_archives.sh` (8 × 8 CPUs, ≤ 4 h, ≤ 256 CPU-h worst case; the earlier archives took far less).
+5. **Fit report** at 8 and 2 GiB (`fit_report_p3b.md/.json`). Columns per model and substrate:
+   - fits at 8 / 2 GiB;
+   - crossbars / chip;
+   - energy vs option A (`fit_report_v2`) and vs the per-layer optimum;
+   - latency and EDP vs A;
+   - fixed-T vs searched-T latency;
+   - number of layers with T > 1, maximum T, ReRAM reload writes.
+   Plus ablation rows: passes off (= A), `max_T` ∈ {2, 4, 8, 16}, `t_mode` fixed, and objectives `edp` and `latency_then_energy`.
+6. **Expected,** from the plan page's estimates (not acceptance gates; a gap is reported, not tuned away):
+   - 8 of 8 models resident at 8 GiB, and likely at 2 GiB;
+   - energy 13–29% below A on ResNet50, ResNet152, U-Net, VGG16 and BERT;
+   - unchanged (±0.5%) on AlexNet, MobileNetV2 and EfficientNet-B0;
+   - the latency/EDP table of plan page §4.
+   **Hard acceptance:** per model, energy of B ≤ energy of A + 0.5% (B contains A, so the only slack is GA noise). Searched-T latency ≤ fixed-T latency, which holds exactly by construction and is checked anyway.
+7. **Write-up.** Replace the estimate tables in `paper.md` §7 (and the "estimate" wording in §3, §8, §9) and the plan page's §4 tables and Section 7 "real numbers" sentence in `docs/weight_passes_plan.html` with measured numbers. Each place that differs from the estimate says by how much. I also republish the artifact (X8VXTMjCfNv4Byd7gbXUui) from the updated copy, after reading the live version first.
+
+#### A2-8 Hand-off to session C (written into P6 here; the code hook is in this phase) ✅
+- **One function for every method.** `allocator.method_points(spec, genomes, max_T)`: each method's own mappings go through `expand_passes` → archive → `solve_model`, with the same knobs and the same allocator for every method (fairness rule, D20). Reload stays sequential for baselines (D14).
+- **How each baseline's temporal loops map into L3:**
+  - **OptiPIM** (bank and subarray): its time steps are L0 steps (column-size constraint, Sec. 5.4.3). They stay L0, and passes come only from `expand_passes` over its L2 factors of N/P/Q.
+  - **HEUR** (HBM-PIM): its sequential tiles over output positions become L3. Its weight-parallel tiles stay L2.
+  - **ASIC / CoSA:** its outer temporal loops over N/P/Q become L3. Temporal loops over K/C cannot be weight-stationary passes, so they stay spatial (L2), or run as groups if they do not fit. This is recorded per layer.
+  - **PIM-DL (PACT'21):** output folding is inside the column (L0), and passes come from `expand_passes`.
+  - **Random:** samples from the same 4-tuple space.
+- `import_optipim.to_genome` already gets 4-tuple support in A2-2, with its 19 tests kept green.
+
+#### A2-9 Independent review (rule 5) ✅
+*Review subagent given the diff, not the conclusions. It found 2 bugs, both fixed (07940ff). First, `normalize_passes` could raise the energy of attention GEMMs by up to 41%: it now never accepts a worse objective. Second, `factor_move`/`local_search` raised a KeyError with `max_T`. Also fixed: a cli guard, the config error message, an EDP-walk guard, and notes on the fallback. Kept on purpose, now recorded: the layer-group fallback ignores `t_mode` and the objective (each layer takes its least energy + reload point, D4). With passes off, archives keep latency as a 4th key, so latency or PE choices among equal-energy ties may differ from `00708e1`; energies are identical (fit report A vs `fit_report_v2`: every energy ratio 1.000000). Mutation check extended to the GA and allocator: 11/11 caught.*
+- A review subagent gets the diff `rev1..rev1-A2` and the test files, not this plan's conclusions. It re-runs the brute-force allocator checks and the mutation script. I fix the real findings and record the review under "Decisions" as for sessions A and B.
+
+#### A2-10 Close-out ⏳ (coverage rows filled; merge after the BERT run)
+- Tick the tasks, fill the tables, update the coverage rows (R2.1, R2.2, R3.2, R3.8), and add a D-row for each modelling choice.
+- Merge `rev1-A2` → `rev1` with all tests passing. Set the session table row to ✅.
+
+| Check | Acceptance | Result |
+|---|---|---|
+| T = 1 vs `rev1`, 457 layers × 2 substrates | all fields `==` | ✅ 47,128 genomes identical |
+| L2 → L3 property, 457 layers | bits equal, energy rel ≤ 1e-12, PEs/copies ÷ f | ✅ 17,936 moves, energy exactly equal |
+| Mutants (a)–(g) caught | 7 / 7 | ✅ 7 / 7 |
+| Passes-off GA = `rev1` GA | identical genome and fitness | ✅ (4 layers × 2 substrates × 3 seeds; bench A/K/R rows identical to `out_v2`) |
+| Allocator vs brute force | 2,000 / 2,000 toys | ✅ 4 objectives × 500 toys (DP; ILP on 25 each) + 500 max_T/fixed-T toys, all equal |
+| Bench, default + passes | mean ≤ +0.5%, worst ≤ +10%, ≥ 93% within 1% | ✅ mean +0.19%, worst +7.95%, 96% within 1%, 1.26 s/run (without passes: +0.18%, +7.95%, 96%) |
+| Fit report 8 / 2 GiB | B energy ≤ A + 0.5% per model; searched ≤ fixed latency | ✅ B energy ≤ A + 0.1% on every model (−30% to +0.1%); searched ≤ fixed latency on every deep model; on MobileNetV2/EfficientNet-B0 SIM-DRAM searched is 1–2% slower but within the 0.1% energy tolerance, while fixed T uses more energy |
+
+**Two questions before I code** (rule 6: both change what the paper can say):
+1. **Attention GEMMs (QKᵀ, A·V; D12).** Here the stationary operand is an activation, charged every inference (`e_act_operand`). With passes over P it is stored T times fewer, so passes lower the energy of these layers, while for weight layers the energy is unchanged. My plan is to allow it (it is physically the same mechanism) and say so in the paper: "energy is unchanged except on attention layers, where fewer copies of the stationary operand are written". The alternative is to disallow passes on attention GEMMs.
+2. **Input buffer across passes.** With the bank buffer (D6), I keep "each unique input bit crosses the host link once" when P or Q is split across passes. The buffer still holds the halo rows shared by neighbouring passes. The copies into the arrays are already counted in `bits_in`. This matches `paper.md` §6. The alternative is to charge the halo between passes on the host link again, which is slightly more energy whenever P3 or Q3 > 1 and R or S > 1.
+
+- [x] Cost model: L3 for N, P, Q (K, P for GEMM); T = N3·P3·Q3. T = 1 reproduces today's numbers exactly (unit test). Moving a factor from L2 to L3 keeps energy, divides crossbars and weight copies by it, multiplies passes by it (unit tests). *(A2-1)* *Done (`rev1-A2` 6948549): T = 1 identical in every field on all 457 layers × 2 substrates (47,128 genomes); L2 → L3 property on 17,936 moves (bits equal, energy equal exactly, PEs and copies ÷ f); brute-force loop nest shows each (PE, column) holds the same weights in every pass; ResNet50 layer 9: 56,448 → 8,064 PEs, 3,136 → 448 copies, same SIM-DRAM time; mutants 7/7 caught. **Change from the plan (rule 6):** L3 slices the L2 index of the T = 1 layout (L2·L3, L1, L0) instead of sitting outside the whole layout. With L3 outside, the input-reuse count of loop orders whose outer level is not L2 changes when a factor moves from L2 to L3, so "passes keep the energy" would be false for those orders. Physically: pass t runs crossbars t·L2 … (t+1)·L2−1 of the T = 1 layout on the same crossbars. Max T is a constraint (violation repaired by moving L3 back to L2).*
+- [x] Encoding and GA: N, P, Q genes index 4-factor tuples; repair moves an L2 factor of N/P/Q into L3 on a crossbar-limit violation. Re-run `bench/ga_bench.py` in the larger space. *(A2-2, A2-3)*
+- [x] Archive (energy, crossbars, latency) and allocator: minimise energy within the capacity, then latency at that energy; groups with pipelined reload stay as the fallback. *(A2-3, A2-4)*
+- [x] Knobs (plan page §10): capacity (GiB), passes on/off, max T, fixed vs searched T, allocator objective, reserved rows, and the existing hardware/energy fields; one place holds them and every result file records them. *(A2-5)* *Done (d267953): `data_config/experiment.json` + `Genetic_Algorithm/config.py`; cli flags `--experiment --passes --max-passes --capacity-gib`, fit report `--set k=v`; every cli/archive/bench/fit-report JSON has `provenance` (knobs, resolved hw, sha256 of both files, git). `tests/test_config.py`.*
+- [x] In-bank copy-write time for weight swaps (fallback path): model it with a cited write rate. *(A2-6)* *Done (d267953): `dram.sources.md` §10. SIM-DRAM: one 1 KB row per bank in 176 ns (HBM2 tRCD + 32 WRITEs at tCCD_L 4 ns + tWL + tBURST + tWR + tRP, O'Connor Table 2; 256 bit per WRITE, Micron HBM2E) = 46.5 bit/ns per bank; MAGIC: tile bus 384 bit at 1.2 GHz (ISAAC Table I) = 460.8 bit/ns per bank (crossbar row write 2 × 1.1 ns, FloatPIM, not binding). Banks write in parallel; reload time = link + copies / (banks × rate). No declared value changed (new keys `arrayWrite`).*
+- [x] Re-run archives and the fit report at 8 and 2 GiB; replace the estimates in `paper.md` §7 and the plan page with measured numbers. *(A2-7)*
+- [x] Hand-off to session C: baseline converters express each baseline's own temporal loops in L3; every method uses the same allocator. *(A2-8)* ✅ *(text in Phase P6)*
+- [ ] Independent code review of the diff (rule 5), then merge into `rev1`. *(A2-9, A2-10)*
 
 ## Phase P4 — Collect papers (session B) ✅
 
@@ -296,6 +468,17 @@ Same format as `Baseline-Papers/OptiPIM/`: `<Name>/<paper>.pdf`, `paper_text.txt
 - [ ] First: re-score every baseline result from P5 with the current `cost_model` (per-column compute energies, merge `9e30647`); see the warning at the top.
 
 Every method's mappings are scored by `cost_model.py` under the same weights-in-memory rules. Baselines optimize their own published objective; budgets are equal; reloads are sequential (D14).
+
+**Hand-off from P3b (session A2): passes and the allocator are the same for every method (fairness rule, D20).**
+- Score a method's per-layer mappings with `ga_optimizer.method_archive(spec, genomes)`, where `spec` comes from `fit_report.layer_spec(path, substrate, exp)` (knobs from `data_config/experiment.json`). It adds every pass variant of each mapping (moving L2 factors of N/P/Q, or K/P for GEMM, into L3) and keeps the non-dominated (energy, energy + weight load, PEs, latency) points. Then use `allocator.points_from_archive` → `allocator.plan_model(..., objective, t_mode, max_T)`, the same call `tools/fit_report.py` makes for ours. Baselines use `pipelined=False` (D14).
+- Genomes produced without passes (OptiPIM, ASIC, HEUR imports) can be used as they are: with passes on, the choice lists start with the same triples in the same order (`tests/test_encoding_passes.py::test_method_archive_takes_option_a_genomes`).
+- How each baseline's own temporal loops map onto L3:
+  - **OptiPIM:** its time steps are L0 steps (column-size constraint, Sec. 5.4.3), so they stay in L0. Passes come only from `method_archive` over its L2 factors.
+  - **HEUR:** sequential tiles over output positions become L3. Weight-parallel tiles stay in L2.
+  - **ASIC/CoSA:** outer temporal loops over N/P/Q become L3. Temporal loops over K/C cannot be weight-stationary passes, so they stay spatial, or run as groups if the model does not fit; record this per layer.
+  - **PIM-DL:** output folding lives inside the column (L0). Passes come from `method_archive`.
+  - **Random:** sample from the same 4-tuple space (`with_passes(spec, True)`).
+- The legacy re-weighted objectives (`mapping_framework` ≠ ALL) refuse passes, and P6 deletes them.
 
 | Baseline | How | It optimizes | File |
 |---|---|---|---|

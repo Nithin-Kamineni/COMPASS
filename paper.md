@@ -11,8 +11,9 @@ Sources:
   (branch `rev1-A`), current fit report `GA-Mapping/results_rev1/fit_report_v2.md`.
 - Hardware values and citations: `GA-Mapping/data_config/dram.sources.md`.
 
-**Decision (2026-12-07): option B, weight-stationary passes, is adopted.** All numbers below that
-mention option B are estimates from today's mappings until B is implemented and re-run.
+**Decision (2026-12-07): option B, weight-stationary passes, is adopted.** Implemented in Phase P3b
+(branch `rev1-A2`). The §7 table is now measured (2026-12-08). Other option-B numbers in §3, §8 and §9 are the
+estimates written before the implementation unless marked "measured".
 
 ---
 
@@ -147,29 +148,52 @@ The real models show the same pattern.
 - **Fixed passes (Neural Cache):** rows are reused across passes, but the number of passes follows from the hardware and the layer size. It is not optimised and not traded against the other layers, so latency is spent where it buys nothing.
 - **Ours:** T is a decision variable per layer. The GA gives each layer mappings with different T, and the knapsack decides for the whole model which layers take passes. Latency is spent only where it frees the most crossbars.
 
-**Real numbers (estimate, 8 GiB).** The searched T is never slower than a fixed T and up to 18%
-faster, at the same energy: ResNet152 on SIM-DRAM goes from 1.33× to 1.09× option A's latency, and
-BERT on MAGIC from 2.07× to 1.69×.
+**Measured (2026-12-08, 8 GiB).** Source: `GA-Mapping/results_rev1/p3b_tables.md`. Archives
+`results_rev1/archives_p3b_ga1024` (GA population 1024, 200 generations, 2 runs per budget, passes
+on). A = the same cost model with passes off (layer groups, pipelined reload, now including the
+cited time to write the weight copies into the arrays). B = the allocator default: least model
+latency within 0.1% of the minimum energy (D21). Fixed T = the smallest uniform T that fits. All
+8 models fit at 8 GiB and at 2 GiB under B (A: 3 of 8 at 8 GiB, 2 of 8 at 2 GiB; VGG16 and U-Net
+cannot run at 2 GiB under A). Every model's energy under B is within 0.1% of its per-layer optimum.
 
-| Model | Substrate | Energy B/A | Latency B/A, fixed T → searched T | EDP B/A, fixed T → searched T |
-|---|---|---|---|---|
-| AlexNet, MobileNetV2, EfficientNet-B0 | both | 1.00 | 1.00 → 1.00 (T = 1) | 1.00 → 1.00 |
-| ResNet50 | SIM-DRAM | 0.79 | 1.05 (T = 4) → 0.98 | 0.84 → 0.77 |
-| ResNet50 | MAGIC | 0.74 | 1.26 (T = 4) → 1.12 | 0.93 → 0.83 |
-| U-Net | SIM-DRAM | 0.87 | 1.01 (T = 7) → 0.99 | 0.88 → 0.86 |
-| U-Net | MAGIC | 0.83 | 1.01 (T = 7) → 0.87 | 0.84 → 0.73 |
-| VGG16 | SIM-DRAM | 0.87 | 1.01 (T = 8) → 1.00 | 0.88 → 0.87 |
-| VGG16 | MAGIC | 0.83 | 0.84 (T = 8) → 0.83 | 0.70 → 0.69 |
-| BERT-base | SIM-DRAM | 0.76 | 1.57 (T = 8) → 1.33 | 1.20 → 1.02 |
-| BERT-base | MAGIC | 0.71 | 2.07 (T = 8) → 1.69 | 1.47 → 1.20 |
-| ResNet152 | SIM-DRAM | 0.80 | 1.33 (T = 7) → 1.09 | 1.07 → 0.87 |
-| ResNet152 | MAGIC | 0.75 | 2.09 (T = 7) → 1.79 | 1.57 → 1.35 |
+| Model | Substrate | Energy B/A | Latency B/A, fixed T → searched T | EDP B/A, fixed T → searched T | Layers with T > 1, max T |
+|---|---|---|---|---|---|
+| AlexNet | MAGIC / SIM-DRAM | 1.000 / 1.001 | 1.00 / 0.99 (T = 1) | 1.00 / 0.99 | 0/8 |
+| MobileNetV2 | MAGIC / SIM-DRAM | 1.001 / 1.001 | 0.88 / 0.89 → 0.88 / 0.90 (T = 1) | 0.89 / 0.90 | 0–1/53, max 2 |
+| EfficientNet-B0 | MAGIC / SIM-DRAM | 1.001 / 1.001 | 0.96 / 0.92 → 0.96 / 0.94 (T = 1) | 0.96 / 0.94 | 0–1/50, max 2 |
+| ResNet50 | SIM-DRAM | 0.793 | 0.98 (T = 4) → 0.97 | 0.80 → 0.77 | 47/54, max 7 |
+| ResNet50 | MAGIC | 0.742 | 1.38 (T = 4) → 1.11 | 1.02 → 0.82 | 45/54, max 7 |
+| U-Net | SIM-DRAM | 0.870 | 2.02 (T = 49) → 0.98 | 1.76 → 0.86 | 21/23, max 56 |
+| U-Net | MAGIC | 0.832 | 0.99 (T = 7) → 0.87 | 0.82 → 0.72 | 21/23, max 8 |
+| VGG16 | SIM-DRAM | 0.871 | 1.14 (T = 49) → 1.00 | 1.04 → 0.87 | 13/16, max 112 |
+| VGG16 | MAGIC | 0.835 | 0.80 (T = 8) → 0.79 | 0.67 → 0.66 | 13/16, max 8 |
+| ResNet152 | SIM-DRAM | 0.803 | 1.32 (T = 7) → 1.00 | 1.06 → 0.80 | 155/156, max 14 |
+| ResNet152 | MAGIC | 0.753 | 2.08 (T = 7) → 1.72 | 1.56 → 1.30 | 155/156, max 8 |
+| BERT-base | SIM-DRAM / MAGIC | 0.757 / 0.700 | pending (see below) | pending | 96/97 |
 
-Method: every layer keeps today's energy-best mapping (so energy is the same for both B columns);
-T divides the layer's L2 factors of N, P, Q; fixed T = smallest uniform T that fits 8 GiB (a layer
-whose factors do not allow it uses the largest value below); searched T = exact knapsack minimising
-latency within the chip. A = current fit report (layer groups with pipelined reload). Today, 3 of 8
-models fit 8 GiB; with B all 8 fit, and the 5 that reload today save 13–29% energy.
+Weight-reload writes into ReRAM drop from 5.6–21.7 GB per inference (A) to 0. At 2 GiB, B
+needs larger T and pays latency on the deep models (searched T vs A: ResNet50 1.39× SIM-DRAM,
+2.21× MAGIC; ResNet152 4.17× and 5.19×); AlexNet, which reloads at 2 GiB under A, saves 23–28%
+energy.
+
+**Where the measurements differ from the estimates.**
+- Energy B/A matches the estimate within 0.01 on every model (estimate 0.71–0.87, measured
+  0.700–0.871).
+- The searched T is faster than the estimate on SIM-DRAM (ResNet152 1.00× vs 1.09× estimated,
+  ResNet50 0.97× vs 0.98×) and about the same on MAGIC (ResNet152 1.72× vs 1.79×, ResNet50 1.11×
+  vs 1.12×). The GA now offers mappings with other T, not only divisions of today's mapping.
+- The fixed-T column is worse than estimated on SIM-DRAM for U-Net (2.02×, T = 49) and VGG16
+  (1.14×), because the smallest uniform T that fits is larger with the measured archives.
+- AlexNet, MobileNetV2 and EfficientNet-B0 get up to 12% *faster* under B at equal energy: the new archives keep
+  latency as an axis, so the allocator picks the fastest of equal-energy mappings (A's archives
+  kept only energy and crossbars).
+- BERT: under the strict energy-first rule the attention GEMMs take T up to 128 (their
+  stationary activation is stored T times fewer, so energy drops 0.1%), and latency is 6.31×
+  (MAGIC) / 5.56× (SIM-DRAM) A's; a fixed T gives 2.02× / 1.63×. The 0.1% tolerance (D21) was
+  adopted for this; the BERT run under it did not finish within the time limit and is pending
+  (a 100-second test solve gave about 1.8× on MAGIC).
+- The searched T is never slower than the fixed T except on MobileNetV2 and EfficientNet-B0 on
+  SIM-DRAM (0.90 vs 0.89, 0.94 vs 0.92), where the fixed-T choice uses more than 0.1% extra energy.
 
 ## 8. ReRAM (MAGIC) wear and endurance
 
