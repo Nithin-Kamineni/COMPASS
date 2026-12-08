@@ -273,3 +273,21 @@ def test_tricim_plan_uses_only_T1_points_and_is_seeded():
     small = SimpleNamespace(max_pe=20, pes_per_bank=8, num_channels=1, ch_bw=1.0, array_write_bw_per_bank=1.0)
     r2 = tricim_alloc.plan([[_pt(12, 1.0)], [_pt(12, 1.0)]], [1.0, 1.0], small, seed=0)
     assert r2["mode"] == "layer-stationary" and r2["energy"] == 2 * (1.0 + 10.0)
+
+
+def test_tricim_template_weights_once_then_duplicate_q_then_p():
+    """CiMLoop template (spatial_map_all_weights_Q): reduction in the column, [M, C] in the columns,
+    every weight on exactly one PE at min_pe, spare tiles duplicate Q first, then P; the rest of the
+    output positions run over time (L3), so energy does not depend on the tiles."""
+    from Genetic_Algorithm.ga_optimizer import with_passes
+    s = with_passes(lb.spec_for(CONV, "majority", EXP), True)
+    c = tricim_alloc.TemplateCost(s)
+    tri = decode_genome(s, c.genome(c.min_pe))[0]
+    assert [t[2] for t in tri][:4] == [1, 1, 1, 1]                 # one output (N,K,P,Q) per column
+    assert evaluate_full(s, c.genome(c.min_pe)).counts.bits_filt == evaluate_full(s, c.genome(c.min_pe)).counts.unique_filt_bits
+    assert tri[2][3] * tri[3][3] == 28 * 28                         # all output positions over time
+    t4 = decode_genome(s, c.genome(4 * c.min_pe))[0]
+    assert t4[3][0] == 4 and t4[2][0] == 1                          # Q duplicated before P
+    assert c.genome(c.min_pe - 1) is None
+    assert c.at(c.min_pe).energy == pytest.approx(c.at(1 << 20).energy)
+    assert c.at(1 << 20).latency < c.at(c.min_pe).latency

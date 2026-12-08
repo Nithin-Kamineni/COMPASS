@@ -78,8 +78,6 @@ def record(spec, g, **extra):
 def out_path(method, sub, key, seed=None, gib=None):
     if method == "pimdl":
         return os.path.join(OUT, "pimdl", sc.archive_name(key, sub))
-    if method == "tricim":
-        return os.path.join(OUT, "tricim", f"s{seed}", sc.archive_name(key, sub))
     return os.path.join(OUT, method, f"s{seed}", f"{gib:g}GiB", sc.archive_name(key, sub))
 
 
@@ -90,9 +88,6 @@ def all_jobs(method, exp, models=None):
     shapes = fr.unique_shapes(models)
     if method == "pimdl":
         return [(method, k, p, s, None, None) for k, p in sorted(shapes.items()) for s in fr.SUBSTRATES]
-    if method == "tricim":       # per-layer mapper only; the allocator runs in tools/c3_report.py
-        return [(method, k, p, s, None, seed) for seed in TRICIM_SEEDS for k, p in sorted(shapes.items())
-                for s in fr.SUBSTRATES]
     jobs = []
     for seed in SEEDS:
         for k, p in sorted(pilot.items()):
@@ -129,14 +124,6 @@ def run_job(job, exp=None, ours=OURS):
         spec = spec_for(path, sub, exp)
         cands = [record(spec, g, label=lab) for lab, g in pimdl.candidates(spec)]
         return _write(fn, dict(base, candidates=cands, settings=pimdl.SETTINGS, seconds=time.time() - t0,
-                               provenance=cfg.provenance(dict(exp, passes=False), spec.hw)))
-    if method == "tricim":
-        from Genetic_Algorithm.baselines import tricim_alloc
-        spec = spec_for(path, sub, exp, cfg.load_experiment()["capacity_GiB"][0])
-        pts = tricim_alloc.layer_points(spec, seed, int(exp["budget_steps"]))
-        return _write(fn, dict(base, seed=seed, points=[dict(pe_limit=a, evals=b, genome=g, point=p)
-                                                         for a, b, g, p in pts],
-                               settings=tricim_alloc.SETTINGS, seconds=time.time() - t0,
                                provenance=cfg.provenance(dict(exp, passes=False), spec.hw)))
     mod = sc.load_method(method)
     spec = replace(spec_for(path, sub, exp, gib), objective=mod.OBJECTIVE)

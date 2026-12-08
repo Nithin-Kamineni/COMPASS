@@ -64,10 +64,7 @@ def random_if(spec: ProblemSpec, rng: random.Random) -> List[int]:
     return [rng.randrange(len(opts)) for opts in spec.triple_choices]
 
 
-def search(spec: ProblemSpec, fit, rng: random.Random, victory: int = VICTORY_CONDITION,
-           one_thread: bool = False) -> List[List[int]]:
-    """``victory`` and ``one_thread`` let a caller use another tool's Timeloop settings (TriCIM's
-    mapper.yaml: victory_condition 100, one search of search_size mappings)."""
+def search(spec: ProblemSpec, fit, rng: random.Random) -> List[List[int]]:
     best_all, best_all_f = None, PENALTY_FIT
     while True:
         evals0 = fit.evals
@@ -98,12 +95,12 @@ def search(spec: ProblemSpec, fit, rng: random.Random, victory: int = VICTORY_CO
                     best, best_f, since_best = g, f, 0
                 else:
                     since_best += 1
-                    if since_best >= victory:
+                    if since_best >= VICTORY_CONDITION:
                         done = True
                         break
         if best is not None and best_f < best_all_f:
             best_all, best_all_f = best, best_f
-        if fit.evals == evals0 or one_thread:  # nothing new (space exhausted), or one search only
+        if fit.evals == evals0:                # the thread found nothing new: space exhausted
             break
     return [best_all] if best_all is not None else []
 

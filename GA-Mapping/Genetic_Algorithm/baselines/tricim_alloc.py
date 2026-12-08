@@ -4,15 +4,30 @@ Framework for Optimizing Model, Layer, and Tile-Stationary Dataflows in CIM Acce
 27354ee). Only the allocator differs from ours: the per-layer mappings are **our** archive points,
 restricted to T = 1 (TriCIM has no weight-stationary passes, D27).
 
-**Per-layer mappings (since 2026-12-08, user decision): TriCIM's own mapper.** TriCIM maps every
-layer with CiMLoop/Timeloop at the tile count the allocator gives it (code ``parallel_executor.py``,
-``N_TILE = tiles_l``; ``mapper.yaml``: random_pruned, victory_condition 100, search_size 10000).
-``layer_points`` runs our Timeloop mapper (``timeloop_mapper.py``: random_pruned on our genome, no
-passes) with those settings, one search per PE limit chip >> k (k < budget_steps, as our archives),
-objective energy (D23; TriCIM's mapper.yaml optimizes delay). The mapper at x PEs = the best of the
-searches at limits <= x (a power-of-two grid; TriCIM's own code snaps group allocations to powers of
-two or divisors). The earlier variant fed TriCIM our GA's mappings, i.e. our search (kept only as a
-check row, "TriCIM on our mappings").
+**Per-layer mappings (since 2026-12-08, user decision): TriCIM's own CiMLoop mapping template, not
+our mapping space or search.** TriCIM maps each layer with CiMLoop at the tile count the allocator
+gives it (code ``parallel_executor.py``: ``N_TILE = tiles_l``). Its architecture files fix the
+mapping almost completely (``models/include/defines.yaml`` ``spatial_map_all_weights_Q``, used by
+``arch/2_tile/isaac.yaml``): spatial levels are filled in the order bits, [R, S], [M, C], then output
+columns Q, then P, then N ("done mapping weights, let's parallelize output values"); the eDRAM
+level's temporal loops are Q, P with C = M = 1 (weight-stationary: every weight is mapped
+spatially, inputs stream over the output positions). On our chip (``TemplateCost``):
+  * inside a column (L0, the rows a crossbar row-block holds): the reduction R, then S, then C
+    (prime factors, smallest first) while the column fits the row budget; one output position
+    and one output channel per column (crossbar: a column = a filter, a row = a reduction element);
+  * columns of a PE (L1, at most 256): the largest product of the remaining [R, S], then of
+    [M (= K), C] (Timeloop's maximize_dims);
+  * PEs (L2): all remaining R, S, K, C (every weight mapped once: TriCIM's min tiles, Eq. 3); then,
+    with the tiles the allocator grants, duplication over Q, then P, then N (largest divisor that
+    fits the remaining tiles, in that order);
+  * the output positions left over run over time (Q, P, N temporal at the eDRAM, weights stay):
+    our L3 factor of those dimensions, i.e. weight-stationary streaming, which is TriCIM's
+    dataflow (its title's "model / layer / tile-stationary"), not our searched passes.
+  GEMM: reduction Q in the column, output features R in the columns, then P, N duplicated / over time.
+  Loop-order genes: fixed (CiMLoop's permutation is fixed; with one output position per column
+  they do not change the cost). No mapping search: the template is deterministic at each tile count.
+The variant on our GA's mappings (with passes removed) is kept as a check row ("TriCIM (our
+mappings)", ``LayerCost``).
 
 TriCIM as published, and how each step maps onto our chip (PE = TriCIM tile; a layer's cost at x
 PEs = its best archive point with at most x PEs, as TriCIM's per-layer mapper at N_TILE = x):
@@ -47,6 +62,7 @@ PEs = its best archive point with at most x PEs, as TriCIM's per-layer mapper at
 from __future__ import annotations
 
 import bisect
+import itertools
 import math
 import random
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -285,41 +301,134 @@ def _layer_stationary(costs, macs, cap, hw, rng):
                 groupings_capped=len(gs) >= DFS_LIMIT)
 
 
-MAPPER_VICTORY = 100       # TriCIM mapper.yaml victory_condition
-MAPPER_SEARCH_SIZE = 10000  # TriCIM mapper.yaml search_size (one search per PE limit)
-SETTINGS["mapper"] = (f"Timeloop random_pruned (timeloop_mapper.py), victory {MAPPER_VICTORY}, search size "
-                      f"{MAPPER_SEARCH_SIZE}, one search per PE limit chip >> k, objective energy")
+SETTINGS["mapper"] = ("CiMLoop template (spatial_map_all_weights_Q): L0 R,S,C; L1 max [R,S] then [M,C]; "
+                      "L2 all weights, then duplicate Q, P, N; leftover Q, P, N over time (weight-stationary)")
 
 
-def layer_points(spec, seed: int, steps: int):
-    """TriCIM's per-layer mapper (see the module docstring): [(pe limit, evals, genome, archive_point)]
-    for the PE limits spec.hw.max_pe >> k, k < ``steps``; ``spec`` without passes."""
-    from dataclasses import replace
-    from . import search_common as sc
-    from . import timeloop_mapper as tl
-    from ..ga_optimizer import archive_point, evaluate_full
-    out = []
-    for k in range(steps):
-        sk = replace(spec, pe_budget=max(1, spec.hw.max_pe >> k), objective="energy")
-        fit = sc.BudgetFitness(sk, MAPPER_SEARCH_SIZE, graded=False)
-        try:
-            tl.search(sk, fit, random.Random(sc.method_seed(seed, k)), victory=MAPPER_VICTORY, one_thread=True)
-        except sc.Exhausted:
-            pass
-        if not fit.cache:
+def _divisors(n):
+    return [d for d in range(1, n + 1) if n % d == 0]
+
+
+def _largest_divisor_le(n, room):
+    return max(d for d in _divisors(n) if d <= max(1, room))
+
+
+def _best_product(rems, room):
+    """Factors (one divisor per entry of ``rems``) with the largest product <= room (ties: earlier
+    entries larger): Timeloop's maximize_dims over a group of dimensions."""
+    best, key = None, None
+    for combo in itertools.product(*[_divisors(r) for r in rems]):
+        p = math.prod(combo)
+        if p > room:
             continue
-        g, f = min(fit.cache.items(), key=lambda kv: kv[1])
-        ev = evaluate_full(spec, g)
-        if ev.feasible and ev.counts.n_pe <= sk.pe_budget:
-            out.append((sk.pe_budget, fit.evals, list(g), list(archive_point(ev))))
-    return out
+        k = (p, combo)
+        if key is None or k > key:
+            best, key = combo, k
+    return list(best)
 
 
-def plan(layers: Sequence[Sequence], macs: Sequence[float], hw, seed: int = 0) -> Dict:
-    """TriCIM's plan for a model: ``layers[l]`` = allocator Points of layer l (our archive), ``macs``
-    = MACs per layer, ``hw`` = the chip. Only T = 1 points are used."""
+class TemplateCost:
+    """TriCIM's mapping of one layer at x tiles (PEs), from the CiMLoop template (module docstring).
+    ``spec`` must allow passes (L3) so the temporal output loops can be expressed."""
+
+    def __init__(self, spec):
+        from ..ga_optimizer import archive_point, evaluate_full, spec_counts
+        self.spec = spec
+        self._ap, self._ev = archive_point, evaluate_full
+        n = len(spec.problem)
+        conv = spec.kernel == "conv2d"
+        b = list(spec.problem)
+        if conv:
+            N, K, P, Q, C, R, S = range(7)
+            red, out_ch, rs, temporal = (R, S, C), K, (R, S), (Q, P, N)
+        else:
+            N, K1, P, Q, R = range(5)
+            red, out_ch, rs, temporal = (Q,), R, (), (P, N, K1)
+        self.temporal = temporal
+        l0 = [1] * n
+        for d in red:                                     # column: reduction, while the rows fit
+            for p in sorted(_prime_factors(b[d])):
+                trial = list(l0)
+                trial[d] *= p
+                g = [spec.triple_index[i][self._tuple(i, 1, b[i] // trial[i], trial[i], 1)] for i in range(n)] + [0] * spec.n_order_genes
+                if spec_counts(spec, g).rows_needed <= spec.hw.num_row:
+                    l0 = trial
+                else:
+                    break
+        rem = [b[i] // l0[i] for i in range(n)]
+        l1 = [1] * n
+        room = spec.hw.num_col
+        for group in ([d for d in rs], [out_ch] + ([C] if conv else [Q])):
+            if not group:
+                continue
+            f = _best_product([rem[d] for d in group], room)
+            for d, x in zip(group, f):
+                l1[d] *= x
+                rem[d] //= x
+                room //= x
+        l2 = [1] * n
+        for d in set(red) | {out_ch}:                     # every weight mapped once
+            l2[d] = rem[d]
+            rem[d] = 1
+        self.l0, self.l1, self.base_l2, self.rem = l0, l1, l2, rem
+        self.min_pe = math.prod(l2)
+        self._memo = {}
+
+    def _tuple(self, i, l2, l1, l0, l3):
+        return (l2, l1, l0, l3) if len(self.spec.triple_choices[i][0]) == 4 else (l2, l1, l0)
+
+    def genome(self, x: int):
+        """The template's genome at x tiles (None if the weights alone need more)."""
+        if x < self.min_pe:
+            return None
+        l2 = list(self.base_l2)
+        room = x // self.min_pe
+        dup = {}
+        for d in self.temporal:                           # duplicate Q, then P, then N
+            f = _largest_divisor_le(self.rem[d], room)
+            dup[d] = f
+            room //= f
+        g = []
+        for i in range(len(self.spec.problem)):
+            a2 = l2[i] * dup.get(i, 1)
+            l3 = self.rem[i] // dup.get(i, 1) if i in dup else 1
+            if l3 > 1 and len(self.spec.triple_choices[i][0]) != 4:
+                a2, l3 = a2 * l3, 1                          # not a pass dimension (GEMM N): spatial
+            g.append(self.spec.triple_index[i][self._tuple(i, a2, self.l1[i], self.l0[i], l3)])
+        return g + [0] * self.spec.n_order_genes
+
+    def at(self, x: int):
+        from .. import allocator as al
+        g = self.genome(x)
+        if g is None:
+            return None
+        k = tuple(g)
+        if k not in self._memo:
+            ev = self._ev(self.spec, g)
+            if not ev.feasible:
+                self._memo[k] = None
+            else:
+                self._memo[k] = al.points_from_archive({k: self._ap(ev)})[0]
+        return self._memo[k]
+
+
+def _prime_factors(n):
+    from ..ga_optimizer import prime_factors
+    return prime_factors(n) if n > 1 else []
+
+
+def plan(layers: Sequence, macs: Sequence[float], hw, seed: int = 0) -> Dict:
+    """TriCIM's plan for a model on chip ``hw``; ``macs`` = MACs per layer. ``layers[l]`` is either a
+    ``TemplateCost`` (TriCIM's own mapping at each tile count) or a list of allocator Points (check
+    row: our archive's T = 1 mappings; only T = 1 points are used)."""
     rng = random.Random(seed)
     cap = hw.max_pe
+    if all(hasattr(c, "at") for c in layers):
+        if any(c.min_pe > cap or c.at(c.min_pe) is None for c in layers):
+            return dict(fits=False, error="a layer's weights do not fit the chip (tile-stationary region)")
+        if sum(c.min_pe for c in layers) <= cap:
+            return _model_stationary(list(layers), macs, cap, rng)
+        return _layer_stationary(list(layers), macs, cap, hw, rng)
     pts1 = [[p for p in ps if p.passes == 1] for ps in layers]
     if any(not ps for ps in pts1):
         return dict(fits=False, error="a layer has no T = 1 point")

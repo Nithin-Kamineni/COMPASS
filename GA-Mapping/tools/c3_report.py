@@ -12,8 +12,8 @@ Per model (every non-BERT model, seed 0), as published:
   * CIMWise: own mapping per layer, its weights loaded before every layer, every inference
     (``compare_baselines.layer_cost``); sum over layers.
   * PIM-DL: its DP over its candidates (``pimdl.plan``): static (resident) or hybrid groups.
-  * TriCIM: its own per-layer mapper (Timeloop settings of its code, ``tricim_alloc.layer_points``, seed 0;
-    seeds 1, 2 as a spread) + its allocator (``tricim_alloc.plan``). Check row "TriCIM (our mappings)":
+  * TriCIM: its own per-layer mapping (CiMLoop template of its code, ``tricim_alloc.TemplateCost``) + its
+    allocator (``tricim_alloc.plan``; Bayesian-optimization seed 0, seeds 1, 2 as a spread). Check row "TriCIM (our mappings)":
     the same allocator on the T = 1 forms of our archive mappings (``t1_points``).
   * Ours: ``results_rev1/p3b_ga1024/B_<model>.json`` (the default fit report).
 """
@@ -44,11 +44,11 @@ OBJECTIVE = {"CIMWise": "energy (+ weight load)", "PIM-DL": "energy (+ load when
 METHODS = ("CIMWise", "PIM-DL", "TriCIM", "TriCIM (our mappings)")
 
 
-def tricim_points(key, sub, seed):
-    d = load(lb.out_path("tricim", sub, key, seed))
-    if d is None:
-        return None
-    return al.points_from_archive({tuple(x["genome"]): tuple(x["point"]) for x in d["points"]})
+def tricim_costs(path, sub, exp):
+    """TriCIM's own per-layer mapping (CiMLoop template) on the 8 GiB chip's hardware values; the
+    allocator applies the capacity. The template needs L3 (temporal output loops)."""
+    from Genetic_Algorithm.ga_optimizer import with_passes
+    return tricim_alloc.TemplateCost(with_passes(fr.layer_spec(path, sub, dict(exp, passes=False)), True))
 log = fr.log
 
 
@@ -148,12 +148,11 @@ def main():
                 if (m, s) not in t1:
                     t1[(m, s)] = [t1_points(ours_arc, k, f, s, exp) for k, f in zip(keys, files)]
                 row["TriCIM (our mappings)"] = tricim_alloc.plan(t1[(m, s)], [macs_of(sp) for sp in specs], hw)
-                for seed in lb.TRICIM_SEEDS:
-                    tp = [tricim_points(k, s, seed) for k in keys]
-                    if all(x is not None for x in tp):
-                        r = (tricim_alloc.plan(tp, [macs_of(sp) for sp in specs], hw, seed=seed)
-                             if all(tp) else dict(fits=False, error="a layer has no valid mapping"))
-                        row["TriCIM" if seed == 0 else f"TriCIM s{seed}"] = r
+                if (m, s, "tpl") not in t1:
+                    t1[(m, s, "tpl")] = [tricim_costs(f, s, exp) for f in files]
+                for seed in lb.TRICIM_SEEDS:      # seeds of its Bayesian optimization
+                    r = tricim_alloc.plan(t1[(m, s, "tpl")], [macs_of(sp) for sp in specs], hw, seed=seed)
+                    row["TriCIM" if seed == 0 else f"TriCIM s{seed}"] = r
                 models.append(row)
                 for meth in METHODS:
                     b = row.get(meth)
@@ -186,8 +185,9 @@ def write(exp, rows, models, beats):
                  f"{min(e):.3f} | {st.median(l):.3f} | {max(l):.3f} | {min(l):.3f} |")
     L.append("\n## Per model, as published\n")
     L.append("CIMWise: own mapping per layer, weights loaded before every layer, every inference. PIM-DL: its DP "
-             "(static = resident; hybrid = groups reloaded every inference). TriCIM: its own per-layer mapper (Timeloop, "
-             "victory 100, search size 10000, seed 0; the energy cell shows the range over seeds 0-2) + its allocator "
+             "(static = resident; hybrid = groups reloaded every inference). TriCIM: its own per-layer mapping (CiMLoop "
+             "template: weights mapped once, duplicated over Q, P, N with spare tiles, output positions over time; "
+             "BO seed 0, the energy cell shows the range over seeds 0-2) + its allocator "
              "(model-stationary = resident; layer-stationary = groups with overlapped reload, Eq. 8). TriCIM (our "
              "mappings): the same allocator on our GA's mappings with passes removed (check row). "
              "Ours: whole model resident, passes, allocator (`p3b_ga1024`).\n")

@@ -1,6 +1,6 @@
 # Session C3 baselines vs ours (P6c, gate D26)
 
-Git `259714a48f`, dram.json sha256 `b2c7a84459f0`. Ratio = baseline / ours (> 1: ours better). Baselines as published (D27): no passes, no allocator of ours. BERT left out for now. Ours optimizes energy (allocator: least latency within 0.1% of the least energy, D21).
+Git `659f4442a8`, dram.json sha256 `b2c7a84459f0`. Ratio = baseline / ours (> 1: ours better). Baselines as published (D27): no passes, no allocator of ours. BERT left out for now. Ours optimizes energy (allocator: least latency within 0.1% of the least energy, D21).
 
 ## Per layer (pilot): search quality, energy per inference and that mapping's latency
 
@@ -55,7 +55,7 @@ CIMWise: 5 seeds at the equal budget (D22), median / worst / best; it minimizes 
 
 ## Per model, as published
 
-CIMWise: own mapping per layer, weights loaded before every layer, every inference. PIM-DL: its DP (static = resident; hybrid = groups reloaded every inference). TriCIM: its own per-layer mapper (Timeloop, victory 100, search size 10000, seed 0; the energy cell shows the range over seeds 0-2) + its allocator (model-stationary = resident; layer-stationary = groups with overlapped reload, Eq. 8). TriCIM (our mappings): the same allocator on our GA's mappings with passes removed (check row). Ours: whole model resident, passes, allocator (`p3b_ga1024`).
+CIMWise: own mapping per layer, weights loaded before every layer, every inference. PIM-DL: its DP (static = resident; hybrid = groups reloaded every inference). TriCIM: its own per-layer mapping (CiMLoop template: weights mapped once, duplicated over Q, P, N with spare tiles, output positions over time; BO seed 0, the energy cell shows the range over seeds 0-2) + its allocator (model-stationary = resident; layer-stationary = groups with overlapped reload, Eq. 8). TriCIM (our mappings): the same allocator on our GA's mappings with passes removed (check row). Ours: whole model resident, passes, allocator (`p3b_ga1024`).
 
 
 ### CIMWise
@@ -80,10 +80,10 @@ CIMWise: own mapping per layer, weights loaded before every layer, every inferen
 
 | Model | Substrate | Objective | 8 GiB: energy | 8 GiB: latency | 8 GiB: mode | 2 GiB: energy | 2 GiB: latency | 2 GiB: mode |
 |---|---|---|---|---|---|---|---|---|
-| resnet50 | MAGIC | energy | 1.44 (1.42-1.44) | 1.47 | layer-stationary | 1.47 (1.43-1.47) | 0.51 | layer-stationary |
-| resnet50 | SIM-DRAM | energy | 1.31 (1.31-1.32) | 1.06 | layer-stationary | 1.31 (1.31-1.32) | 0.74 | layer-stationary |
-| efficientnet_b0 | MAGIC | energy | 1.00 (1.00-1.00) | 1.02 | model-stationary | 1.01 (1.00-1.03) | 1.04 | model-stationary |
-| efficientnet_b0 | SIM-DRAM | energy | 1.04 (1.04-1.04) | 1.12 | model-stationary | 1.04 (1.04-1.04) | 1.14 | model-stationary |
+| resnet50 | MAGIC | energy | 1.17 (1.17-1.17) | 1.11 | model-stationary | 1.17 (1.17-1.17) | 1.81 | model-stationary |
+| resnet50 | SIM-DRAM | energy | 1.23 (1.23-1.23) | 1.23 | model-stationary | 1.23 (1.23-1.23) | 2.23 | model-stationary |
+| efficientnet_b0 | MAGIC | energy | 1.20 (1.20-1.20) | 0.65 | model-stationary | 1.20 (1.20-1.20) | 1.77 | model-stationary |
+| efficientnet_b0 | SIM-DRAM | energy | 1.24 (1.24-1.24) | 0.82 | model-stationary | 1.24 (1.24-1.24) | 2.06 | model-stationary |
 
 ### TriCIM (our mappings)
 
@@ -115,16 +115,15 @@ CIMWise: own mapping per layer, weights loaded before every layer, every inferen
 | PIM-DL | layerinfo.unet.l14.conv14.linalg.mlir | SIM-DRAM | 0 | layer latency | 1.0616 | 0.9942 |
 | CIMWise | MODEL resnet50 2 GiB | MAGIC | 0 | model latency | 1.3472 | 0.5819 |
 | PIM-DL | MODEL resnet50 2 GiB | MAGIC | 0 | model latency | 1.4649 | 0.6566 |
-| TriCIM | MODEL resnet50 2 GiB | MAGIC | 0 | model latency | 1.4725 | 0.5125 |
 | TriCIM (our mappings) | MODEL resnet50 2 GiB | MAGIC | 0 | model latency | 1.3570 | 0.4817 |
 | CIMWise | MODEL resnet50 2 GiB | SIM-DRAM | 0 | model latency | 1.3132 | 0.8304 |
 | PIM-DL | MODEL resnet50 2 GiB | SIM-DRAM | 0 | model latency | 1.3484 | 0.7470 |
-| TriCIM | MODEL resnet50 2 GiB | SIM-DRAM | 0 | model latency | 1.3092 | 0.7358 |
 | TriCIM (our mappings) | MODEL resnet50 2 GiB | SIM-DRAM | 0 | model latency | 1.2722 | 0.7245 |
 | PIM-DL | MODEL efficientnet_b0 8 GiB | MAGIC | 0 | model latency | 1.1852 | 0.7244 |
-| TriCIM | MODEL efficientnet_b0 8 GiB | MAGIC | 0 | model energy | 0.9993 | 1.0168 |
+| TriCIM | MODEL efficientnet_b0 8 GiB | MAGIC | 0 | model latency | 1.2012 | 0.6550 |
 | TriCIM (our mappings) | MODEL efficientnet_b0 8 GiB | MAGIC | 0 | model energy | 0.9993 | 1.0168 |
 | TriCIM (our mappings) | MODEL efficientnet_b0 2 GiB | MAGIC | 0 | model energy | 0.9996 | 1.0377 |
 | PIM-DL | MODEL efficientnet_b0 8 GiB | SIM-DRAM | 0 | model latency | 1.3106 | 0.9613 |
+| TriCIM | MODEL efficientnet_b0 8 GiB | SIM-DRAM | 0 | model latency | 1.2418 | 0.8163 |
 | TriCIM (our mappings) | MODEL efficientnet_b0 8 GiB | SIM-DRAM | 0 | model energy | 0.9992 | 1.0289 |
 | TriCIM (our mappings) | MODEL efficientnet_b0 2 GiB | SIM-DRAM | 0 | model energy | 0.9994 | 1.0385 |
