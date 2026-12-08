@@ -109,19 +109,21 @@ def _random_dag(seed, n_in=3, n_gates=9):
     return net
 
 
-@pytest.mark.parametrize("seed", range(12))
+@pytest.mark.parametrize("seed", range(40))
 def test_exact_free_moves_sound_on_random_dags(seed):
     """The free-move dominance rule never changes the optimum (brute force)."""
     net = _random_dag(seed)
     bf = exact.brute_force(net)
-    assert exact.optimum(net, free_moves=True)["optimum"] == bf
-    assert exact.optimum(net, free_moves=False)["optimum"] == bf
+    for fm in (True, False):
+        for lz in (True, False):
+            assert exact.optimum(net, free_moves=fm, lazy_inputs=lz)["optimum"] == bf
 
 
 def test_exact_free_moves_agree_on_4bit_adders():
     for name in ("add4_MAJ-NOT", "adder_4bit"):
         net = nl.load(name)
-        assert exact.optimum(net)["optimum"] == exact.optimum(net, free_moves=False)["optimum"]
+        ref = exact.optimum(net, free_moves=False, lazy_inputs=False)["optimum"]
+        assert exact.optimum(net)["optimum"] == ref
 
 
 def test_cone_bound_is_below_full_optimum():

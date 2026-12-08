@@ -66,7 +66,8 @@ class _Graph:
 
 
 def decide(net: Netlist, B: int, output_policy: str = "release", free_moves: bool = True,
-           gates=None, time_limit: float | None = None, state_limit: int | None = None) -> dict:
+           gates=None, time_limit: float | None = None, state_limit: int | None = None,
+           lazy_inputs: bool = True) -> dict:
     """Is there a sequence with peak <= B?  Returns
     {"feasible": True/False/None, "sequence", "states", "seconds"}; None = limit hit."""
     G = _Graph(net, output_policy, gates)
@@ -101,6 +102,44 @@ def decide(net: Netlist, B: int, output_policy: str = "release", free_moves: boo
                 d -= 1
         return d
 
+    # lazy gates (option `lazy`): gates that read only primary inputs. Computing
+    # one frees nothing, so it can be postponed to just before its first reader
+    # without enlarging any live set (it is not live in between, and frees no
+    # operand later); the search therefore computes them only as a block right
+    # before the gate that first needs them.
+    lazy = [lazy_inputs and not G.preds[v] and G.nsucc[v] > 0 for v in range(n)]
+    lazy_mask = sum(1 << v for v in range(n) if lazy[v])
+    need_mask = [G.pred_mask[v] & ~lazy_mask for v in range(n)]
+
+    def take(v, mask, live):
+        """Compute v's missing lazy operands, then v. Returns (mask, live, steps)
+        or None if a step exceeds B (state restored)."""
+        block = [p for p in G.preds[v] if lazy[p] and not (mask >> p) & 1] + [v]
+        done = []
+        for u in block:
+            if live + 1 > B:
+                for w in reversed(done):
+                    undo(w)
+                    seq.pop()
+                return None
+            live, _ = apply(u, live)
+            seq.append(u)
+            mask |= 1 << u
+            done.append(u)
+        return mask, live, done
+
+    def drop(done):
+        for w in reversed(done):
+            undo(w)
+            seq.pop()
+
+    def block_delta(v, mask):
+        d = delta(v)
+        for p in G.preds[v]:
+            if lazy[p] and not (mask >> p) & 1:
+                d += 1 if G.nsucc[p] > 1 else 0   # stays if another reader remains
+        return d
+
     def dfs(mask, live):
         if mask == G.full:
             return True
@@ -115,27 +154,28 @@ def decide(net: Netlist, B: int, output_policy: str = "release", free_moves: boo
         if live + 1 > B:
             dead.add(mask)
             return False
-        ready = [v for v in range(n) if not (mask >> v) & 1 and (G.pred_mask[v] & mask) == G.pred_mask[v]]
+        ready = [v for v in range(n) if not lazy[v] and not (mask >> v) & 1
+                 and (need_mask[v] & mask) == need_mask[v]]
         if free_moves:
             for v in ready:
-                if delta(v) <= 0:
-                    nl, _ = apply(v, live)
-                    seq.append(v)
-                    if dfs(mask | (1 << v), nl):
+                if (G.pred_mask[v] & mask) == G.pred_mask[v] and delta(v) <= 0:
+                    t = take(v, mask, live)
+                    if t is None:
+                        break
+                    if dfs(t[0], t[1]):
                         return True
-                    seq.pop()
-                    undo(v)
+                    drop(t[2])
                     dead.add(mask)
                     return False
         # branch: prefer gates that free the most
-        ready.sort(key=delta)
+        ready.sort(key=lambda v: block_delta(v, mask))
         for v in ready:
-            nl, _ = apply(v, live)
-            seq.append(v)
-            if dfs(mask | (1 << v), nl):
+            t = take(v, mask, live)
+            if t is None:
+                continue
+            if dfs(t[0], t[1]):
                 return True
-            seq.pop()
-            undo(v)
+            drop(t[2])
         dead.add(mask)
         return False
 
@@ -154,7 +194,8 @@ def trivial_lower_bound(net: Netlist, gates=None) -> int:
 
 
 def optimum(net: Netlist, output_policy: str = "release", free_moves: bool = True, gates=None,
-            time_limit: float | None = None, start_bound: int | None = None) -> dict:
+            time_limit: float | None = None, start_bound: int | None = None,
+            lazy_inputs: bool = True) -> dict:
     """Smallest B with a feasible sequence, with the proof of B-1 infeasible.
 
     Returns {"optimum", "lower_bound", "sequence", "steps": [per-B results]}.
@@ -165,7 +206,7 @@ def optimum(net: Netlist, output_policy: str = "release", free_moves: bool = Tru
     steps = []
     while True:
         left = None if time_limit is None else max(0.0, time_limit - (time.time() - t0))
-        r = decide(net, B, output_policy, free_moves, gates, time_limit=left)
+        r = decide(net, B, output_policy, free_moves, gates, time_limit=left, lazy_inputs=lazy_inputs)
         steps.append({"B": B, "feasible": r["feasible"], "states": r["states"],
                       "seconds": round(r["seconds"], 3)})
         if r["feasible"] is None:
