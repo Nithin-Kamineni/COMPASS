@@ -31,6 +31,9 @@ FILES = {"OptiPIM": "Results_rev1/optipim/bank_{s}.jsonl", "ASIC/CoSA": "Results
          "HEUR-1": "Results_rev1/optipim_heur/heuristic_1_{s}.jsonl",
          "HEUR-2": "Results_rev1/optipim_heur/heuristic_2_{s}.jsonl"}
 OURS = "results_rev1/p3b_ga1024/B_{m}.json"
+# what each imported baseline optimizes (D23: none of them has an energy mechanism)
+OBJECTIVE = {"OptiPIM": "latency (ILP over cycle terms)", "ASIC/CoSA": "utilization + traffic (CoSA)",
+             "HEUR-1": "none (fixed rule)", "HEUR-2": "none (fixed rule)"}
 
 
 def layer_cost(r, sub, gib):
@@ -69,8 +72,8 @@ def main():
     out = []
     for name, pat in FILES.items():
         print(f"\n## {name}\n")
-        print("| Model | Substrate | Layers | " + " | ".join(f"{g:g} GiB: energy ratio | {g:g} GiB: latency ratio" for g in caps) + " |")
-        print("|---|---|---|" + "---|---|" * len(caps))
+        print("| Model | Substrate | Objective | Layers | " + " | ".join(f"{g:g} GiB: energy ratio | {g:g} GiB: latency ratio" for g in caps) + " |")
+        print("|---|---|---|---|" + "---|---|" * len(caps))
         for sub in fr.SUBSTRATES:
             rows = {}
             for r in map(json.loads, open(os.path.join(ROOT, pat.format(s=sub)))):
@@ -95,7 +98,7 @@ def main():
                     out.append(dict(baseline=name, model=m, substrate=sub, gib=g, energy=e, latency=l,
                                     ours_energy=eo, ours_latency=lo))
                 lab = "MAGIC" if sub == "magic" else "SIM-DRAM"
-                print(f"| {m} | {lab} | {len(ok)}/{len(rs)} | " + " | ".join(cells) + " |")
+                print(f"| {m} | {lab} | {OBJECTIVE[name]} | {len(ok)}/{len(rs)} | " + " | ".join(cells) + " |")
     with open(os.path.join(ROOT, "results_rev1", "baselines_vs_ours.json"), "w") as f:
         json.dump({"git": cfg.git_hash(), "rows": out}, f, indent=1)
 

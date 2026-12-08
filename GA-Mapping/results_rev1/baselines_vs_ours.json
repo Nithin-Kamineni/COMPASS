@@ -1,5 +1,5 @@
 {
- "git": "dbae5ef6bd5e17e90d4c3a455adc9427118ff2ee",
+ "git": "9b8815a60d58ea9b28bfb7e52ce9ac734e37bd58",
  "rows": [
   {
    "baseline": "OptiPIM",
@@ -623,6 +623,56 @@
   },
   {
    "baseline": "HEUR-1",
+   "model": "mobilenet_v2",
+   "substrate": "magic",
+   "gib": 8,
+   "energy": 33544214839.19231,
+   "latency": 41373344.649486415,
+   "ours_energy": 19182877292.908802,
+   "ours_latency": 1781845.0302734363
+  },
+  {
+   "baseline": "HEUR-1",
+   "model": "mobilenet_v2",
+   "substrate": "magic",
+   "gib": 2,
+   "energy": 33544214839.19231,
+   "latency": 37096411.4440992,
+   "ours_energy": 19182877292.908802,
+   "ours_latency": 1781845.0302734363
+  },
+  {
+   "baseline": "HEUR-1",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 8,
+   "energy": 43416887747.15521,
+   "latency": 51516108.18663918,
+   "ours_energy": 24420080028.831997,
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "baseline": "HEUR-1",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 2,
+   "energy": 43416887747.15521,
+   "latency": 47924187.20347421,
+   "ours_energy": 24419090277.126396,
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "baseline": "HEUR-1",
+   "model": "unet",
+   "substrate": "magic",
+   "gib": 8,
+   "energy": 811715440674.8009,
+   "latency": 315181682.5407387,
+   "ours_energy": 574712656991.6672,
+   "ours_latency": 13830783.858593749
+  },
+  {
+   "baseline": "HEUR-1",
    "model": "alexnet",
    "substrate": "majority",
    "gib": 8,
@@ -702,6 +752,56 @@
    "ours_latency": 2932632554.053711
   },
   {
+   "baseline": "HEUR-1",
+   "model": "mobilenet_v2",
+   "substrate": "majority",
+   "gib": 8,
+   "energy": 57870362775.13603,
+   "latency": 1180601111.0198567,
+   "ours_energy": 25047914124.447994,
+   "ours_latency": 42816319.03027344
+  },
+  {
+   "baseline": "HEUR-1",
+   "model": "mobilenet_v2",
+   "substrate": "majority",
+   "gib": 2,
+   "energy": 57870362775.13603,
+   "latency": 1138259472.2865233,
+   "ours_energy": 25047914124.447994,
+   "ours_latency": 42816319.03027344
+  },
+  {
+   "baseline": "HEUR-1",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 8,
+   "energy": 84719336832.8128,
+   "latency": 1539635717.3792317,
+   "ours_energy": 31982504431.0592,
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "baseline": "HEUR-1",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 2,
+   "energy": 84719336832.8128,
+   "latency": 1504075699.6458986,
+   "ours_energy": 31982504431.0592,
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "baseline": "HEUR-1",
+   "model": "unet",
+   "substrate": "majority",
+   "gib": 8,
+   "energy": 4068741792962.177,
+   "latency": 11668188843.154327,
+   "ours_energy": 755489171405.8497,
+   "ours_latency": 488063212.05859375
+  },
+  {
    "baseline": "HEUR-2",
    "model": "alexnet",
    "substrate": "magic",
@@ -773,6 +873,56 @@
   },
   {
    "baseline": "HEUR-2",
+   "model": "mobilenet_v2",
+   "substrate": "magic",
+   "gib": 8,
+   "energy": 34590572920.16512,
+   "latency": 40259234.50226419,
+   "ours_energy": 19182877292.908802,
+   "ours_latency": 1781845.0302734363
+  },
+  {
+   "baseline": "HEUR-2",
+   "model": "mobilenet_v2",
+   "substrate": "magic",
+   "gib": 2,
+   "energy": 34590572920.16512,
+   "latency": 36035501.296876974,
+   "ours_energy": 19182877292.908802,
+   "ours_latency": 1781845.0302734363
+  },
+  {
+   "baseline": "HEUR-2",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 8,
+   "energy": 44949075708.509445,
+   "latency": 49753511.817194745,
+   "ours_energy": 24420080028.831997,
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "baseline": "HEUR-2",
+   "model": "efficientnet_b0",
+   "substrate": "magic",
+   "gib": 2,
+   "energy": 44949075708.509445,
+   "latency": 46396639.72291865,
+   "ours_energy": 24419090277.126396,
+   "ours_latency": 1880517.5646484361
+  },
+  {
+   "baseline": "HEUR-2",
+   "model": "unet",
+   "substrate": "magic",
+   "gib": 8,
+   "energy": 823678293473.4285,
+   "latency": 155019834.45525905,
+   "ours_energy": 574712656991.6672,
+   "ours_latency": 13830783.858593749
+  },
+  {
+   "baseline": "HEUR-2",
    "model": "alexnet",
    "substrate": "majority",
    "gib": 8,
@@ -840,6 +990,56 @@
    "latency": 17944907351.476376,
    "ours_energy": 941731516074.2985,
    "ours_latency": 2932632554.053711
+  },
+  {
+   "baseline": "HEUR-2",
+   "model": "mobilenet_v2",
+   "substrate": "majority",
+   "gib": 8,
+   "energy": 58722641266.97601,
+   "latency": 1150916751.8948567,
+   "ours_energy": 25047914124.447994,
+   "ours_latency": 42816319.03027344
+  },
+  {
+   "baseline": "HEUR-2",
+   "model": "mobilenet_v2",
+   "substrate": "majority",
+   "gib": 2,
+   "energy": 58722641266.97601,
+   "latency": 1109101793.1615233,
+   "ours_energy": 25047914124.447994,
+   "ours_latency": 42816319.03027344
+  },
+  {
+   "baseline": "HEUR-2",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 8,
+   "energy": 85796779200.96,
+   "latency": 1495153006.2542317,
+   "ours_energy": 31982504431.0592,
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "baseline": "HEUR-2",
+   "model": "efficientnet_b0",
+   "substrate": "majority",
+   "gib": 2,
+   "energy": 85796779200.96,
+   "latency": 1461919972.5208986,
+   "ours_energy": 31982504431.0592,
+   "ours_latency": 43810888.76464844
+  },
+  {
+   "baseline": "HEUR-2",
+   "model": "unet",
+   "substrate": "majority",
+   "gib": 8,
+   "energy": 2425744723469.6455,
+   "latency": 5025284706.80808,
+   "ours_energy": 755489171405.8497,
+   "ours_latency": 488063212.05859375
   }
  ]
 }
