@@ -17,25 +17,10 @@ from dataclasses import replace
 
 # python -m Comparision_Studies.Genetic_Algorithm --mlir nn_models/alexnet/single_layers/65536banks/layerinfo.alexnet.l0.conv0.linalg.mlir --print-analytical --milp-pum-primary --milp-io-only
 
-# Subtract from 256 to get effective numRow per framework (see --framework-map).
+# Rows each logic scheduler reserves (ESO / SIMPLEX / CONE / STAR / LOGIC) live in
+# data_config/experiment.json ("reserved_rows"); the row budget is numRowPhysical (dram.json)
+# minus that number (config.row_budget). Moved there unchanged in P3b.
 FRAMEWORK_ORDER = ["ESO", "SIMPLEX", "CONE", "STAR", "LOGIC"]
-FRAMEWORK_ROW_BASE = 256
-FRAMEWORK_OFFSETS_MAGIC = {
-    "ESO": 16,
-    "SIMPLEX": 24,
-    "CONE": 58,
-    "STAR": 70,
-    "LOGIC": 58,
-    # "SIMPLE": 309,
-}
-FRAMEWORK_OFFSETS_MAJORITY = {
-    "ESO": 16,
-    "SIMPLEX": 92,
-    "CONE": 26,
-    "STAR": 72,
-    "LOGIC": 192,
-    # "SIMPLE": 318,
-}
 
 # Mapping framework sweep configuration.
 # Each entry in MAPPING_FRAMEWORK_LST is a valid --mapping-framework value.
@@ -123,6 +108,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--uniform-crossover", action="store_true", help="F11: per-dimension uniform crossover")
     p.add_argument("--input-buffer", choices=("default", "on", "off"), default="default",
                    help="D6 bank/tile input buffer (default: dram.json inputBuffer)")
+    p.add_argument("--experiment", default="", help="experiment knobs (default data_config/experiment.json)")
+    p.add_argument("--passes", choices=("default", "on", "off"), default="default",
+                   help="P3b weight-stationary passes (default: experiment.json)")
+    p.add_argument("--max-passes", type=int, default=None, help="P3b max T per layer (default: experiment.json)")
+    p.add_argument("--capacity-gib", type=float, default=None,
+                   help="chip capacity for the per-layer PE cap (default: first capacity_GiB of experiment.json)")
     p.add_argument("--population", type=int, default=256)
     p.add_argument("--generations", type=int, default=50)
     p.add_argument("--seed", type=int, default=0)
@@ -312,13 +303,19 @@ def main(argv: list[str] | None = None) -> int:
     else:
         mapping_frameworks_to_run = list(MAPPING_FRAMEWORK_LST)
 
-    framework_offsets = (
-        FRAMEWORK_OFFSETS_MAGIC
-        if args.framework_map == "magic"
-        else FRAMEWORK_OFFSETS_MAJORITY
+    from . import config as _config
+    exp = _config.load_experiment(
+        args.experiment or None,
+        {"passes": None if args.passes == "default" else args.passes == "on",
+         "max_T": args.max_passes,
+         "capacity_GiB": None if args.capacity_gib is None else [args.capacity_gib]},
     )
 
+    def fw_rows(fw):
+        return _config.row_budget(exp, args.framework_map, fw)
+
     from .ga_optimizer import (
+        with_passes,
         GAConfig,
         evaluate_full,
         with_num_row,
@@ -589,6 +586,7 @@ def main(argv: list[str] | None = None) -> int:
                                 "restarts": int(args.restarts),
                                 "wall_seconds": float(_wall),
                                 "git": _git_hash,
+                                "provenance": _config.provenance(exp, spec_run.hw),
                             }
                             # Tag with sweep metadata
                             if extra_tags.get("fw_iter") is not None:
@@ -725,6 +723,11 @@ def main(argv: list[str] | None = None) -> int:
                         )
                 elif os.path.isfile(default_arch):
                     spec = apply_arch_from_file(spec, default_arch, args.framework_map, hw_overrides)
+                # P3b knobs: chip capacity (per-layer PE cap) and passes
+                _hw = _config.hw_for_capacity(spec.hw, exp["capacity_GiB"][0], arch_path or default_arch)
+                spec = replace(spec, hw=_hw, num_banks=_hw.max_pe)
+                if exp["passes"]:
+                    spec = with_passes(spec, True, _config.max_T(exp))
 
             arch_analytical = None
             if args.print_analytical:
@@ -772,7 +775,7 @@ def main(argv: list[str] | None = None) -> int:
                     (
                         fw,
                         with_num_row(
-                            spec, FRAMEWORK_ROW_BASE - int(framework_offsets[fw])
+                            spec, fw_rows(fw)
                         ),
                         os.path.join(
                             here, results_dir, fw,
@@ -802,8 +805,10 @@ def main(argv: list[str] | None = None) -> int:
                 mfw_sweep_jobs = []
                 for mfw in mapping_frameworks_to_run:
                     pim_fw = MAPPING_FRAMEWORK_TO_PIM[mfw]   # ESO or CONE
-                    num_row_for_mfw = FRAMEWORK_ROW_BASE - int(framework_offsets[pim_fw])
+                    num_row_for_mfw = fw_rows(pim_fw)
                     spec_mfw = with_num_row(spec, num_row_for_mfw)
+                    if mfw != "ALL" and spec_mfw.passes:   # legacy re-weighted objectives: no passes
+                        spec_mfw = with_passes(spec_mfw, False)
                     spec_mfw.mapping_framework = mfw          # assign mapping framework
                     mfw_sweep_jobs.append((
                         mfw,

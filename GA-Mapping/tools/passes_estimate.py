@@ -8,6 +8,7 @@ sys.path.insert(0, os.getcwd())
 sys.path.insert(0, os.path.join(os.getcwd(), "tools"))
 import fit_report as fr
 from Genetic_Algorithm import allocator as al
+from Genetic_Algorithm import config as cfg
 from Genetic_Algorithm.ga_optimizer import apply_arch_from_file, load_problem_mlir, with_num_row, decode_genome
 
 
@@ -15,7 +16,8 @@ def divisors(n):
     return [d for d in range(1, n + 1) if n % d == 0]
 
 
-arc = fr.load_archives(os.path.join(fr.ROOT, "results_rev1", "archives_v2"))
+EXP_A = cfg.load_experiment(overrides={"passes": False})   # the option-A archives
+arc = fr.load_archives(os.path.join(fr.ROOT, "results_rev1", "archives_v2"), EXP_A)
 fit = {(r["model"], r["substrate"]): r for r in json.load(open("results_rev1/fit_report_v2.json"))}
 out = {}
 for m in ["resnet50", "vgg16", "unet", "resnet152", "bert"]:
@@ -23,7 +25,7 @@ for m in ["resnet50", "vgg16", "unet", "resnet152", "bert"]:
         rows = []
         hw = None
         for f in fr.model_layers(m):
-            s = with_num_row(apply_arch_from_file(load_problem_mlir(f), fr.ARCH, sub), fr.ROW_BUDGET)
+            s = with_num_row(apply_arch_from_file(load_problem_mlir(f), fr.ARCH, sub), cfg.row_budget(EXP_A, sub))
             hw = s.hw
             p = min(arc[(fr.shape_key(s), sub)], key=lambda q: (q.energy, q.pe))
             triples, _ = decode_genome(s, p.genome)

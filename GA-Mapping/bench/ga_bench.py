@@ -7,6 +7,10 @@ Run (from GA-Mapping/):
 Every result is the final penalized fitness (energy per inference in pJ, cost_model) of a run.
 Metrics, per (layer, substrate): best-known = min over every run of every variant found in the
 output directory (including the long reference variant R). gap = final / best-known - 1.
+Variants with passes (P3b, ``P`` in a K: combination) search a larger space that contains the
+option-A space, so their best-known is the min over both spaces; variants without passes are
+measured against the best of the option-A runs only. Row budget, pass setting and max_T come from
+data_config/experiment.json (config.py).
   mean run     mean gap over all runs
   median run   median gap over all (layer, substrate, seed) runs
   worst run    max gap
@@ -31,8 +35,9 @@ from multiprocessing import Pool
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 
+from Genetic_Algorithm import config as cfgmod  # noqa: E402
 from Genetic_Algorithm.ga_optimizer import (  # noqa: E402
-    GAConfig, GAStats, PENALTY_FIT, apply_arch_from_file, load_problem_mlir, run_ga,
+    GAConfig, GAStats, PENALTY_FIT, apply_arch_from_file, load_problem_mlir, run_ga, with_passes,
 )
 
 ARCH = os.path.join(ROOT, "data_config", "dram.json")
@@ -75,7 +80,7 @@ resnet152/single_layers/65536banks/layerinfo.resnet152.l85.conv85.linalg.mlir
 
 SUBSTRATES = ("magic", "majority")
 SEEDS = range(10)
-ROW_BUDGET = 240  # 256 - 16 rows reserved by the MIP scheduler (ESO / ours)
+EXP = cfgmod.load_experiment()
 
 # pre-rev1 production settings (cli defaults): pop 256, 50 gens, elite 10, k=3, cx 0.85, mut 0.12
 BASE = dict(population=256, generations=50, elite=10, tournament_k=3, crossover_rate=0.85,
@@ -97,6 +102,7 @@ VARIANTS = {
     "F10": dict(C, graded_penalty=True),
     "F11": dict(C, uniform_crossover=True),
     "R": dict(C, generations=500),                                # reference: 10x longer
+    "P": dict(C, passes=True),                                    # P3b: weight-stationary passes
 }
 
 
@@ -113,11 +119,15 @@ def job(args):
     variant, cfg_d, layer, sub, seed = args
     spec = apply_arch_from_file(load_problem_mlir(os.path.join(ROOT, "nn_models", layer)), ARCH, sub)
     from Genetic_Algorithm.ga_optimizer import with_num_row
-    spec = with_num_row(spec, ROW_BUDGET)
+    spec = with_num_row(spec, cfgmod.row_budget(EXP, sub))
+    cfg_d = dict(cfg_d)
+    passes = bool(cfg_d.pop("passes", False))
+    if passes:
+        spec = with_passes(spec, True, cfgmod.max_T(EXP))
     st_ = GAStats()
     t = time.time()
     g, f, _tr, _m = run_ga(spec, GAConfig(seed=seed, **cfg_d), stats=st_)
-    return dict(variant=variant, layer=layer, substrate=sub, seed=seed, final=f,
+    return dict(variant=variant, layer=layer, substrate=sub, seed=seed, final=f, passes=passes,
                 evals=st_.evals, gens=st_.generations_run, sec=time.time() - t, genome=g)
 
 
@@ -137,7 +147,7 @@ def cmd_run(a):
         res = pool.map(job, jobs, chunksize=1)
     out = os.path.join(a.out, f"{a.variants.replace(',', '_').replace(':', '').replace('+', '-')}.shard{i}of{k}.json")
     with open(out + ".tmp", "w") as f:
-        json.dump({"cfgs": cfgs, "results": res}, f)
+        json.dump({"cfgs": cfgs, "results": res, "provenance": cfgmod.provenance(EXP)}, f)
     os.replace(out + ".tmp", out)
     print("wrote", out, len(res))
 
@@ -153,10 +163,13 @@ def load(outdir):
 
 def cmd_report(a):
     res, _ = load(a.outdir)
-    best = {}
+    best = {}      # option-A space
+    best_p = {}    # passes space (contains option A)
     for r in res:
         k = (r["layer"], r["substrate"])
-        best[k] = min(best.get(k, math.inf), r["final"])
+        best_p[k] = min(best_p.get(k, math.inf), r["final"])
+        if not r.get("passes", False):
+            best[k] = min(best.get(k, math.inf), r["final"])
     names = a.variants.split(",") if a.variants else sorted({r["variant"] for r in res})
     print("| Variant | Mean run | Median run | Worst run | Best of 5 | Within 1% | Infeasible runs | Evals/run | s/run |")
     print("|---|---|---|---|---|---|---|---|---|")
@@ -168,11 +181,12 @@ def cmd_report(a):
         infeas = 0
         for r in rr:
             k = (r["layer"], r["substrate"])
+            ref = best_p if r.get("passes", False) else best
             if r["final"] >= PENALTY_FIT:
                 infeas += 1
                 g = math.inf
             else:
-                g = r["final"] / best[k] - 1.0
+                g = r["final"] / ref[k] - 1.0
             gaps.append(g)
             if r["seed"] < 5:
                 b5[k] = min(b5.get(k, math.inf), g)

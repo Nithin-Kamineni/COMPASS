@@ -195,3 +195,25 @@ Charged per 16-bit addition **per column (lane)**; a multiplication is `mulAsAdd
 | `magic.E_add_pJ_per_lane` | 1.9748 | 162 gates (118 NOR + 44 NOT; 16-bit adder netlist `MILP-Scheduling/data/MAGIC-NOR/adder_16bit.txt`, as in Talati TNANO'16) × (0.5 × 23.8 fJ + 0.29 fJ). 23.8 fJ = SET of the output cell before a gate, 0.29 fJ = NOR evaluation (FloatPIM ISCA'19 Table). The SET is paid only when the output cell holds 0 before initialisation; with random data that is half the cells (factor 0.5). |
 | `magic.L_add_ns` | 210.6 | 162 gates × 1.3 ns (MAGIC NOR, Kvatinsky TCAS-II'14); output cells are initialised in bulk, so initialisation adds no per-gate cycle. |
 | `mulAsAdds` | 16 | n-bit shift-and-add multiplication (user decision). |
+
+## 10. Writing weight copies into the arrays (P3b A2-6, session A2, 2026-12-07)
+
+Used only on the layer-group fallback path (a model that does not fit even with passes): the
+unique weight bits cross the host link (timed since P3), and then every replicated copy is
+written from the bank (tile) buffer into the arrays of the receiving banks. Banks write in
+parallel; copies are spread evenly over the group's banks. Model:
+`t_array_write(G) = array_bits(G) / (banks(G) × array_write_bw_per_bank)`, added to the reload
+time of the step (pipelined: overlapped with the previous group's compute, D4b/D19).
+
+| # | Parameter | Value | Unit | Source (exact location) | Pub./derived | Maps into model |
+|---|---|---|---|---|---|---|
+| W1 | Data per column WRITE per pseudo-channel | 256 bit (BL4 on 64 DQ, 2 tCK) | bit | [MICRON-HBM2E] "Pseudo Channel Mode", PDF p.4: "Each WRITE or READ operation lasts for two clock cycles and transfers 256 bits of data as a burst of four (BL4) on 64 DQs" | Published | 32 WRITEs per 1 KB (8192-bit) row (G4). [JESD235A] 3.2.1 prints a 128-bit prefetch per PC; we use Micron's HBM2E value |
+| W2 | tCCD_L (same bank group) | 4 | ns | [OCONNOR17] Table 2 and Sec. 2.3 ("tCCDL =4 ns"); [HBM-PIM] Sec. III-B: "tCCD S (2 tCK) is typically a half of tCCD L (4 tCK)" | Published | consecutive WRITEs to one bank |
+| W3 | tRCD, tWL, tBURST, tWR, tRP | 16, 2, 2, 16, 16 | ns | [OCONNOR17] Table 2 (HBM2) | Published | row open, write latency, burst, write recovery, precharge |
+| W4 | **One 1 KB row written in one bank** | **176** (= 16 + 31×4 + 2 + 2 + 16 + 16) | ns | derived from W1–W3 | Derived | `majority.arrayWrite`: 8192 bit / 176 ns = 46.5 bit/ns per bank |
+| W5 | Banks written while others run | yes | — | [MICRON-HBM2E] PDF p.4: "Row activation and precharge operations can be initiated in parallel on the row command bus without impacting reads or writes"; [HBM-PIM] Sec. III-A/B: in all-bank mode "each bank can operate at every tCCD L" | Published | banks write in parallel, each from its own buffer (D6) |
+| W6 | Activation limit | tFAW 12 ns with 8 ACTs, tRRD 2 ns | ns | [OCONNOR17] Table 2 | Published | not binding: one ACT per 176 ns row per bank |
+| W7 | ReRAM tile memory bus | 384 bits per cycle, 1.2 GHz (ISAAC); 384 bits, 1 GHz (PUMA) | bit, GHz | [ISAAC] Table I (M7); [PUMA] Table 3 (M8) | Published | `magic.arrayWrite`: 384 bit per 0.833 ns = 460.8 bit/ns per bank/tile |
+| W8 | ReRAM crossbar row write | 2 cycles (SET phase, RESET phase) × T_NOR 1.1 ns = 2.2 ns | ns | [FLOATPIM] Sec. 4.1, p.806 ("row-parallel write operation that writes the same value to all rows only in two cycles"); Sec. 7.1, p.810 (T_NOR 1.1 ns) | Derived | not binding: crossbars have their own row drivers ([FLOATPIM] Sec. 4.4), so 4096 crossbars × 256 bit / 2.2 ns far exceeds the bus |
+| W9 | Not used (recorded) | RowClone FPM 90 ns per row (same subarray, same columns, DDR3); PSM 540 ns per 4 KB; LISA RBM per hop (section 8) | — | [ROWCLONE] Table 3; [LISA] Table 1 | Published | Faster for extra copies in the same columns of one subarray, but cannot shift a copy to other columns; kept as a possible refinement, not modelled |
+| W10 | NOT FOUND | HBM2E tCCD_L and tWR in ns; a cap on concurrent ReRAM crossbar writes | — | — | — | we use the HBM2 timings (W2, W3) |

@@ -1,15 +1,21 @@
-"""P3 fit report: per-layer archives -> whole-model allocation at 8 GiB and 2 GiB.
+"""Fit report: per-layer archives -> whole-model allocation at each capacity of experiment.json.
 
 From GA-Mapping/:
-    python3 tools/fit_report.py archive --shard 0/16 --procs 8 --out results_rev1/archives
-    python3 tools/fit_report.py report --archives results_rev1/archives > results_rev1/fit_report.md
+    python3 tools/fit_report.py archive --shard 0/16 --procs 8 --out results_rev1/archives_p3b
+    python3 tools/fit_report.py report --archives results_rev1/archives_p3b --json out.json > out.md
+
+Every knob comes from data_config/experiment.json (Genetic_Algorithm/config.py); ``--set k=v``
+overrides one knob (JSON value) and is recorded.
 
 ``archive``: for every unique layer shape (F8: layers with the same kernel, bounds, stride,
 dilation and operand kind share one search) and substrate, run the GA (``GAConfig`` defaults, P2)
-at PE budgets chip/2^k, k = 0..8, keeping the non-dominated (energy, energy+weight load, PEs)
-archive of all of them. Row budget 240 (ours: 256 - 16 rows reserved by the MIP scheduler).
-``report``: allocate each model (allocator.plan_model) on the 8 GiB chip (4096 PEs/bank) and the
-2 GiB chip (1024 PEs/bank), pipelined reload (ours) and sequential reload (baselines, D14).
+at PE budgets chip >> k, k = 0 .. budget_steps-1, keeping the non-dominated (energy, energy +
+weight load, PEs, latency) archive of all of them; with passes (P3b) every archived mapping is
+then expanded into its pass variants (same energy, fewer PEs, more time). Row budget =
+numRowPhysical - the rows our scheduler reserves.
+``report``: allocate each model (allocator.plan_model: allocator_objective, t_mode, max_T) at
+every capacity; layer groups (fallback) with pipelined reload for ours and sequential reload
+(baselines, D14).
 """
 from __future__ import annotations
 
@@ -28,18 +34,29 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, ROOT)
 
 from Genetic_Algorithm import allocator as al  # noqa: E402
+from Genetic_Algorithm import config as cfg  # noqa: E402
 from Genetic_Algorithm import cost_model as cm  # noqa: E402
 from Genetic_Algorithm.ga_optimizer import (  # noqa: E402
-    GAConfig, GAStats, apply_arch_from_file, load_problem_mlir, run_ga, with_num_row,
+    GAConfig, GAStats, apply_arch_from_file, load_problem_mlir, pass_variants, run_ga, with_num_row,
+    with_passes,
 )
 from Genetic_Algorithm.mlir_parser import layer_sort_key  # noqa: E402
 from Genetic_Algorithm.ga_optimizer import archive_point, evaluate_full  # noqa: E402
 
-ARCH = os.path.join(ROOT, "data_config", "dram.json")
+ARCH = cfg.ARCH
 MODELS = ["alexnet", "vgg16", "resnet50", "resnet152", "mobilenet_v2", "efficientnet_b0", "unet", "bert"]
 SUBSTRATES = ("magic", "majority")
-ROW_BUDGET = 240
-BUDGET_STEPS = 9
+# knobs that change what an archive contains (checked when archives are loaded)
+ARCHIVE_KNOBS = ("passes", "max_T", "scheduler", "reserved_rows", "budget_steps")
+LEGACY_ROWS = 240  # fact about results_rev1/archives_v2 (pre-P3b files carry no provenance), not a knob
+
+
+def layer_spec(path, sub, exp):
+    """The layer's ProblemSpec under the experiment's row budget and pass setting."""
+    s = with_num_row(apply_arch_from_file(load_problem_mlir(path), ARCH, sub), cfg.row_budget(exp, sub))
+    return with_passes(s, exp["passes"], cfg.max_T(exp)) if exp["passes"] else s
+
+
 def model_layers(model: str):
     fs = glob.glob(os.path.join(ROOT, "nn_models", model, "single_layers", "65536banks", "*.mlir"))
     return sorted(fs, key=layer_sort_key)
@@ -59,27 +76,42 @@ def unique_shapes():
     return shapes
 
 
+def expand_archive(spec, merged):
+    """Add every pass variant of every archived mapping (P3b): same energy, other PE/latency."""
+    from Genetic_Algorithm.ga_optimizer import archive_add, evaluate_full
+    n = 0
+    for g in list(merged):
+        for h in pass_variants(spec, g):
+            ev = evaluate_full(spec, h)
+            if ev.feasible:
+                archive_add(merged, tuple(h), ev)
+                n += 1
+    return n
+
+
 def archive_job(args):
-    key, path, sub, out = args
+    key, path, sub, out, exp = args
     fn = os.path.join(out, f"{sub}__{hashlib.sha1(key.encode()).hexdigest()[:16]}.json")
     if os.path.exists(fn):
         return fn
-    spec = with_num_row(apply_arch_from_file(load_problem_mlir(path), ARCH, sub), ROW_BUDGET)
+    spec = layer_spec(path, sub, exp)
     chip = spec.hw.max_pe
     merged = {}
     t0 = time.time()
     evals = 0
     from Genetic_Algorithm.ga_optimizer import archive_add, evaluate_full
-    for k in range(BUDGET_STEPS):
+    for k in range(int(exp["budget_steps"])):
         st_ = GAStats()
         run_ga(replace(spec, pe_budget=max(1, chip >> k)), GAConfig(seed=k),
                stats=st_, keep_archive=True)
         evals += st_.evals
         for g in st_.archive:
             archive_add(merged, g, evaluate_full(spec, g))
+    n_var = expand_archive(spec, merged) if exp["passes"] else 0
     d = {"key": key, "layer": os.path.relpath(path, ROOT), "substrate": sub,
          "archive": [[list(g), list(v)] for g, v in merged.items()],
-         "evals": evals, "seconds": time.time() - t0, "ga": GAConfig().__dict__}
+         "evals": evals, "pass_variants_evaluated": n_var, "seconds": time.time() - t0,
+         "ga": GAConfig().__dict__, "provenance": cfg.provenance(exp, spec.hw)}
     with open(fn + ".tmp", "w") as f:
         json.dump(d, f)
     os.replace(fn + ".tmp", fn)
@@ -87,8 +119,9 @@ def archive_job(args):
 
 
 def cmd_archive(a):
+    exp = experiment(a)
     shapes = unique_shapes()
-    jobs = [(k, p, s, a.out) for k, p in sorted(shapes.items()) for s in SUBSTRATES]
+    jobs = [(k, p, s, a.out, exp) for k, p in sorted(shapes.items()) for s in SUBSTRATES]
     i, n = (int(x) for x in a.shard.split("/"))
     jobs = jobs[i::n]
     os.makedirs(a.out, exist_ok=True)
@@ -97,32 +130,50 @@ def cmd_archive(a):
             print(fn, flush=True)
 
 
-def load_archives(d):
+def load_archives(d, exp):
+    """Archives of directory ``d``, re-evaluated with the current cost model / dram.json. The
+    archive-shaping knobs recorded in each file must equal ``exp``'s; files without provenance
+    (results_rev1/archives_v2, before P3b) are option A at the default row budget and load only
+    with passes off."""
     arc = {}
     for fn in glob.glob(os.path.join(d, "*.json")):
         x = json.load(open(fn))
-        # re-evaluate the stored genomes with the current cost model / dram.json
-        spec = with_num_row(apply_arch_from_file(load_problem_mlir(os.path.join(ROOT, x["layer"])),
-                                                 ARCH, x["substrate"]), ROW_BUDGET)
+        rec = (x.get("provenance") or {}).get("experiment")
+        if rec is None:
+            if exp["passes"] or cfg.row_budget(exp, x["substrate"]) != LEGACY_ROWS:
+                raise SystemExit(f"{fn}: pre-P3b archive (option A, {LEGACY_ROWS} rows) does not match the "
+                                 f"requested knobs (passes={exp['passes']})")
+        else:
+            bad = [k for k in ARCHIVE_KNOBS if k != "budget_steps" and rec[k] != exp[k]]
+            if bad:
+                raise SystemExit(f"{fn}: archive built with different {bad}")
+        spec = layer_spec(os.path.join(ROOT, x["layer"]), x["substrate"], exp)
         arc[(x["key"], x["substrate"])] = al.points_from_archive(
             {tuple(g): archive_point(evaluate_full(spec, g)) for g, _v in x["archive"]})
     return arc
 
 
+def plan_row(layers, hw_, pipelined, exp):
+    return al.plan_model(layers, hw_, pipelined=pipelined, objective=exp["allocator_objective"],
+                         latency_limit=exp["latency_limit_ns"], t_mode=exp["t_mode"],
+                         max_T=cfg.max_T(exp))
+
+
 def cmd_report(a):
-    arc = load_archives(a.archives)
+    exp = experiment(a)
+    arc = load_archives(a.archives, exp)
     total_layers = sum(len(model_layers(m)) for m in MODELS)
-    print(f"# P3 fit report\n\nLayers: {total_layers} in {len(MODELS)} models; unique shapes: "
-          f"{len(unique_shapes())} (F8). Row budget {ROW_BUDGET}. dram.json inputBuffer = "
-          f"{json.load(open(ARCH)).get('inputBuffer')}.\n")
-    print("| Model | Substrate | Weights (MB, 16-bit) | Fits 2 GiB | Fits 8 GiB | 8 GiB (pipelined reload) "
-          "| 2 GiB (pipelined reload) |")
-    print("|---|---|---|---|---|---|---|")
+    caps = list(exp["capacity_GiB"])
+    print(f"# Fit report\n\nLayers: {total_layers} in {len(MODELS)} models; unique shapes: "
+          f"{len(unique_shapes())} (F8). Archives: `{os.path.relpath(a.archives, ROOT)}`. Knobs: "
+          f"`{json.dumps({k: exp[k] for k in cfg.KNOBS if k != 'reserved_rows'})}`. dram.json "
+          f"inputBuffer = {json.load(open(ARCH)).get('inputBuffer')}.\n")
+    print("| Model | Substrate | Weights (MB, 16-bit) | " + " | ".join(f"{g:g} GiB" for g in caps) + " |")
+    print("|---|---|---|" + "---|" * len(caps))
     rows = []
     for m in MODELS:
         for sub in SUBSTRATES:
-            hw8 = apply_arch_from_file(load_problem_mlir(model_layers(m)[0]), ARCH, sub).hw
-            hw2 = replace(hw8, pes_per_bank=1024, concurrent_pes_per_bank=min(hw8.concurrent_pes_per_bank, 1024))
+            hw0 = layer_spec(model_layers(m)[0], sub, exp).hw
             layers, wbits = [], 0
             for f in model_layers(m):
                 s = load_problem_mlir(f)
@@ -133,39 +184,51 @@ def cmd_report(a):
                 if not s.operands_are_activations:
                     c = cm.layer_counts(s.kernel, s.problem, [(b, 1, 1) for b in s.problem],
                                         (3, 3, 3, 3) if s.kernel == "conv2d" else None,
-                                        stride=s.stride, dilation=s.dilation, data_width=16,
+                                        stride=s.stride, dilation=s.dilation, data_width=hw0.data_width,
                                         depthwise=s.depthwise)
                     wbits += c.unique_filt_bits
             best_sum = sum(min(p.energy for p in c) for c in layers)
-            min_pe = max(min(p.pe for p in c) for c in layers)
-
-            def plan(hw_, pip):
+            min_pe = max(min(p.pe for p in c if cfg.max_T(exp) is None or p.passes <= cfg.max_T(exp))
+                         for c in layers)
+            row = dict(model=m, substrate=sub, weights_bits=wbits, best_sum=best_sum,
+                       min_layer_pe=min_pe, provenance=cfg.provenance(exp, hw0), plans={})
+            cells = []
+            for g in caps:
+                hw_ = cfg.hw_for_capacity(hw0, g)
                 if min_pe > hw_.max_pe:
-                    return None
-                return al.plan_model(layers, hw_, pipelined=pip)
-
-            def cell(pl, hw_):
-                if pl is None:
-                    return f"no layer mapping fits ({min_pe:,} PEs needed)"
-                if pl.fits:
-                    return f"resident, {pl.pe_used:,} PEs ({100 * pl.pe_used / hw_.max_pe:.0f}%)"
-                hid = 100 * (1 - pl.latency / pl.latency_sequential)
-                return (f"{len(pl.groups)} groups, reload {pl.reload_bits / 8e6:.0f} MB/inf over the link, "
-                        f"{pl.reload_array_bits / 8e6:.0f} MB/inf written into arrays "
-                        f"(+{100 * pl.e_reload / (pl.energy - pl.e_reload):.0f}% energy), {hid:.0f}% latency hidden")
-
-            p8, p2 = plan(hw8, True), plan(hw2, True)
-            p8s, p2s = plan(hw8, False), plan(hw2, False)
-            print(f"| {m} | {sub} | {wbits / 8 / 1e6:.1f} | {'yes' if p2 and p2.fits else 'no'} | "
-                  f"{'yes' if p8 and p8.fits else 'no'} | {cell(p8, hw8)} | {cell(p2, hw2)} |")
-            rows.append(dict(model=m, substrate=sub, weights_bits=wbits, best_sum=best_sum,
-                             min_layer_pe=min_pe,
-                             plan8=p8 and p8.__dict__, plan2=p2 and p2.__dict__,
-                             plan2_seq=p2s and p2s.__dict__, plan8_seq=p8s and p8s.__dict__))
+                    row["plans"][str(g)] = None
+                    cells.append(f"no layer mapping fits ({min_pe:,} PEs needed)")
+                    continue
+                ours = plan_row(layers, hw_, exp["reload_mode"] == "pipelined", exp)
+                seq = ours if ours.fits else plan_row(layers, hw_, False, exp)
+                row["plans"][str(g)] = dict(ours=ours.__dict__, sequential=seq.__dict__,
+                                            pes_per_bank=hw_.pes_per_bank, max_pe=hw_.max_pe)
+                T = [t for t in ours.passes]
+                tdesc = (f"T>1 on {sum(t > 1 for t in T)}/{len(T)} layers, max T {max(T)}"
+                         + (f", uniform T {ours.fixed_T}" if ours.fixed_T else ""))
+                if ours.fits:
+                    cells.append(f"resident, {ours.pe_used:,} PEs ({100 * ours.pe_used / hw_.max_pe:.0f}%), "
+                                 f"E {ours.energy / best_sum:.3f}x opt, {ours.latency / 1e6:.2f} ms; {tdesc}")
+                else:
+                    hid = 100 * (1 - ours.latency / ours.latency_sequential)
+                    cells.append(f"{len(ours.groups)} groups, reload {ours.reload_bits / 8e6:.0f} MB/inf link, "
+                                 f"{ours.reload_array_bits / 8e6:.0f} MB/inf into arrays "
+                                 f"(+{100 * ours.e_reload / (ours.energy - ours.e_reload):.0f}% energy), "
+                                 f"{ours.latency / 1e6:.2f} ms, {hid:.0f}% hidden; {tdesc}")
+            print(f"| {m} | {sub} | {wbits / 8 / 1e6:.1f} | " + " | ".join(cells) + " |")
+            rows.append(row)
     if a.json:
         with open(a.json + ".tmp", "w") as f:
             json.dump(rows, f, indent=1, default=str)
         os.replace(a.json + ".tmp", a.json)
+
+
+def experiment(a):
+    over = {}
+    for kv in a.set or []:
+        k, v = kv.split("=", 1)
+        over[k] = json.loads(v)
+    return cfg.load_experiment(a.experiment, over)
 
 
 def main():
@@ -174,10 +237,13 @@ def main():
     r = sp.add_parser("archive")
     r.add_argument("--shard", default="0/1")
     r.add_argument("--procs", type=int, default=os.cpu_count())
-    r.add_argument("--out", default=os.path.join(ROOT, "results_rev1", "archives"))
+    r.add_argument("--out", required=True)
     p = sp.add_parser("report")
-    p.add_argument("--archives", default=os.path.join(ROOT, "results_rev1", "archives"))
+    p.add_argument("--archives", required=True)
     p.add_argument("--json", default="")
+    for q in (r, p):
+        q.add_argument("--experiment", default=cfg.EXPERIMENT)
+        q.add_argument("--set", action="append", help="override one knob: name=JSON value")
     a = ap.parse_args()
     cmd_archive(a) if a.cmd == "archive" else cmd_report(a)
 

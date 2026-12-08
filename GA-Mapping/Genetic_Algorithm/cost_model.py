@@ -79,6 +79,10 @@ class Hardware:
     # charges every bitline of the row); True = only the columns the mapping uses (ReRAM MAGIC:
     # only the cells that perform the gate switch).
     compute_per_active_column: bool = False
+    # bits/ns at which ONE bank (DRAM) / tile (ReRAM) writes weight copies from its buffer into
+    # its arrays (layer-group reload, P3b A2-6; dram.json substrates.*.arrayWrite). None = not
+    # modelled (only hand-built test hardware).
+    array_write_bw_per_bank: Optional[float] = None
 
     @property
     def max_pe(self) -> int:
@@ -124,12 +128,14 @@ def load_hardware(path: str, substrate: str, num_row: Optional[int] = None,
         e_array_write_bit=float(s["E_array_write_pJ_per_bit"]),
         ch_bw=float(d["io"]["chBW_bits_per_ns"]),
         input_buffer=bool(d.get("inputBuffer", False)),
+        array_write_bw_per_bank=(float(s["arrayWrite"]["row_bits"]) / float(s["arrayWrite"]["ns_per_row"])
+                                 if "arrayWrite" in s else None),
     )
     if overrides:
         for k, v in overrides.items():
             if k not in hw:
                 raise KeyError(f"unknown hardware override {k!r}")
-            hw[k] = type(hw[k])(v)
+            hw[k] = v if hw[k] is None else type(hw[k])(v)
     return Hardware(**hw)
 
 
