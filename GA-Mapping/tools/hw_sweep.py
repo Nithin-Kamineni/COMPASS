@@ -266,8 +266,8 @@ def cmd_table(a):  # noqa: C901
     caps = sorted({r["gib"] for x in cells.values() for r in x["rows"]}, reverse=True)
     L = ["# P7 hardware sweep: our gain over the best baseline per configuration\n",
          "Tool `tools/hw_sweep.py`. Models ResNet-50 and EfficientNet-B0, seed 0. Baselines as published (D27): "
-         "TriCIM (own CiMLoop template + its allocator), PIM-DL (PACT'21, its candidates + DP), CIMWise (nested SA, "
-         "equal budget D22); the three with the lowest energy against ours at the default hardware (P6c). Ours: "
+         "TriCIM (own CiMLoop template + its allocator) and PIM-DL (PACT'21, its candidates + DP), the lowest-energy "
+         "baselines against ours at the default hardware (P6c). One factor changed at a time from the default. Ours: "
          "whole model, passes, allocator (D21), GA archive re-run on each configuration. **Gain = best baseline "
          "energy / our energy** (> 1: ours better; best = the baseline with the least energy for that cell); "
          "latency ratio = that baseline's latency / ours. Configuration = channels / rows per PE / input buffer; "
