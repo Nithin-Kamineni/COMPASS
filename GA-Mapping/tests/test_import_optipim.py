@@ -237,7 +237,7 @@ class TestHeurImport(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as td:
             out = str(Path(td) / "h.jsonl")
-            imp.import_heur(str(root), "heuristic_1", ARCH, out)
+            imp.import_heur(str(root), "heuristic_1", ARCH, out, rule_gap=False)  # shipped traces only
             rows = [json.loads(l) for l in open(out)]
         from Genetic_Algorithm.baselines.optipim_run import MODELS, all_layers
         self.assertEqual(len(rows), len(all_layers(MODELS)))      # every layer has a row
