@@ -33,7 +33,7 @@
 | 2b | **C3 — Other baselines** (P6c: CIMWise SA, TriCIM allocator, PIM-DL, HEUR gap) | `Run session C3 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅, alongside C2 | read its pilot rows | ✅ merged into `main` 2026-12-08 (`033151b`); gate D26 cases accepted by you (latency only) |
 | 2c | **C4 — Runs** (P7 → P8) | `Run session C4 of CODE_IMPLEMENTATION_PLAN.md` | when C2, C3 and S are ✅ | pick the hardware config from its sweep table | 🔄 running (2026-12-08): sweep submitted first (DC4-1); factorial waits for your pick |
 | 2c | **C5 — Ramulator 2 check** (P7b: our model vs. cycle-level simulation, energy / latency / EDP) | `Run session C5 of CODE_IMPLEMENTATION_PLAN.md` | **now** (C2 ✅; alongside C4) | look at the random-pool results (DC5-5) before the rest runs | ⬜ |
-| 2d | **D — MIP scheduler** (P8b: R3.1, R2.5, R3.7; 16-bit adder first) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | **now** (touches only `MILP-Scheduling/`, alongside C4/C5) | answer DD-1 … DD-4; look at the 16-bit adder results before other netlists run | ⬜ |
+| 2d | **D — MIP scheduler** (P8b: R3.1, R2.5, R3.7; 16-bit adder first) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | **now** (touches only `MILP-Scheduling/`, alongside C4/C5) | answer DD-1 … DD-4; look at the 16-bit adder results before other netlists run | 🔄 running (2026-12-08): DD-1…4 answered; worktree `../ESO_D`, branch `rev1-D` |
 | 2e | **Y — Results runs** (every result and ablation the paper still needs, ours and baselines) | `Run session Y of CODE_IMPLEMENTATION_PLAN.md` | after C4, C5 and D; **its list of runs comes from you** (not planned yet) | give the list of results-section runs | ⬜ |
 | 3 | **X — Release** (P9r: anonymized code artifact, R2.9) | `Run session X of CODE_IMPLEMENTATION_PLAN.md` | when Y is ✅ (results final), alongside Z | give the anonymous GitHub repo link (DX-1) | ⬜ |
 | 3 | **Z — Paper** (P10 → P11) | `Run session Z of CODE_IMPLEMENTATION_PLAN.md` | when Y is ✅ | don't edit on overleaf.com while Z runs; review the text diff | ⬜ |
@@ -721,6 +721,8 @@ Choices made in code (rule 6):
 | DD-2 | Solvers | **(a) CPLEX (as now) + OR-Tools CP-SAT as a second solver** (free; its result also cross-checks CPLEX's). (b) CPLEX only |
 | DD-3 | Table 3's 32-bit multiplication row | **(a) Drop it** (D16; no netlist exists). (b) Synthesize a 32-bit multiplier netlist (MAJ and NOR) and run it (large; may not finish) |
 | DD-4 | Time limit per MIP window / monolithic run | **(a) As the stored logs** (comparable to the paper). (b) A new uniform limit, stated in the paper |
+
+**Your answers (2026-12-08).** DD-1: **(a) all of D-3.** DD-2: **(a) CPLEX + OR-Tools CP-SAT.** DD-3: **neither option: the 32-bit multiplication is done as 32 additions of the 32-bit adder (shift-and-add), so its intermediate memory = 2 × (32-bit adder's peak) + 2**; the row is kept and computed from the 32-bit adder result by that formula (stated as such in the paper). DD-4: **keep the time limits high**; while a MIP runs, its log shows progress (timestamped incumbent / bound / gap lines); and a run stopped midway (time limit, preemption, cancelled job) **resumes from saved progress** (the fixed windows so far + the best incumbent as a MIP start), not from the beginning.
 
 ## Phase Y — Results runs (session Y) ⬜
 
