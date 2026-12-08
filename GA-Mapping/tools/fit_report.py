@@ -170,7 +170,7 @@ def load_archives(d, exp):
 def plan_row(layers, hw_, pipelined, exp):
     return al.plan_model(layers, hw_, pipelined=pipelined, objective=exp["allocator_objective"],
                          latency_limit=exp["latency_limit_ns"], t_mode=exp["t_mode"],
-                         max_T=cfg.max_T(exp))
+                         max_T=cfg.max_T(exp), energy_tolerance=float(exp["energy_tolerance"]))
 
 
 def cmd_report(a):

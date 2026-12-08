@@ -121,6 +121,8 @@ def brute_obj(layers, cap, objective, limit=None):
         t = sum(layers[l][j].latency for l, j in enumerate(ch))
         if objective == "energy_then_latency":
             k = (e, t)
+        elif objective == "tol":
+            k = None
         elif objective == "latency_then_energy":
             k = (t, e)
         elif objective == "edp":
@@ -259,3 +261,27 @@ def test_group_reload_includes_array_write_time():
     assert p1.latency == pytest.approx(2 * (50 + 10 + 200))
     assert p1.t_array_write == pytest.approx(400)
     assert al.plan_model(layers, hw1, pipelined=False).latency >= p1.latency
+
+
+def test_energy_tolerance_equals_brute_force():
+    """energy_then_latency with a tolerance: least latency among selections within (1 + tol)
+    of the minimum energy (user decision 2026-12-08)."""
+    rng = random.Random(21)
+    for it in range(400):
+        layers = _toy(rng)
+        cap = rng.randint(5, 120)
+        tol = rng.choice([0.0, 0.01, 0.05, 0.2])
+        sel = []
+        for ch in itertools.product(*[range(len(c)) for c in layers]):
+            if sum(layers[l][j].pe for l, j in enumerate(ch)) <= cap:
+                sel.append(al._sums(layers, ch))
+        for solver in (("dp", "auto", "ilp") if it < N_ILP else ("dp", "auto")):
+            ch = al.select(layers, cap, "energy_then_latency", solver=solver, energy_tolerance=tol)
+            if not sel:
+                assert ch is None
+                continue
+            emin = min(e for e, _ in sel)
+            want = min((l, e) for e, l in sel if e <= emin * (1 + tol) * (1 + 1e-12))
+            e, l = al._sums(layers, ch)
+            assert sum(layers[li][j].pe for li, j in enumerate(ch)) <= cap
+            assert e <= emin * (1 + tol) * (1 + 1e-9) and l == pytest.approx(want[0])

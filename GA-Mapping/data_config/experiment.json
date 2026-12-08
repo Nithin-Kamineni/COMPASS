@@ -10,6 +10,8 @@
   "_t_mode": "searched = T per layer chosen by the allocator; fixed = the smallest uniform T that fits (each layer uses its largest allowed T <= that value)",
   "allocator_objective": "energy_then_latency",
   "_allocator_objective": "energy_then_latency | latency_then_energy | edp | energy_under_latency",
+  "energy_tolerance": 0.001,
+  "_energy_tolerance": "energy_then_latency: least model latency among the choices within this fraction of the minimum energy (user decision 2026-12-08: 0.1%; 0 = strict). Needed because passes lower the energy of attention GEMMs slightly (D12), and a strict minimum would buy 0.1% energy with several times the latency",
   "latency_limit_ns": null,
   "_latency_limit_ns": "only for energy_under_latency",
   "scheduler": "ESO",

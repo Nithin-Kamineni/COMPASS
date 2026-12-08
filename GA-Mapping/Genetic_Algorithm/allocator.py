@@ -29,7 +29,8 @@ Weight-stationary passes (P3b, D20). A layer's points now include mappings that 
 the pass count T (same energy, fewer PEs, more compute time), so the archive is non-dominated
 in (energy, energy + weight load, PEs, latency). ``solve_model`` replaces step 1: one point per
 layer within the chip, for the chosen objective (``allocator_objective`` in experiment.json):
-    energy_then_latency (default)  min sum E, then min sum latency at that energy
+    energy_then_latency (default)  min sum latency among selections with sum E within
+                                   energy_tolerance of the minimum (0 = strict lexicographic)
     latency_then_energy            the mirror image
     edp                            min (sum E) x (sum latency), exact over the (sum E, sum L) front
     energy_under_latency           min sum E  s.t.  sum latency <= limit
@@ -39,6 +40,7 @@ only when even the fewest-PE points do not fit.
 """
 from __future__ import annotations
 
+import bisect
 import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -116,6 +118,7 @@ class _TooManyStates(Exception):
 
 
 DP_MAX_STATES = 2_000_000
+FRONT_MAX_POINTS = 200_000
 
 
 def _dp_size(layers, cap) -> int:
@@ -175,10 +178,31 @@ def _mckp_ilp(layers, cap, key):
 # Two-objective selection (P3b)                                              #
 # ------------------------------------------------------------------------- #
 
-def _front_dp(layers, cap):
+class _Staircase:
+    """Non-dominated (E, L) points, E ascending and L strictly descending."""
+
+    def __init__(self):
+        self.E: List[float] = []
+        self.L: List[float] = []
+
+    def dominated(self, e: float, l: float) -> bool:
+        i = bisect.bisect_right(self.E, e) - 1
+        return i >= 0 and self.L[i] <= l
+
+    def add(self, e: float, l: float) -> None:
+        i = bisect.bisect_left(self.E, e)
+        j = i
+        while j < len(self.E) and self.L[j] >= l:
+            j += 1
+        self.E[i:j] = [e]
+        self.L[i:j] = [l]
+
+
+def _front_dp(layers, cap, max_points=None):
     """Exact Pareto front of (sum energy, sum latency) over one point per layer with
-    sum pe <= cap. State: total pe -> non-dominated list of (E, L, path); a state is dropped
-    if another state with no more PEs has a point that is no worse in both. Small instances only."""
+    sum pe <= cap. State: total pe -> non-dominated (E, L, path); a candidate is dropped if a
+    state with no more PEs already has a point no worse in both (future additions are the same
+    for both, and fewer PEs leave more room). ``max_points`` caps the kept states."""
     states: Dict[int, List[Tuple[float, float, Tuple[int, ...]]]] = {0: [(0.0, 0.0, ())]}
     for c in layers:
         nxt: Dict[int, List[Tuple[float, float, Tuple[int, ...]]]] = {}
@@ -189,34 +213,39 @@ def _front_dp(layers, cap):
                     continue
                 nxt.setdefault(t, []).extend((e + p.energy, l + p.latency, path + (j,)) for e, l, path in lst)
         pruned: Dict[int, List[Tuple[float, float, Tuple[int, ...]]]] = {}
-        front: List[Tuple[float, float]] = []      # best (E, L) seen at fewer-or-equal PEs
+        sc = _Staircase()
+        n = 0
         for t in sorted(nxt):
             keep = []
-            for e, l, path in sorted(nxt[t]):
-                if any(fe <= e and fl <= l for fe, fl in front) or any(ke <= e and kl <= l for ke, kl, _ in keep):
+            for e, l, path in sorted(nxt[t], key=lambda x: (x[0], x[1])):
+                if sc.dominated(e, l):
                     continue
+                sc.add(e, l)
                 keep.append((e, l, path))
             if keep:
                 pruned[t] = keep
-                front.extend((e, l) for e, l, _ in keep)
+                n += len(keep)
+        if max_points is not None and n > max_points:
+            raise _TooManyStates
         states = pruned
         if not states:
             return []
     allp = [x for lst in states.values() for x in lst]
     out = []
-    for e, l, path in sorted(allp):
+    for e, l, path in sorted(allp, key=lambda x: (x[0], x[1])):
         if out and out[-1][1] <= l:
             continue
         out.append((e, l, path))
     return out
 
 
-def _pick(front, objective, latency_limit=None):
+def _pick(front, objective, latency_limit=None, energy_tolerance=0.0):
     """Choose from a Pareto front [(E, L, path)] sorted by E (L strictly decreasing)."""
     if not front:
         return None
     if objective == "energy_then_latency":
-        return front[0]
+        ok = [x for x in front if x[0] <= front[0][0] * (1 + energy_tolerance)]
+        return ok[-1]          # the least latency within the tolerance
     if objective == "latency_then_energy":
         return front[-1]
     if objective == "edp":
@@ -296,15 +325,94 @@ def _lex_ilp(layers, cap, first, second, bound=None):
 
 
 def select(layers: Sequence[Sequence[Point]], cap: int, objective: str = "energy_then_latency",
-           latency_limit: Optional[float] = None, solver: str = "auto") -> Optional[List[int]]:
-    """One point per layer within ``cap`` PEs, best for ``objective`` (exact)."""
+           latency_limit: Optional[float] = None, solver: str = "auto",
+           energy_tolerance: float = 0.0, info: Optional[dict] = None) -> Optional[List[int]]:
+    """One point per layer within ``cap`` PEs, best for ``objective`` (exact).
+    ``energy_tolerance`` (energy_then_latency only): least latency among the selections whose
+    energy is within that fraction of the minimum."""
     if any(len(c) == 0 for c in layers) or sum(min(p.pe for p in c) for c in layers) > cap:
         return None
-    if solver == "dp" or (solver == "auto" and _dp_size(layers, cap) <= 200_000):
-        x = _pick(_front_dp(layers, cap), objective, latency_limit)
-        return None if x is None else list(x[2])
+    idx = None
     if objective == "energy_then_latency":
-        return _lex_ilp(layers, cap, "energy", "latency")
+        # exact reduction: points that cannot be part of a selection within the tolerance
+        e1 = mckp(layers, cap, key="energy", solver="dp" if solver == "dp" else "auto")
+        if e1 is None:
+            return None
+        lim = _sums(layers, e1)[0] * (1 + energy_tolerance) * (1 + REL_TOL)
+        layers, idx = _slack_filter(layers, "energy", lim)
+    out = None
+    if solver == "dp":
+        x = _pick(_front_dp(layers, cap), objective, latency_limit, energy_tolerance)
+        out = None if x is None else list(x[2])
+    else:
+        try:
+            if solver == "ilp":
+                raise _TooManyStates
+            x = _pick(_front_dp(layers, cap, max_points=FRONT_MAX_POINTS), objective, latency_limit,
+                      energy_tolerance)
+            out = None if x is None else list(x[2])
+            if info is not None:
+                info["solver"] = "front_dp (exact)"
+        except _TooManyStates:
+            if info is not None:
+                info["solver"] = "ilp"
+            out = _select_ilp(layers, cap, objective, latency_limit, energy_tolerance, info)
+    if out is None or idx is None:
+        return out
+    return [idx[l][j] for l, j in enumerate(out)]
+
+
+ILP_TIME_LIMIT_S = 600   # CBC limit for the two-constraint selection; the LP gap is recorded
+
+
+def _ilp_latency_within_energy(layers, cap, lim, info):
+    """min sum latency s.t. sum pe <= cap, sum energy <= lim (CBC, scaled: PEs by cap, energy as
+    offsets from each layer's minimum). Records the LP-relaxation lower bound and the gap of the
+    returned selection in ``info`` (CBC may stop at ILP_TIME_LIMIT_S)."""
+    import pulp
+
+    mins = [min(p.energy for p in c) for c in layers]
+    sl = max(p.latency for c in layers for p in c) or 1.0
+    se = max(lim - sum(mins), 1e-30)
+
+    def build(cat):
+        prob = pulp.LpProblem("tol", pulp.LpMinimize)
+        x = {(l, j): pulp.LpVariable(f"x_{l}_{j}", lowBound=0, upBound=1, cat=cat)
+             for l, c in enumerate(layers) for j in range(len(c))}
+        prob += pulp.lpSum(layers[l][j].latency / sl * v for (l, j), v in x.items())
+        for l, c in enumerate(layers):
+            prob += pulp.lpSum(x[(l, j)] for j in range(len(c))) == 1
+        prob += pulp.lpSum(layers[l][j].pe / cap * v for (l, j), v in x.items()) <= 1
+        prob += pulp.lpSum((layers[l][j].energy - mins[l]) / se * v for (l, j), v in x.items()) <= 1
+        return prob, x
+
+    lp, _ = build("Continuous")
+    lp.solve(pulp.PULP_CBC_CMD(msg=False))
+    bound = pulp.value(lp.objective) * sl if pulp.LpStatus[lp.status] == "Optimal" else None
+    prob, x = build("Binary")
+    prob.solve(pulp.PULP_CBC_CMD(msg=False, gapRel=0.0, gapAbs=0.0, timeLimit=ILP_TIME_LIMIT_S))
+    if pulp.value(prob.objective) is None:
+        return None
+    ch = [max(range(len(c)), key=lambda j: x[(l, j)].value() or 0) for l, c in enumerate(layers)]
+    if sum(layers[l][j].pe for l, j in enumerate(ch)) > cap or _sums(layers, ch)[0] > lim * (1 + 1e-9):
+        return None
+    lat = _sums(layers, ch)[1]
+    info["ilp_lp_bound_ns"] = bound
+    info["ilp_gap"] = None if bound is None else (lat - bound) / lat
+    return ch
+
+
+def _select_ilp(layers, cap, objective, latency_limit, energy_tolerance, info=None):
+    info = {} if info is None else info
+    if objective == "energy_then_latency":
+        ch = mckp(layers, cap, key="energy")
+        if ch is None:
+            return None
+        lim = _sums(layers, ch)[0] * (1 + energy_tolerance) * (1 + REL_TOL)
+        ch2 = _ilp_latency_within_energy(layers, cap, lim, info)
+        if ch2 is None or _sums(layers, ch2)[1] > _sums(layers, ch)[1]:
+            return ch
+        return ch2
     if objective == "latency_then_energy":
         return _lex_ilp(layers, cap, "latency", "energy")
     if objective == "energy_under_latency":
@@ -348,19 +456,20 @@ def restrict(layers: Sequence[Sequence[Point]], max_T: Optional[int] = None,
 
 def solve_model(layers: Sequence[Sequence[Point]], cap: int, objective: str = "energy_then_latency",
                 latency_limit: Optional[float] = None, t_mode: str = "searched",
-                max_T: Optional[int] = None, solver: str = "auto") -> Tuple[Optional[List[int]], Optional[int]]:
+                max_T: Optional[int] = None, solver: str = "auto",
+                energy_tolerance: float = 0.0, info: Optional[dict] = None) -> Tuple[Optional[List[int]], Optional[int]]:
     """(choice into ``layers``, uniform T for t_mode="fixed" else None); (None, None) if the
     model does not fit with these points."""
     if t_mode == "searched":
         cand, idx = restrict(layers, max_T)
-        ch = select(cand, cap, objective, latency_limit, solver)
+        ch = select(cand, cap, objective, latency_limit, solver, energy_tolerance, info)
         return (None if ch is None else [idx[l][j] for l, j in enumerate(ch)]), None
     if t_mode != "fixed":
         raise ValueError(t_mode)
     ts = sorted({p.passes for c in layers for p in c if max_T is None or p.passes <= max_T})
     for tu in ts:
         cand, idx = restrict(layers, max_T, tu)
-        ch = select(cand, cap, objective, latency_limit, solver)
+        ch = select(cand, cap, objective, latency_limit, solver, energy_tolerance, info)
         if ch is not None:
             return [idx[l][j] for l, j in enumerate(ch)], tu
     return None, None
@@ -397,12 +506,15 @@ def _banks(pe: int, hw: cm.Hardware) -> int:
 def plan_model(layers: Sequence[Sequence[Point]], hw: cm.Hardware, pipelined: bool,
                chip_pe: Optional[int] = None, objective: str = "energy_then_latency",
                latency_limit: Optional[float] = None, t_mode: str = "searched",
-               max_T: Optional[int] = None) -> Plan:
+               max_T: Optional[int] = None, energy_tolerance: float = 0.0) -> Plan:
     cap = hw.max_pe if chip_pe is None else int(chip_pe)
-    choice, tu = solve_model(layers, cap, objective, latency_limit, t_mode, max_T)
+    info: dict = {}
+    choice, tu = solve_model(layers, cap, objective, latency_limit, t_mode, max_T,
+                             energy_tolerance=energy_tolerance, info=info)
     if choice is not None:
         pts = [layers[l][j] for l, j in enumerate(choice)]
         return Plan(
+            notes=[f"selection: {info}"] if info else [],
             fits=True, mode="resident", choice=choice, groups=[(0, len(layers))],
             pe_used=sum(p.pe for p in pts), energy=sum(p.energy for p in pts), e_reload=0.0,
             e_filt_once=sum(p.e_filt for p in pts), reload_bits=0.0, reload_array_bits=0.0,

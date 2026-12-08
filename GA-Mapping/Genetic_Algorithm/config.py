@@ -21,7 +21,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 EXPERIMENT = os.path.join(ROOT, "data_config", "experiment.json")
 ARCH = os.path.join(ROOT, "data_config", "dram.json")
 
-KNOBS = ("capacity_GiB", "passes", "max_T", "t_mode", "allocator_objective", "latency_limit_ns",
+KNOBS = ("capacity_GiB", "passes", "max_T", "t_mode", "allocator_objective", "energy_tolerance",
+         "latency_limit_ns",
          "scheduler", "reserved_rows", "budget_steps", "reload_mode")
 OBJECTIVES = ("energy_then_latency", "latency_then_energy", "edp", "energy_under_latency")
 
@@ -48,6 +49,8 @@ def load_experiment(path: Optional[str] = None, overrides: Optional[Dict[str, An
         raise ValueError(f"allocator_objective {exp['allocator_objective']!r}")
     if exp["allocator_objective"] == "energy_under_latency" and exp["latency_limit_ns"] is None:
         raise ValueError("energy_under_latency needs latency_limit_ns")
+    if not 0 <= float(exp["energy_tolerance"]) < 1:
+        raise ValueError("energy_tolerance must be in [0, 1)")
     if exp["max_T"] is not None and int(exp["max_T"]) < 1:
         raise ValueError("max_T must be >= 1 or null")
     if exp["reload_mode"] not in ("pipelined", "sequential"):
