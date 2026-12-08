@@ -35,7 +35,8 @@
 | 2c | **C5 — Ramulator 2 check** (P7b: our model vs. cycle-level simulation, energy / latency / EDP) | `Run session C5 of CODE_IMPLEMENTATION_PLAN.md` | **now** (C2 ✅; alongside C4) | look at the random-pool results (DC5-5) before the rest runs | ⬜ |
 | 2d | **D — MIP scheduler** (P8b: R3.1, R2.5, R3.7; 16-bit adder first) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | **now** (touches only `MILP-Scheduling/`, alongside C4/C5) | answer DD-1 … DD-4; look at the 16-bit adder results before other netlists run | ⬜ |
 | 2e | **Y — Results runs** (every result and ablation the paper still needs, ours and baselines) | `Run session Y of CODE_IMPLEMENTATION_PLAN.md` | after C4, C5 and D; **its list of runs comes from you** (not planned yet) | give the list of results-section runs | ⬜ |
-| 3 | **Z — Paper** (P9 → P10 → P11) | `Run session Z of CODE_IMPLEMENTATION_PLAN.md` | when Y is ✅ | don't edit on overleaf.com while Z runs; review the text diff | ⬜ |
+| 3 | **X — Release** (P9r: anonymized code artifact, R2.9) | `Run session X of CODE_IMPLEMENTATION_PLAN.md` | when Y is ✅ (results final), alongside Z | choose host + license (DX-1, DX-2) | ⬜ |
+| 3 | **Z — Paper** (P10 → P11) | `Run session Z of CODE_IMPLEMENTATION_PLAN.md` | when Y is ✅ | don't edit on overleaf.com while Z runs; review the text diff | ⬜ |
 | — | **Resume** any session that stopped or ran out of context | the same line again | anytime | none | — |
 
 The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-07). **Since 2026-12-08 everything is merged into `main`** (rev1, rev1-A, -A2, -B, -C, -S; pushed to GitHub): new sessions (C2, C3, C4, C5, D, Y, Z) branch from `main` and merge back into `main` (read `rev1` as `main` in the rules below). Cluster jobs up to 600 CPU-h are pre-approved (D11), so sessions submit them without asking.
@@ -66,8 +67,9 @@ The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-
 | **C4** | **P7:** factorial (mapper × scheduler × substrate × seeds), hardware sweep, GA population/k ablation, NSGA-II fronts, pipelining check, `Results_rev1/SUMMARY.md`. **P8:** ReRAM endurance, MIP checker, 16-bit Table 1 re-runs, k/m rule |
 | **C5** | **P7b:** OptiPIM's Ramulator 2 PIM extension set to our hardware, converter from our genomes to its traces, weight-write commands, command-counter energy; sampled layer mappings of ours and the C2/C3 baselines; analytical vs. simulated latency, energy and EDP (refreshed Fig. 12) |
 | **D** | **P8b:** MIP scheduler (R3.1 formulation + checker + proof, R2.5 k/m rule, R3.7 Table 2/3 + Fig. 11 re-runs), 16-bit adder first |
-| **Y** | All remaining result and ablation runs for the paper (list from you) |
-| **Z** | **P9:** one script per figure/table + PROVENANCE.md + release cleanup. **P10:** `main.tex` edits (REVISION_CHANGES_PLAN §3) + new name. **P11:** `rebuttal.tex` responses, latexdiff, build check |
+| **Y** | All remaining result and ablation runs for the paper (list from you), each with its figure/table script + PROVENANCE.md rows (P9) |
+| **X** | **P9r:** release cleanup and the anonymized artifact (R2.9) |
+| **Z** | (P9 moved: figure scripts → Y, release → X) **P10:** `main.tex` edits (REVISION_CHANGES_PLAN §3) + new name. **P11:** `rebuttal.tex` responses, latexdiff, build check |
 
 ---
 
@@ -728,6 +730,21 @@ The full list of runs comes from you (results section of the paper). Known requi
 - [ ] **BERT in the baseline runs:** it was left out "for now" (P6a-4, pilot); the code handles attention layers (D12, `test_attention_operand_charged_per_inference`), so BERT joins every baseline run.
 - [ ] **R2.1 sensitivity sweep** (C4's hardware sweep, if kept) as a sensitivity table; the non-idealities themselves are C5-4b.
 - [ ] **R3.4 mapper × scheduler cells** at the reserved rows you choose (now: 16 for everyone = scheduler ESO; C4's `tools/factorial.py`).
+- [ ] **Figure and table scripts (P9, moved here 2026-12-08):** every run Y makes comes with the script that turns its results into the paper's figure or table (`Overleaf/figures/` PDF or a `.tex` table, print size checked), one script per figure/table, runnable with one command, reading only committed result files; a `PROVENANCE.md` row per figure/table (script, input files, git hash, the command). Z only places them.
+
+## Phase P9r — Code release (session X) ⬜
+
+Answers R2.9 ("code not open source"). Starts when Y's results are final, alongside Z; touches only the release copy, never the results.
+- [ ] **X-1 Inventory:** every file the paper's numbers depend on (Y's scripts and PROVENANCE.md, `GA-Mapping/`, `MILP-Scheduling/`, configs, the C5 simulator patch); everything else (scratch, `cli copy.py`, stale `results/`, logs, debug files, `Cinnamon/{c,tmp,tree}.json`) left out.
+- [ ] **X-2 Anonymize:** no author names, emails, cluster paths (`/blue/rewetz/...`), group names, git history or remote URLs in the artifact; a grep check that fails on any of them.
+- [ ] **X-3 Run from scratch:** `README.md` with one command per figure/table (from Y's PROVENANCE.md), `requirements.txt` with pinned versions, data download steps; CPLEX is commercial: document the academic license and add a free-solver fallback (CBC via PuLP, or CP-SAT if session D adopted it) for small MIP runs; third-party code (OptiPIM/Ramulator, MAPSIM, GAMMA/MEDEA references) by license and link, not copied when the license forbids it.
+- [ ] **X-4 Clean-machine test:** fresh clone of the artifact in a new directory on a compute node, new environment, run the README's quick commands (tests + one figure from committed results + one small GA layer + one small MIP); the output matches the committed numbers.
+- [ ] **X-5 Publish (DX-1):** upload, link into the paper (Z) and the rebuttal (R2.9 answer).
+
+| # | Question | Options (suggested first) |
+|---|---|---|
+| DX-1 | Where | **(a) anonymous.4open.science now, public GitHub on acceptance.** (b) Zenodo with a DOI now (not anonymous unless uploaded anonymously) |
+| DX-2 | License | **(a) MIT** (as GAMMA). (b) BSD-3. (c) Apache-2.0 |
 
 ## Phases P9–P11 — after the code (session Z) ⬜
 
@@ -736,7 +753,7 @@ The full list of runs comes from you (results section of the paper). Known requi
 - [ ] **R2.2 data-flow (write-up):** an "Execution model" paragraph + timeline figure: weights resident (allocator), pipelined reload into idle banks (D14, D19), weight-stationary passes (P3b), one input load and one output write per layer, no host traffic between operations inside a layer; output reuse between layers stated as a limitation / future work (P8 item not run).
 - [ ] **R2.1 text:** execution model (static command order from the controller; contention on channels, modelled), the C5 check including C5-4b's per-mechanism table, and the sensitivity table from Y.
 - [ ] **Gate D26 latency cases:** the text for whatever you decide in Y.
-P9: one script per figure and table, plus PROVENANCE.md and release cleanup. P10: `main.tex` edits from REVISION_CHANGES_PLAN §3. P11: rebuttal.tex responses, latexdiff, build check.
+P9 moved (2026-12-08): figure/table scripts + PROVENANCE.md → session Y; release cleanup → session X. P10: `main.tex` edits from REVISION_CHANGES_PLAN §3 (uses Y's figures and X's artifact link). P11: rebuttal.tex responses, latexdiff, build check.
 
 ---
 
