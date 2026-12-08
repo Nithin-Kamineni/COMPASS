@@ -66,6 +66,10 @@ class GAConfig:
     mutation_rate_start: float = 0.3
     tournament_k: int = 3
     elite: int = 40
+    # Independent runs per search (seeds seed, seed + 1, ...; best kept). Used by the cli
+    # (--restarts) and the archive runs; run_ga itself is one run. 2 since 2026-12-08: two runs
+    # of 1024 x 200 reached the best known mapping in 320/320 bench pairs.
+    restarts: int = 2
     # Replace random non-elite slots with random genomes each generation (exploration).
     immigration_rate: float = 0.1
     seed: int = 0

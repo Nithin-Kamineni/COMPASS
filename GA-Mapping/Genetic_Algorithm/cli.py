@@ -122,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--restarts",
         type=int,
-        default=1,
+        default=_GA0().restarts,
         help="Independent GA runs with seeds seed, seed+1, ...",
     )
     p.add_argument(

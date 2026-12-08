@@ -100,13 +100,15 @@ def archive_job(args):
     t0 = time.time()
     evals = 0
     from Genetic_Algorithm.ga_optimizer import archive_add, evaluate_full
-    for k in range(int(exp["budget_steps"])):
-        st_ = GAStats()
-        run_ga(replace(spec, pe_budget=max(1, chip >> k)), GAConfig(seed=k),
-               stats=st_, keep_archive=True)
-        evals += st_.evals
-        for g in st_.archive:
-            archive_add(merged, g, evaluate_full(spec, g))
+    nb = int(exp["budget_steps"])
+    for k in range(nb):
+        for r in range(GAConfig().restarts):      # independent runs per budget, seeds k + r*nb
+            st_ = GAStats()
+            run_ga(replace(spec, pe_budget=max(1, chip >> k)), GAConfig(seed=k + r * nb),
+                   stats=st_, keep_archive=True)
+            evals += st_.evals
+            for g in st_.archive:
+                archive_add(merged, g, evaluate_full(spec, g))
     n_var = expand_archive(spec, merged) if exp["passes"] else 0
     d = {"key": key, "layer": os.path.relpath(path, ROOT), "substrate": sub,
          "archive": [[list(g), list(v)] for g, v in merged.items()],
