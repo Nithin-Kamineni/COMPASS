@@ -75,6 +75,14 @@ class GAConfig:
     stall_tol: float = 1e-6           # F9: relative improvement that counts
     graded_penalty: bool = True       # F10
     uniform_crossover: bool = False   # F11: per-dimension uniform crossover
+    # F15 (P3b, after ATiM's balanced sampling, arXiv 2412.19630 Sec. 5.2.3): during the first
+    # ``niching_fraction`` of the generations, elites and parents are drawn evenly from niches
+    # of the population instead of from the population as a whole, so no single kind of mapping
+    # crowds out the others early. Niche key (``niche_key``): "passes" = floor(log2 T),
+    # "loop_order" = the P and Q loop-order genes (conv), "both" = the pair.
+    niching: bool = False
+    niche_key: str = "both"
+    niching_fraction: float = 0.4
 
 
 @dataclass
@@ -636,6 +644,51 @@ class GAStats:
     archive: Dict[Tuple[int, ...], Tuple[float, ...]] = field(default_factory=dict)
 
 
+def _niche_of(spec: ProblemSpec, g: Sequence[int], key: str) -> Tuple[int, ...]:
+    out: Tuple[int, ...] = ()
+    if key in ("passes", "both"):
+        T = 1
+        for i in (cm.pass_dims(spec.kernel) if spec.passes else ()):
+            T *= spec.triple_choices[i][g[i]][3]
+        out += (T.bit_length() - 1,)
+    if key in ("loop_order", "both") and spec.kernel == "conv2d":
+        n = len(spec.problem)
+        out += (g[n], g[n + 1])        # loop orders of P and Q
+    if key not in ("passes", "loop_order", "both"):
+        raise ValueError(f"niche_key {key!r}")
+    return out
+
+
+def _niches(spec, pop, f, key) -> List[List[int]]:
+    """Population indices grouped by niche, each group sorted best first."""
+    groups: Dict[Tuple[int, ...], List[int]] = {}
+    for i, g in enumerate(pop):
+        groups.setdefault(_niche_of(spec, g, key), []).append(i)
+    return [sorted(v, key=lambda i: f[i]) for _k, v in sorted(groups.items())]
+
+
+def _balanced_elites(niches: List[List[int]], n: int) -> List[int]:
+    """Round-robin over niches (best niches first), taking each niche's next best."""
+    order = sorted(niches, key=lambda v: v[0])
+    out, depth = [], 0
+    while len(out) < n and any(depth < len(v) for v in order):
+        for v in order:
+            if depth < len(v) and len(out) < n:
+                out.append(v[depth])
+        depth += 1
+    return out
+
+
+def _niche_tournament(pop, f, niches, k, rng) -> List[int]:
+    v = niches[rng.randrange(len(niches))]
+    best = v[rng.randrange(len(v))]
+    for _ in range(max(1, min(k, len(v))) - 1):
+        j = v[rng.randrange(len(v))]
+        if f[j] < f[best]:
+            best = j
+    return pop[best][:]
+
+
 def _initial_population(spec: ProblemSpec, cfg: GAConfig, rng: random.Random,
                         fit: Fitness) -> List[List[int]]:
     if not cfg.seeded_init:
@@ -676,10 +729,20 @@ def run_ga(
         gens_run = gen + 1
         mrate = _mutation_rate_for_generation(cfg, gen)
         ranked = sorted(range(len(pop)), key=lambda i: f[i])
-        new_pop: List[List[int]] = [pop[ranked[i]][:] for i in range(min(cfg.elite, len(pop)))]
+        niches = None
+        if cfg.niching and gen < cfg.niching_fraction * cfg.generations:
+            niches = _niches(spec, pop, f, cfg.niche_key)
+        if niches is None:
+            new_pop: List[List[int]] = [pop[ranked[i]][:] for i in range(min(cfg.elite, len(pop)))]
+        else:
+            new_pop = [pop[i][:] for i in _balanced_elites(niches, min(cfg.elite, len(pop)))]
         while len(new_pop) < cfg.population:
-            p1 = tournament_select(pop, f, cfg.tournament_k, rng)
-            p2 = tournament_select(pop, f, cfg.tournament_k, rng)
+            if niches is None:
+                p1 = tournament_select(pop, f, cfg.tournament_k, rng)
+                p2 = tournament_select(pop, f, cfg.tournament_k, rng)
+            else:  # F15: pick a niche uniformly, then a tournament inside it
+                p1 = _niche_tournament(pop, f, niches, cfg.tournament_k, rng)
+                p2 = _niche_tournament(pop, f, niches, cfg.tournament_k, rng)
             if cfg.uniform_crossover:
                 c1, c2 = crossover_uniform_dim(spec, p1, p2, rng, cfg.crossover_rate)
             else:

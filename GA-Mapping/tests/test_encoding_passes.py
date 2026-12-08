@@ -259,3 +259,22 @@ def test_factor_move_and_local_search_with_max_T():
         g = random_genome(s, rng)
         repair(s, g, rng)
         local_search(s, g, Fitness(s, graded=True), rng, 200)
+
+
+def test_niching_runs_and_is_off_by_default():
+    """F15 knob: off by default (GAConfig().niching is False); with it on the GA still returns a
+    feasible mapping and balanced elites come from several niches."""
+    from Genetic_Algorithm.ga_optimizer import _balanced_elites, _niches
+    assert GAConfig().niching is False
+    path = _bench_paths()[0]
+    s = spec_for(path, "majority", passes=True)
+    for key in ("passes", "loop_order", "both"):
+        g, f, _t, _m = run_ga(s, GAConfig(seed=0, generations=10, niching=True, niche_key=key))
+        assert evaluate_full(s, g).feasible
+    rng = random.Random(0)
+    pop = [random_genome(s, rng) for _ in range(64)]
+    fit = [evaluate_full(s, g).fitness for g in pop]
+    ni = _niches(s, pop, fit, "both")
+    el = _balanced_elites(ni, 10)
+    assert len(el) == min(10, len(pop)) and len(set(el)) == len(el)
+    assert len({tuple(_n) for _n in ni if set(_n) & set(el)}) >= min(len(ni), 2)

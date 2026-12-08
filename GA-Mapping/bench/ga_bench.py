@@ -103,7 +103,14 @@ VARIANTS = {
     "F11": dict(C, uniform_crossover=True),
     "R": dict(C, generations=500),                                # reference: 10x longer
     "P": dict(C, passes=True),                                    # P3b: weight-stationary passes
+    "NI": dict(C, niching=True),                                  # F15: balanced niches (both keys)
+    "NIp": dict(C, niching=True, niche_key="passes"),
+    "NIo": dict(C, niching=True, niche_key="loop_order"),
 }
+# population / generation sweep (P3b, 2026-12-08): elite scales with the population (10 at 256)
+for _n in (256, 512, 1024, 2048):
+    for _g in (50, 100, 200):
+        VARIANTS[f"N{_n}G{_g}"] = dict(C, population=_n, generations=_g, elite=max(10, _n // 25))
 
 
 def combined(keep):
