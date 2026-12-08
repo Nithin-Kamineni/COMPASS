@@ -91,7 +91,17 @@ def main() -> int:
          "intermediates (outputs included), the quantity our MIP minimizes (Table 1). (MAPSIM frees "
          "a gate's last-use operands before writing its result, but the array still needs the "
          "operand rows and the result row at once, so the row count, not the end-of-cycle "
-         "occupancy `peak_inter_rows` in `raw.csv`, is the requirement.)", "",
+         "occupancy `peak_inter_rows` in `raw.csv`, is the requirement.) In modes l-level and po "
+         "MAPSIM places primary inputs with one blank row each (blanksize 2, Scheduler.cpp), so on "
+         "one array it needs at least 2|PI| rows whatever its intermediate need; where the "
+         "l-level/po value equals |PI|, that placement rule, not the schedule, sets it. woia packs "
+         "the inputs without blanks. MAPSIM considers ready gates in index order (at most 51 per "
+         "cycle), so its result depends on the gate order of the Verilog; the converter keeps our "
+         "file order where it is a valid topological order and otherwise sorts topologically "
+         "(add28–add32 and adder_29bit–adder_32bit list some gates before their operands), which "
+         "is where the woia column breaks its trend.", "",
+         "MIP values marked *MIP log* are the logged results of the pre-rev1 runs (not re-run here; "
+         "the 16-bit re-runs are P8).", "",
          "✗ = MAPSIM did not produce a valid schedule (reason in `raw.csv`); – = no value. "
          f"Invalid runs: {n_invalid} of {len(rows)}.", ""]
 

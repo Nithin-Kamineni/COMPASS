@@ -10,8 +10,7 @@ For every netlist and MAPSIM mode (l-level, po, woia) two measurements:
           the same quantity our MIP minimizes. Reported: arrays used, copies,
           cycles, peak rows.
   single  one array; the smallest row count with which MAPSIM completes
-          (bisection, then the three row counts below it are re-checked and
-          must fail). That row count minus |PI| is comparable to our MIP's
+          (linear scan from |PI| + 1; every smaller count is run and fails). That row count minus |PI| is comparable to our MIP's
           intermediate memory (Table 1).
 
 A run counts as valid only if MAPSIM exits 0, its status is 0 (no PI overflow,
@@ -116,33 +115,16 @@ def run_once(binary: str, vfile: str, bench: str, mode: str, rows: int, arrays: 
         shutil.rmtree(work, ignore_errors=True)
 
 
-def smallest_single_array(run, lo: int, hi: int) -> tuple[dict | None, int]:
-    """Smallest rows in [lo, hi] for which run(rows) is valid on one array (bisection,
-    then the three values below re-checked). Returns (result at that row count, checked_below)."""
-    best = None
-    r = run(hi)
-    while not r["valid"]:                       # grow the upper end until it fits
-        if hi > 8192:
-            return None, 0
-        lo, hi = hi + 1, hi * 2
-        r = run(hi)
-    best = r
-    while lo < hi:
-        mid = (lo + hi) // 2
-        r = run(mid)
+def smallest_single_array(run, lo: int, hi: int = 8192) -> tuple[dict | None, int]:
+    """Smallest rows >= lo for which run(rows) is valid on one array. A linear scan, not a
+    bisection: feasibility is not monotone in the row count (MAPSIM's greedy row choice
+    changes with it), and a failing run ends within ~100 cycles (stall guard), so the scan
+    is cheap. Returns (result at that row count, number of row counts below it that failed)."""
+    for rows in range(lo, hi + 1):
+        r = run(rows)
         if r["valid"]:
-            hi, best = mid, r
-        else:
-            lo = mid + 1
-    below = 0
-    for k in range(1, 4):                      # feasibility need not be monotone: re-check below
-        if best["rows"] - k < 1:
-            break
-        r = run(best["rows"] - k)
-        if r["valid"]:
-            return smallest_single_array(run, 1, best["rows"] - k)
-        below += 1
-    return best, below
+            return r, rows - lo
+    return None, hi - lo + 1
 
 
 def job(args) -> list[dict]:
@@ -167,8 +149,7 @@ def job(args) -> list[dict]:
             log(f"{nl.name} {mode} budget rows={r['rows']} valid={r['valid']} {r['reason']} ({time.time()-t0:.1f}s)")
         if "single" in kinds:
             t0 = time.time()
-            best, below = smallest_single_array(lambda rows: run(rows, 1), len(nl.inputs) + 1,
-                                                len(nl.inputs) + max(16, R))
+            best, below = smallest_single_array(lambda rows: run(rows, 1), len(nl.inputs) + 1)
             if best is None:
                 rows_out.append({**base, "mode": mode, "kind": "single", "num_arrays": 1, "valid": 0,
                                  "reason": "no row count up to 8192 completes"})
