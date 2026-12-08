@@ -240,3 +240,19 @@ time of the step (pipelined: overlapped with the previous group's compute, D4b/D
 | W8 | ReRAM crossbar row write | 2 cycles (SET phase, RESET phase) × T_NOR 1.1 ns = 2.2 ns | ns | [FLOATPIM] Sec. 4.1, p.806 ("row-parallel write operation that writes the same value to all rows only in two cycles"); Sec. 7.1, p.810 (T_NOR 1.1 ns) | Derived | not binding: crossbars have their own row drivers ([FLOATPIM] Sec. 4.4), so 4096 crossbars × 256 bit / 2.2 ns far exceeds the bus |
 | W9 | Not used (recorded) | RowClone FPM 90 ns per row (same subarray, same columns, DDR3); PSM 540 ns per 4 KB; LISA RBM per hop (section 8) | — | [ROWCLONE] Table 3; [LISA] Table 1 | Published | Faster for extra copies in the same columns of one subarray, but cannot shift a copy to other columns; kept as a possible refinement, not modelled |
 | W10 | NOT FOUND | HBM2E tCCD_L and tWR in ns; a cap on concurrent ReRAM crossbar writes | — | — | — | we use the HBM2 timings (W2, W3) |
+
+## 11. P7 hardware sweep configurations (session C4, 2026-12-08)
+
+`tools/hw_sweep.py make` writes one dram.json per configuration (channels × rows per PE × input
+buffer) into `results_rev1/sweep/<cfg>/dram.json`; every other value is section 7's. What each
+axis changes and where it is published:
+
+| # | Axis | Values | Source | Status | Maps into model |
+|---|---|---|---|---|---|
+| H1 | Channels per stack | 8 (HBM2E, G1); **16** (HBM3: 16 channels of 64 bits, 2 pseudo-channels each, 6.4 Gb/s per pin, JEDEC JESD238, Jan. 2022; read via The Register 2022-01-28 and Synopsys' HBM3 bulletin, the standard itself was not readable) | as stated | Published (secondary for HBM3) | `geometry.numChannels`; per-channel bandwidth stays 409.6 bit/ns = 64 × 6.4 Gb/s (HBM3) = 128 × 3.2 Gb/s (HBM2E, S16) |
+| H2 | Channels per stack | **4**: no HBM or PIM DRAM device with 4 channels found. The closest published stacked part is Wide I/O DRAM (Samsung ISSCC 2011, 4 × 128 I/O channels, 12.8 GB/s; abstract only, not verified), whose channels are far slower than 409.6 bit/ns | — | **NOT FOUND** (rule 9): the 4-channel rows are a sensitivity point, not a device | same field |
+| H3 | Rows per PE | 256 (default, D19); **512** | DRAM: 512-row subarrays and 512 × 512 mats in HBM2 ([OCONNOR17] Sec. 2.2; [CHATTERJEE17] Sec. III), G6/G7. ReRAM: "Reasonable sizes of RRAM arrays are 512 × 512 and 1024 × 1024" and evaluation on 512 × 512 MAGIC arrays (Haj-Ali et al., IMAGING, IEEE TCAS-I 65(12), 2018, Sec. III-E, Table IV, Sec. V); 22 nm ReRAM CIM macro with 512 × 512 subarrays (Xue et al., ISSCC 2020, 15.4, via the survey arXiv 2109.03934 Table 3, primary not read) | Published | `numRowPhysical`; PEs per bank halve at a fixed capacity; our row budget = rows − 16 |
+| H4 | SIM-DRAM add energy at 512 rows | 3.1494 × 512/256 = 6.2988 pJ per lane | section 9: Ambit's 1024-row per-command energy is already scaled by the bitline length (256/1024); 512 rows → 512/1024 | Derived | `majority.E_add_pJ_per_lane`; latency (49 ns per AAP) unchanged |
+| H5 | MAGIC values at 512 rows | unchanged | per-cell SET/NOR energies and gate delays (section 9, M-rows) do not depend on the array height | Derived | — |
+| H6 | MAGIC concurrency | every crossbar of a bank (= pesPerBank of the configuration) | as at the default (4096 = 4096) | Same rule | `magic.concurrentPEsPerBank` |
+| H7 | Input buffer | on (D6) / off | D6 | — | `inputBuffer` |

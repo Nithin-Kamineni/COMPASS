@@ -401,8 +401,13 @@ def coeff_map_for(triples, combs: Dict[str, int]) -> Dict[str, int]:
 # ---------------------------------------------------------------- scoring
 
 def score(res: OptiPIMResult, mlir_path: str, arch_json: str, substrate: str = "majority",
-          chip_pes: Optional[int] = None) -> Dict:
+          chip_pes: Optional[int] = None, reserved_rows: int = 0) -> Dict:
     """Convert one result and score it with our cost model (``cost_model.evaluate``).
+
+    ``reserved_rows``: rows of every subarray the logic scheduler keeps for intermediates
+    (DC4-3, 2026-12-08: the baseline reserves the rows of the scheduler it is paired with, as
+    the original paper gave the baselines CONE's rows); the column is stacked over subarrays of
+    numRowPhysical - reserved_rows data rows.
 
     ``feasible_in_our_model``: our row/column/PE constraints (``cost_model.violations``) on
     the converted mapping, with the row check applied to the compute subarray. A bank-level
@@ -430,9 +435,9 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, substrate: str = "
                    "(layer file changed since OptiPIM ran, or an operator OptiPIM reads differently)")
         return rec
     rec["coeffs_match"] = check_coeffs(res)
-    # A converted baseline column is stacked over subarrays of numRowPhysical rows (256): rows
-    # 0-255 are subarray 0 (session C, 2026-12-08). Our own mappings keep numRow (240) per PE.
-    sub_rows = int(json.loads(Path(arch_json).read_text())["numRowPhysical"])
+    # A converted baseline column is stacked over subarrays of numRowPhysical - reserved_rows
+    # data rows: rows 0 .. sub_rows-1 are subarray 0 (session C, 2026-12-08; reserved rows DC4-3).
+    sub_rows = int(json.loads(Path(arch_json).read_text())["numRowPhysical"]) - int(reserved_rows)
     if res.level == "bank":
         sm = bank_to_subarray(res, layer, sub_rows, hw.num_col)
     else:
@@ -460,6 +465,7 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, substrate: str = "
                feasible_in_our_model=bool(v.pe <= 0 and v.col <= 0 and row_ok
                                           and sm.capacity_pes <= (chip_pes or hw.max_pe)),
                fits_one_subarray=sm.vertical_spread == 1, subarray_rows=sub_rows,
+               reserved_rows=int(reserved_rows),
                copy_model="operand-level (operand_copy_schedule)",
                intra_row_copies_per_pe={str(h): n for h, n in sorted(copies.items())},
                e_intra_once_lower_bound=e_once, t_intra_ns=t_intra,
@@ -469,7 +475,7 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, substrate: str = "
 
 
 def import_dir(log_root: str, level: str, arch_json: str, out_jsonl: str,
-               substrate: str = "majority", chip_pes: Optional[int] = None) -> int:
+               substrate: str = "majority", chip_pes: Optional[int] = None, reserved_rows: int = 0) -> int:
     """Score every log under <log_root>/<level>/<model>/*.log into one JSONL file."""
     from .optipim_run import GA_ROOT, MODELS, all_layers
     rows = []
@@ -488,7 +494,7 @@ def import_dir(log_root: str, level: str, arch_json: str, out_jsonl: str,
                                  "matmul, batch_matmul only)"})
             continue
         try:
-            rec = score(res, str(mlir), arch_json, substrate, chip_pes)
+            rec = score(res, str(mlir), arch_json, substrate, chip_pes, reserved_rows)
             txt = log.read_text()
             if "\nSURROGATE:" in txt:
                 rec["surrogate"] = "depthwise run as a conv with one input channel (optipim_run.depthwise_surrogate)"
@@ -507,7 +513,8 @@ def import_dir(log_root: str, level: str, arch_json: str, out_jsonl: str,
 
 
 def import_heur(heur_root: str, variant: str, arch_json: str, out_jsonl: str,
-                substrate: str = "majority", chip_pes: Optional[int] = None, rule_gap: bool = True) -> int:
+                substrate: str = "majority", chip_pes: Optional[int] = None, rule_gap: bool = True,
+                reserved_rows: int = 0) -> int:
     """Score OptiPIM's shipped HEUR mappings on our layers; layers without a shipped trace get the
     same heuristic's mapping from ``heur.rule`` (``heur_trace`` = "rule (heur.py)"), unless
     ``rule_gap`` is False (then they are recorded as "missing").
@@ -541,7 +548,7 @@ def import_heur(heur_root: str, variant: str, arch_json: str, out_jsonl: str,
         res = trace_to_result(hit[0], model, mlir.name, level="bank")
         res.mode = variant
         try:
-            rec = score(res, str(mlir), arch_json, substrate, chip_pes)
+            rec = score(res, str(mlir), arch_json, substrate, chip_pes, reserved_rows)
         except Exception as e:  # recorded, never dropped
             rec = {"model": model, "layer": mlir.name, "level": "bank", "mode": variant,
                    "status": "error", "note": f"{type(e).__name__}: {e}"}
