@@ -4,6 +4,16 @@ Framework for Optimizing Model, Layer, and Tile-Stationary Dataflows in CIM Acce
 27354ee). Only the allocator differs from ours: the per-layer mappings are **our** archive points,
 restricted to T = 1 (TriCIM has no weight-stationary passes, D27).
 
+**Per-layer mappings (since 2026-12-08, user decision): TriCIM's own mapper.** TriCIM maps every
+layer with CiMLoop/Timeloop at the tile count the allocator gives it (code ``parallel_executor.py``,
+``N_TILE = tiles_l``; ``mapper.yaml``: random_pruned, victory_condition 100, search_size 10000).
+``layer_points`` runs our Timeloop mapper (``timeloop_mapper.py``: random_pruned on our genome, no
+passes) with those settings, one search per PE limit chip >> k (k < budget_steps, as our archives),
+objective energy (D23; TriCIM's mapper.yaml optimizes delay). The mapper at x PEs = the best of the
+searches at limits <= x (a power-of-two grid; TriCIM's own code snaps group allocations to powers of
+two or divisors). The earlier variant fed TriCIM our GA's mappings, i.e. our search (kept only as a
+check row, "TriCIM on our mappings").
+
 TriCIM as published, and how each step maps onto our chip (PE = TriCIM tile; a layer's cost at x
 PEs = its best archive point with at most x PEs, as TriCIM's per-layer mapper at N_TILE = x):
 * Region (Sec. III; code main.py:104-215): model-stationary if the model fits, else
@@ -273,6 +283,36 @@ def _layer_stationary(costs, macs, cap, hw, rng):
     return dict(fits=False, mode="layer-stationary", energy=e, latency=lat, groups=groups, pe_alloc=alloc,
                 e_reload=sum(p.e_filt for p in pts), bo_calls=n, groupings=len(gs),
                 groupings_capped=len(gs) >= DFS_LIMIT)
+
+
+MAPPER_VICTORY = 100       # TriCIM mapper.yaml victory_condition
+MAPPER_SEARCH_SIZE = 10000  # TriCIM mapper.yaml search_size (one search per PE limit)
+SETTINGS["mapper"] = (f"Timeloop random_pruned (timeloop_mapper.py), victory {MAPPER_VICTORY}, search size "
+                      f"{MAPPER_SEARCH_SIZE}, one search per PE limit chip >> k, objective energy")
+
+
+def layer_points(spec, seed: int, steps: int):
+    """TriCIM's per-layer mapper (see the module docstring): [(pe limit, evals, genome, archive_point)]
+    for the PE limits spec.hw.max_pe >> k, k < ``steps``; ``spec`` without passes."""
+    from dataclasses import replace
+    from . import search_common as sc
+    from . import timeloop_mapper as tl
+    from ..ga_optimizer import archive_point, evaluate_full
+    out = []
+    for k in range(steps):
+        sk = replace(spec, pe_budget=max(1, spec.hw.max_pe >> k), objective="energy")
+        fit = sc.BudgetFitness(sk, MAPPER_SEARCH_SIZE, graded=False)
+        try:
+            tl.search(sk, fit, random.Random(sc.method_seed(seed, k)), victory=MAPPER_VICTORY, one_thread=True)
+        except sc.Exhausted:
+            pass
+        if not fit.cache:
+            continue
+        g, f = min(fit.cache.items(), key=lambda kv: kv[1])
+        ev = evaluate_full(spec, g)
+        if ev.feasible and ev.counts.n_pe <= sk.pe_budget:
+            out.append((sk.pe_budget, fit.evals, list(g), list(archive_point(ev))))
+    return out
 
 
 def plan(layers: Sequence[Sequence], macs: Sequence[float], hw, seed: int = 0) -> Dict:

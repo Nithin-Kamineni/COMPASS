@@ -12,7 +12,9 @@ Per model (every non-BERT model, seed 0), as published:
   * CIMWise: own mapping per layer, its weights loaded before every layer, every inference
     (``compare_baselines.layer_cost``); sum over layers.
   * PIM-DL: its DP over its candidates (``pimdl.plan``): static (resident) or hybrid groups.
-  * TriCIM: its allocator over the T = 1 forms of our archive mappings (``t1_points``, ``tricim_alloc.plan``).
+  * TriCIM: its own per-layer mapper (Timeloop settings of its code, ``tricim_alloc.layer_points``, seed 0;
+    seeds 1, 2 as a spread) + its allocator (``tricim_alloc.plan``). Check row "TriCIM (our mappings)":
+    the same allocator on the T = 1 forms of our archive mappings (``t1_points``).
   * Ours: ``results_rev1/p3b_ga1024/B_<model>.json`` (the default fit report).
 """
 from __future__ import annotations
@@ -37,7 +39,16 @@ from Genetic_Algorithm.ga_optimizer import archive_add, evaluate_full, load_prob
 
 OUT = lb.OUT
 # what each method optimizes (ours: energy per layer, allocator D21), shown in every table row
-OBJECTIVE = {"CIMWise": "energy (+ weight load)", "PIM-DL": "energy (+ load when grouped)", "TriCIM": "energy"}
+OBJECTIVE = {"CIMWise": "energy (+ weight load)", "PIM-DL": "energy (+ load when grouped)", "TriCIM": "energy",
+             "TriCIM (our mappings)": "energy"}
+METHODS = ("CIMWise", "PIM-DL", "TriCIM", "TriCIM (our mappings)")
+
+
+def tricim_points(key, sub, seed):
+    d = load(lb.out_path("tricim", sub, key, seed))
+    if d is None:
+        return None
+    return al.points_from_archive({tuple(x["genome"]): tuple(x["point"]) for x in d["points"]})
 log = fr.log
 
 
@@ -75,6 +86,7 @@ def load(fn):
 
 
 def main():
+    models = sys.argv[1].split(",") if len(sys.argv) > 1 else lb.MODELS
     exp = cfg.load_experiment()
     caps = exp["capacity_GiB"]
     log("loading our archives")
@@ -105,7 +117,7 @@ def main():
                                               seed=r.get("seed", 0), energy_ratio=e, latency_ratio=l, kind=kind))
 
     # ---- per model
-    for m in lb.MODELS:
+    for m in models:
         files = fr.model_layers(m)
         specs = [load_problem_mlir(f) for f in files]
         keys = [fr.shape_key(sp) for sp in specs]
@@ -135,9 +147,15 @@ def main():
                 log(f"TriCIM {m} {s} {g:g} GiB")
                 if (m, s) not in t1:
                     t1[(m, s)] = [t1_points(ours_arc, k, f, s, exp) for k, f in zip(keys, files)]
-                row["TriCIM"] = tricim_alloc.plan(t1[(m, s)], [macs_of(sp) for sp in specs], hw)
+                row["TriCIM (our mappings)"] = tricim_alloc.plan(t1[(m, s)], [macs_of(sp) for sp in specs], hw)
+                for seed in lb.TRICIM_SEEDS:
+                    tp = [tricim_points(k, s, seed) for k in keys]
+                    if all(x is not None for x in tp):
+                        r = (tricim_alloc.plan(tp, [macs_of(sp) for sp in specs], hw, seed=seed)
+                             if all(tp) else dict(fits=False, error="a layer has no valid mapping"))
+                        row["TriCIM" if seed == 0 else f"TriCIM s{seed}"] = r
                 models.append(row)
-                for meth in ("CIMWise", "PIM-DL", "TriCIM"):
+                for meth in METHODS:
                     b = row.get(meth)
                     if po and b and "energy" in b:
                         for kind, ratio in (("energy", b["energy"] / po["energy"]), ("latency", b["latency"] / po["latency"])):
@@ -168,14 +186,16 @@ def write(exp, rows, models, beats):
                  f"{min(e):.3f} | {st.median(l):.3f} | {max(l):.3f} | {min(l):.3f} |")
     L.append("\n## Per model, as published\n")
     L.append("CIMWise: own mapping per layer, weights loaded before every layer, every inference. PIM-DL: its DP "
-             "(static = resident; hybrid = groups reloaded every inference). TriCIM: its allocator on our T = 1 "
-             "archive points (model-stationary = resident; layer-stationary = groups with overlapped reload, Eq. 8). "
+             "(static = resident; hybrid = groups reloaded every inference). TriCIM: its own per-layer mapper (Timeloop, "
+             "victory 100, search size 10000, seed 0; the energy cell shows the range over seeds 0-2) + its allocator "
+             "(model-stationary = resident; layer-stationary = groups with overlapped reload, Eq. 8). TriCIM (our "
+             "mappings): the same allocator on our GA's mappings with passes removed (check row). "
              "Ours: whole model resident, passes, allocator (`p3b_ga1024`).\n")
-    for meth in ("CIMWise", "PIM-DL", "TriCIM"):
+    for meth in METHODS:
         L.append(f"\n### {meth}\n")
         L.append("| Model | Substrate | Objective | " + " | ".join(f"{g:g} GiB: energy | {g:g} GiB: latency | {g:g} GiB: mode" for g in caps) + " |")
         L.append("|---|---|---|" + "---|---|---|" * len(caps))
-        for m in lb.MODELS:
+        for m in dict.fromkeys(x["model"] for x in models):
             for s in fr.SUBSTRATES:
                 cells = []
                 for g in caps:
@@ -188,7 +208,13 @@ def write(exp, rows, models, beats):
                     elif not o:
                         cells += ["ours n/a", "-", "-"]
                     else:
-                        cells += [f"{b['energy'] / o['energy']:.2f}", f"{b['latency'] / o['latency']:.2f}",
+                        e_cell = f"{b['energy'] / o['energy']:.2f}"
+                        if meth == "TriCIM":
+                            sp = [row[k]["energy"] / o["energy"] for k in ("TriCIM", "TriCIM s1", "TriCIM s2")
+                                  if "energy" in (row.get(k) or {})]
+                            if len(sp) > 1:
+                                e_cell += f" ({min(sp):.2f}-{max(sp):.2f})"
+                        cells += [e_cell, f"{b['latency'] / o['latency']:.2f}",
                                   b.get("mode", "per layer, reload")]
                 L.append(f"| {m} | {_sub(s)} | {OBJECTIVE[meth]} | " + " | ".join(cells) + " |")
     L.append("\n## Gate D26: cases where a baseline beats ours\n")
