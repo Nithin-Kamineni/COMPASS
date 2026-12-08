@@ -1,0 +1,18 @@
+D0_legacy_lookahead_add16_MAJ	legacy	--netlist add16_MAJ-NOT --hours 2
+D0_legacy_lookahead_adder16_NOR	legacy	--netlist adder_16bit --hours 2
+D0_legacy_monolithic_add16_MAJ	legacy	--netlist add16_MAJ-NOT --K 340 --hours 12
+D0_legacy_monolithic_adder16_NOR	legacy	--netlist adder_16bit --K 330 --hours 12
+D1_monolithic_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode monolithic --window-time 43200
+D1_partitioned_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode partitioned --k 100 --window-time 7200
+D1_overlapped_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode overlapped --k 100 --window-time 7200
+D1_lookahead_counted_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode lookahead --k 100 --m 5 --coarse-memory counted --window-time 7200
+D1_lookahead_secondary_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode lookahead --k 100 --m 5 --coarse-memory secondary --window-time 7200
+D1_lookahead_ignored_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode lookahead --k 100 --m 5 --coarse-memory ignored --window-time 7200
+D1_monolithic_cpsat_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode monolithic --solver cpsat --window-time 43200
+D1_monolithic_adder_16bit	new	--netlist adder_16bit --mode monolithic --window-time 43200
+D1_partitioned_adder_16bit	new	--netlist adder_16bit --mode partitioned --k 100 --window-time 7200
+D1_overlapped_adder_16bit	new	--netlist adder_16bit --mode overlapped --k 100 --window-time 7200
+D1_lookahead_counted_adder_16bit	new	--netlist adder_16bit --mode lookahead --k 100 --m 5 --coarse-memory counted --window-time 7200
+D1_lookahead_secondary_adder_16bit	new	--netlist adder_16bit --mode lookahead --k 100 --m 5 --coarse-memory secondary --window-time 7200
+D1_lookahead_ignored_adder_16bit	new	--netlist adder_16bit --mode lookahead --k 100 --m 5 --coarse-memory ignored --window-time 7200
+D1_monolithic_cpsat_adder_16bit	new	--netlist adder_16bit --mode monolithic --solver cpsat --window-time 43200
