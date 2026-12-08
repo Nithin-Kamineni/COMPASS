@@ -1,0 +1,105 @@
+Set parameter ServerTimeout to value 600
+Set parameter TokenServer to value "vlicense.ufhpc"
+Set parameter TimeLimit to value 400
+Set parameter MIPFocus to value 1
+Set parameter NumericFocus to value 3
+Gurobi Optimizer version 11.0.1 build v11.0.1rc0 (linux64 - "Red Hat Enterprise Linux 9.8 (Plow)")
+
+CPU model: AMD EPYC 7702 64-Core Processor, instruction set [SSE2|AVX|AVX2]
+Thread count: 128 physical cores, 128 logical processors, using up to 32 threads
+
+Optimize a model with 74 rows, 213 columns and 355 nonzeros
+Model fingerprint: 0xe728de7d
+Model has 64 quadratic constraints
+Model has 2 general constraints
+Variable types: 7 continuous, 206 integer (115 binary)
+Coefficient statistics:
+  Matrix range     [1e+00, 2e+03]
+  QMatrix range    [1e+00, 1e+00]
+  QLMatrix range   [1e+00, 2e+01]
+  Objective range  [1e+00, 5e+04]
+  Bounds range     [1e+00, 3e+15]
+  RHS range        [1e+00, 1e+06]
+  QRHS range       [1e+00, 1e+00]
+Warning: Model contains large bounds
+Presolve removed 34 rows and 111 columns
+Presolve time: 0.01s
+
+Explored 0 nodes (0 simplex iterations) in 0.02 seconds (0.00 work units)
+Thread count was 1 (of 128 available processors)
+
+Solution count 0
+
+Model is infeasible
+Best objective -, best bound -, gap -
+Skipping this run, expected behavior. 
+Gurobi Optimizer version 11.0.1 build v11.0.1rc0 (linux64 - "Red Hat Enterprise Linux 9.8 (Plow)")
+
+CPU model: AMD EPYC 7702 64-Core Processor, instruction set [SSE2|AVX|AVX2]
+Thread count: 128 physical cores, 128 logical processors, using up to 32 threads
+
+
+Computing Irreducible Inconsistent Subsystem (IIS)...
+
+           Constraints          |            Bounds           |  Runtime
+      Min       Max     Guess   |   Min       Max     Guess   |
+--------------------------------------------------------------------------
+        0       137         -         0       196         -           0s
+        5         5         5         4         4         4           0s
+
+IIS computed: 5 constraints, 4 bounds
+IIS runtime: 0.46 seconds (0.04 work units)
+Warning: constraint name "[Op] numChan_lower" has a space
+Warning: Q constraint 0 doesn't have a name
+Warning: variable name "[Op_0] tmpNum_Mul_Col_Var_0" has a space
+Warning: constraint name "[Op] numChan_lower" has a space
+Warning: Q constraint 47 doesn't have a name
+Warning: to let Gurobi read it back, use rlp format
+IIS written to infeasible_subsystem.ilp and full_model_with_IIS_flags.lp
+[Debug] arch and knob paths: ../optipim/subarray/optipim_arch.json /blue/rewetz/vkamineni/Projects/ESO/Baselines/OptiPIM/data/knobs.json
+Successfully loaded tuning knob file /blue/rewetz/vkamineni/Projects/ESO/Baselines/OptiPIM/data/knobs.json
+    Knobs:
+        accTolerance: 0.02
+        colMulWeight: 1
+        colAddWeight: 1
+        outTransWeight: 1
+        inLoadingWeight: 1
+        interOpTransWeight: 15
+Successfully loaded architecture file ../optipim/subarray/optipim_arch.json
+    ArchInfo:
+        dataWidth: 16 bits/element
+        numRow: 240
+        numCol: 256
+        PEBandWidth: 256 bits/cycle
+        SysBandWidth: 256 bits/cycle
+        mulLat: 48411 cycles
+        addLat: 2187 cycles
+        rowAct: 27 cycles
+        interColTransLat: 5 s
+        interPETransLat: 5
+Op ID: 0
+	[OP LOOP BOUNDS INFO]
+	Batch Size(N): 1
+		Div Vector: [ 1 ];
+	Output Channel(K): 512
+		Div Vector: [ 1 2 4 8 16 32 64 128 256 512 ];
+	Output Width(P): 7
+		Div Vector: [ 1 7 ];
+	Output Height(Q): 7
+		Div Vector: [ 1 7 ];
+	Input Channel(C): 2048
+		Div Vector: [ 1 2 4 8 16 32 64 128 256 512 1024 2048 ];
+	Filter Width(R): 1
+		Div Vector: [ 1 ];
+	Filter Height(S): 1
+		Div Vector: [ 1 ];
+
+	[LOOK UP TABLE SIZE]
+		P_R_LUT LUT Size: 2
+		Q_S_LUT LUT Size: 2
+	[LOOK UP TABLE CONTENTS]
+		P_R_LUT[1 1 ]
+		Q_S_LUT[1 1 ]
+	[NEED LOOK UP TABLE FLAGS]
+		P_R_LUT Flag: 0
+		Q_S_LUT Flag: 0
