@@ -1,0 +1,626 @@
+[
+ {
+  "model": "vgg16",
+  "substrate": "magic",
+  "weights_bits": 2213506048,
+  "best_sum": 961259232180.4545,
+  "min_layer_pe": 50176,
+  "provenance": {
+   "experiment": {
+    "capacity_GiB": [
+     8,
+     2
+    ],
+    "passes": true,
+    "max_T": null,
+    "t_mode": "fixed",
+    "allocator_objective": "energy_then_latency",
+    "energy_tolerance": 0.001,
+    "latency_limit_ns": null,
+    "scheduler": "ESO",
+    "reserved_rows": {
+     "magic": {
+      "ESO": 16,
+      "SIMPLEX": 24,
+      "CONE": 58,
+      "STAR": 70,
+      "LOGIC": 58
+     },
+     "majority": {
+      "ESO": 16,
+      "SIMPLEX": 92,
+      "CONE": 26,
+      "STAR": 72,
+      "LOGIC": 192
+     }
+    },
+    "budget_steps": 13,
+    "reload_mode": "pipelined"
+   },
+   "hw": {
+    "substrate": "magic",
+    "data_width": 16,
+    "num_row": 240,
+    "num_col": 256,
+    "num_channels": 8,
+    "banks_per_channel": 32,
+    "pes_per_bank": 4096,
+    "concurrent_pes_per_bank": 4096,
+    "e_mul": 31.5968,
+    "e_add": 1.9748,
+    "l_mul": 3369.6,
+    "l_add": 210.6,
+    "e_host_bit": 3.97,
+    "e_local_bit": 1.62,
+    "e_array_write_bit": 0.0238,
+    "ch_bw": 409.6,
+    "input_buffer": true,
+    "compute_per_active_column": true,
+    "array_write_bw_per_bank": 460.79999999999995
+   },
+   "sha256": {
+    "experiment.json": "0d74271ce71bf4b164ab0b9abe0025ae58baebe4520566547307d83b7dd1ebae",
+    "dram.json": "0346afc9a03f800b7b7bac839465b74a5f08ce2cd6665abf7aae9a806dee4cc6"
+   },
+   "git": "55daad93efb0b75880f1c2bbd00eb8b4b0539d37"
+  },
+  "plans": {
+   "8": {
+    "ours": {
+     "fits": true,
+     "mode": "resident",
+     "choice": [
+      55,
+      75,
+      60,
+      57,
+      42,
+      39,
+      39,
+      25,
+      23,
+      23,
+      15,
+      15,
+      15,
+      1,
+      1,
+      1
+     ],
+     "groups": [
+      [
+       0,
+       16
+      ]
+     ],
+     "pe_used": 1024744,
+     "energy": 962207448709.3505,
+     "e_reload": 0.0,
+     "e_filt_once": 59416001590.476814,
+     "reload_bits": 0.0,
+     "reload_array_bits": 0.0,
+     "latency": 21927761.58359375,
+     "latency_sequential": 21927761.58359375,
+     "notes": [
+      "selection: {'solver': 'front_dp (exact)'}"
+     ],
+     "passes": [
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      7,
+      7,
+      7,
+      1,
+      1,
+      1
+     ],
+     "fixed_T": 8,
+     "t_array_write": 0.0
+    },
+    "sequential": {
+     "fits": true,
+     "mode": "resident",
+     "choice": [
+      55,
+      75,
+      60,
+      57,
+      42,
+      39,
+      39,
+      25,
+      23,
+      23,
+      15,
+      15,
+      15,
+      1,
+      1,
+      1
+     ],
+     "groups": [
+      [
+       0,
+       16
+      ]
+     ],
+     "pe_used": 1024744,
+     "energy": 962207448709.3505,
+     "e_reload": 0.0,
+     "e_filt_once": 59416001590.476814,
+     "reload_bits": 0.0,
+     "reload_array_bits": 0.0,
+     "latency": 21927761.58359375,
+     "latency_sequential": 21927761.58359375,
+     "notes": [
+      "selection: {'solver': 'front_dp (exact)'}"
+     ],
+     "passes": [
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      8,
+      7,
+      7,
+      7,
+      1,
+      1,
+      1
+     ],
+     "fixed_T": 8,
+     "t_array_write": 0.0
+    },
+    "pes_per_bank": 4096,
+    "max_pe": 1048576
+   },
+   "2": {
+    "ours": {
+     "fits": true,
+     "mode": "resident",
+     "choice": [
+      50,
+      63,
+      48,
+      45,
+      30,
+      27,
+      27,
+      16,
+      14,
+      14,
+      6,
+      6,
+      6,
+      0,
+      1,
+      2
+     ],
+     "groups": [
+      [
+       0,
+       16
+      ]
+     ],
+     "pe_used": 227776,
+     "energy": 961976810259.8912,
+     "e_reload": 0.0,
+     "e_filt_once": 16690723147.3664,
+     "reload_bits": 0.0,
+     "reload_array_bits": 0.0,
+     "latency": 36646808.78359376,
+     "latency_sequential": 36646808.78359376,
+     "notes": [
+      "selection: {'solver': 'front_dp (exact)'}"
+     ],
+     "passes": [
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      1,
+      1,
+      1
+     ],
+     "fixed_T": 49,
+     "t_array_write": 0.0
+    },
+    "sequential": {
+     "fits": true,
+     "mode": "resident",
+     "choice": [
+      50,
+      63,
+      48,
+      45,
+      30,
+      27,
+      27,
+      16,
+      14,
+      14,
+      6,
+      6,
+      6,
+      0,
+      1,
+      2
+     ],
+     "groups": [
+      [
+       0,
+       16
+      ]
+     ],
+     "pe_used": 227776,
+     "energy": 961976810259.8912,
+     "e_reload": 0.0,
+     "e_filt_once": 16690723147.3664,
+     "reload_bits": 0.0,
+     "reload_array_bits": 0.0,
+     "latency": 36646808.78359376,
+     "latency_sequential": 36646808.78359376,
+     "notes": [
+      "selection: {'solver': 'front_dp (exact)'}"
+     ],
+     "passes": [
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      1,
+      1,
+      1
+     ],
+     "fixed_T": 49,
+     "t_array_write": 0.0
+    },
+    "pes_per_bank": 1024,
+    "max_pe": 262144
+   }
+  }
+ },
+ {
+  "model": "vgg16",
+  "substrate": "majority",
+  "weights_bits": 2213506048,
+  "best_sum": 1262681198663.91,
+  "min_layer_pe": 50176,
+  "provenance": {
+   "experiment": {
+    "capacity_GiB": [
+     8,
+     2
+    ],
+    "passes": true,
+    "max_T": null,
+    "t_mode": "fixed",
+    "allocator_objective": "energy_then_latency",
+    "energy_tolerance": 0.001,
+    "latency_limit_ns": null,
+    "scheduler": "ESO",
+    "reserved_rows": {
+     "magic": {
+      "ESO": 16,
+      "SIMPLEX": 24,
+      "CONE": 58,
+      "STAR": 70,
+      "LOGIC": 58
+     },
+     "majority": {
+      "ESO": 16,
+      "SIMPLEX": 92,
+      "CONE": 26,
+      "STAR": 72,
+      "LOGIC": 192
+     }
+    },
+    "budget_steps": 13,
+    "reload_mode": "pipelined"
+   },
+   "hw": {
+    "substrate": "majority",
+    "data_width": 16,
+    "num_row": 240,
+    "num_col": 256,
+    "num_channels": 8,
+    "banks_per_channel": 32,
+    "pes_per_bank": 4096,
+    "concurrent_pes_per_bank": 32,
+    "e_mul": 50.3904,
+    "e_add": 3.1494,
+    "l_mul": 101136.0,
+    "l_add": 6321.0,
+    "e_host_bit": 3.97,
+    "e_local_bit": 1.62,
+    "e_array_write_bit": 0.0,
+    "ch_bw": 409.6,
+    "input_buffer": true,
+    "compute_per_active_column": false,
+    "array_write_bw_per_bank": 46.54545454545455
+   },
+   "sha256": {
+    "experiment.json": "0d74271ce71bf4b164ab0b9abe0025ae58baebe4520566547307d83b7dd1ebae",
+    "dram.json": "0346afc9a03f800b7b7bac839465b74a5f08ce2cd6665abf7aae9a806dee4cc6"
+   },
+   "git": "55daad93efb0b75880f1c2bbd00eb8b4b0539d37"
+  },
+  "plans": {
+   "8": {
+    "ours": {
+     "fits": true,
+     "mode": "resident",
+     "choice": [
+      42,
+      73,
+      57,
+      49,
+      34,
+      29,
+      29,
+      18,
+      13,
+      13,
+      7,
+      7,
+      7,
+      1,
+      0,
+      6
+     ],
+     "groups": [
+      [
+       0,
+       16
+      ]
+     ],
+     "pe_used": 254400,
+     "energy": 1321643514096.6653,
+     "e_reload": 0.0,
+     "e_filt_once": 15790542776.320002,
+     "reload_bits": 0.0,
+     "reload_array_bits": 0.0,
+     "latency": 929673344.1835938,
+     "latency_sequential": 929673344.1835938,
+     "notes": [
+      "selection: {'solver': 'front_dp (exact)'}"
+     ],
+     "passes": [
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      1,
+      1,
+      1
+     ],
+     "fixed_T": 49,
+     "t_array_write": 0.0
+    },
+    "sequential": {
+     "fits": true,
+     "mode": "resident",
+     "choice": [
+      42,
+      73,
+      57,
+      49,
+      34,
+      29,
+      29,
+      18,
+      13,
+      13,
+      7,
+      7,
+      7,
+      1,
+      0,
+      6
+     ],
+     "groups": [
+      [
+       0,
+       16
+      ]
+     ],
+     "pe_used": 254400,
+     "energy": 1321643514096.6653,
+     "e_reload": 0.0,
+     "e_filt_once": 15790542776.320002,
+     "reload_bits": 0.0,
+     "reload_array_bits": 0.0,
+     "latency": 929673344.1835938,
+     "latency_sequential": 929673344.1835938,
+     "notes": [
+      "selection: {'solver': 'front_dp (exact)'}"
+     ],
+     "passes": [
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      1,
+      1,
+      1
+     ],
+     "fixed_T": 49,
+     "t_array_write": 0.0
+    },
+    "pes_per_bank": 4096,
+    "max_pe": 1048576
+   },
+   "2": {
+    "ours": {
+     "fits": true,
+     "mode": "resident",
+     "choice": [
+      42,
+      73,
+      57,
+      49,
+      34,
+      29,
+      29,
+      18,
+      13,
+      13,
+      7,
+      7,
+      7,
+      1,
+      0,
+      6
+     ],
+     "groups": [
+      [
+       0,
+       16
+      ]
+     ],
+     "pe_used": 254400,
+     "energy": 1321643514096.6653,
+     "e_reload": 0.0,
+     "e_filt_once": 15790542776.320002,
+     "reload_bits": 0.0,
+     "reload_array_bits": 0.0,
+     "latency": 929673344.1835938,
+     "latency_sequential": 929673344.1835938,
+     "notes": [
+      "selection: {'solver': 'front_dp (exact)'}"
+     ],
+     "passes": [
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      1,
+      1,
+      1
+     ],
+     "fixed_T": 49,
+     "t_array_write": 0.0
+    },
+    "sequential": {
+     "fits": true,
+     "mode": "resident",
+     "choice": [
+      42,
+      73,
+      57,
+      49,
+      34,
+      29,
+      29,
+      18,
+      13,
+      13,
+      7,
+      7,
+      7,
+      1,
+      0,
+      6
+     ],
+     "groups": [
+      [
+       0,
+       16
+      ]
+     ],
+     "pe_used": 254400,
+     "energy": 1321643514096.6653,
+     "e_reload": 0.0,
+     "e_filt_once": 15790542776.320002,
+     "reload_bits": 0.0,
+     "reload_array_bits": 0.0,
+     "latency": 929673344.1835938,
+     "latency_sequential": 929673344.1835938,
+     "notes": [
+      "selection: {'solver': 'front_dp (exact)'}"
+     ],
+     "passes": [
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      49,
+      1,
+      1,
+      1
+     ],
+     "fixed_T": 49,
+     "t_array_write": 0.0
+    },
+    "pes_per_bank": 1024,
+    "max_pe": 262144
+   }
+  }
+ }
+]
