@@ -1,0 +1,529 @@
+<title>Weight-Stationary Passes Proposal</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column (~70ch); figures and tables run the full 900px width. Operand colours are the same in every figure: inputs blue, weights amber, outputs green. */
+:root {
+  --bg: #fbfbfd; --surface: #f1f2f7; --fg: #1b1d26; --muted: #5b6070; --rule: #d9dbe5;
+  --accent: #2f4fb8; --good: #1f7a4d; --warn: #9a5b00; --bad: #a3322b;
+  --in: #c9d8fb; --in-s: #2f4fb8; --wt: #f6dca6; --wt-s: #9a5b00; --out: #c8ead6; --out-s: #1f7a4d; --res: #e3e4ea;
+  --f-display: "IBM Plex Serif", Georgia, serif; --f-body: "IBM Plex Sans", system-ui, sans-serif; --f-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #14161d; --surface: #1d2029; --fg: #e6e7ee; --muted: #a2a7b8; --rule: #323646;
+  --accent: #8ea6ff; --good: #5cc490; --warn: #e0a44a; --bad: #ef7a70;
+  --in: #26365e; --in-s: #8ea6ff; --wt: #5a4419; --wt-s: #e0a44a; --out: #1f4a35; --out-s: #5cc490; --res: #2a2d38; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #14161d; --surface: #1d2029; --fg: #e6e7ee; --muted: #a2a7b8; --rule: #323646;
+  --accent: #8ea6ff; --good: #5cc490; --warn: #e0a44a; --bad: #ef7a70;
+  --in: #26365e; --in-s: #8ea6ff; --wt: #5a4419; --wt-s: #e0a44a; --out: #1f4a35; --out-s: #5cc490; --res: #2a2d38; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15.5px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 40px 80px; }
+main { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+h1 { font-family: var(--f-display); font-weight: 600; font-size: 2rem; line-height: 1.2; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--f-display); font-weight: 600; font-size: 1.35rem; margin: 32px 0 4px; text-wrap: balance; border-top: 1px solid var(--rule); padding-top: 24px; }
+h3 { font-size: 1.02rem; font-weight: 600; margin: 18px 0 2px; }
+p, li { max-width: 72ch; margin: 6px 0; }
+.lede { color: var(--muted); font-size: 1.05rem; }
+.meta { font-family: var(--f-mono); font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+code, .mono { font-family: var(--f-mono); font-size: 0.9em; }
+.box { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 14px 18px; }
+.box p { margin: 4px 0; }
+.ask { border-left: 3px solid var(--accent); }
+.tbl { overflow-x: auto; margin: 10px 0; }
+table { border-collapse: collapse; font-size: 0.9rem; min-width: 560px; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+td.num { text-align: right; font-family: var(--f-mono); }
+.good { color: var(--good); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+pre { font-family: var(--f-mono); font-size: 0.85rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; overflow-x: auto; line-height: 1.5; }
+figure { margin: 14px 0; display: flex; flex-direction: column; gap: 6px; }
+figure .scroll { overflow-x: auto; }
+figure svg { display: block; width: 100%; min-width: 620px; height: auto; }
+figcaption { font-size: 0.88rem; color: var(--muted); max-width: 80ch; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.two > div { min-width: 0; }
+@media (max-width: 640px) { .two { grid-template-columns: 1fr; } h1 { font-size: 1.6rem; } }
+ol.steps li { margin: 8px 0; }
+a { color: var(--accent); }
+.key { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.85rem; color: var(--muted); }
+.key span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; border: 1px solid; }
+.k-in::before { background: var(--in); border-color: var(--in-s) !important; }
+.k-wt::before { background: var(--wt); border-color: var(--wt-s) !important; }
+.k-out::before { background: var(--out); border-color: var(--out-s) !important; }
+.k-res::before { background: var(--res); border-color: var(--muted) !important; }
+</style>
+
+<main>
+<p class="meta">COMPASS / PIMWeave TODAES revision · mapping model · proposal for discussion · updated 2026-12-07</p>
+<h1>Weight-stationary passes: letting a crossbar reuse its weights over time</h1>
+<p class="lede">Why most models do not fit on the chip under the current mapping model, how the current process works step by step, what we propose to add, and how the results would move.</p>
+
+<div class="box ask">
+<p><strong>Decided 2026-12-07: option B.</strong> The rest of this page is kept as the reasoning behind the choice. Option A: keep the current model, which handles capacity the way OptiPIM does (layer groups whose weights are reloaded), and report that 5 of 8 models reload weights every inference. Option B: add a searched pass count T per layer on the output dimensions N, P, Q, so a crossbar keeps its weights while it processes several groups of outputs one after another. B changes the method and the paper's equations. It removes the weight reloads, lets all 8 models fit, and lowers energy by 13–29% on the five models that reload today. Neither option is a new concept (Section 7); Section 8 lists what can be claimed.</p>
+</div>
+<div class="key"><span class="k-in">input activations</span><span class="k-wt">weights</span><span class="k-out">outputs / partial sums</span><span class="k-res">rows reserved by the scheduler</span></div>
+
+<h2>1. Where each factor of the mapping lives</h2>
+<p>Every loop bound (N, K, P, Q, C, R, S) is split into factors. The GA picks them. Each factor has a place in the hardware:</p>
+<div class="tbl"><table>
+<tr><th>Factor</th><th>Where it lives</th><th>Space or time?</th><th>Are the operands stored at the same time?</th></tr>
+<tr><td><span class="mono">L2</span></td><td>across crossbars (PEs)</td><td>space</td><td>yes, each crossbar has its own copy</td></tr>
+<tr><td><span class="mono">L1</span></td><td>across the 256 columns of a crossbar</td><td>space</td><td>yes, each column has its own copy</td></tr>
+<tr><td><span class="mono">L0</span></td><td>inside one column, one operation after another (Eq. 20: N<sub>mult</sub> = N0·K0·P0·Q0·C0·R0·S0)</td><td><strong>time</strong></td><td><strong>yes: all L0 operands sit in the column's rows before the first step</strong></td></tr>
+<tr><td><span class="mono">L3</span> (proposed)</td><td>passes of a whole crossbar, one after another</td><td><strong>time</strong></td><td><strong>no: inputs and outputs are replaced between passes, weights stay</strong> (at L3 = 1 there is a single pass, so nothing is replaced; this is today's model)</td></tr>
+</table></div>
+<p>So the current model does have time steps: L0 (Eq. 20). What it lacks is time steps that <em>reuse rows</em>. Every L0 step needs its inputs, weights and output already stored in the column, so more L0 steps need more rows, and the column has only 15 free slots.</p>
+
+<h2>2. The current process, step by step</h2>
+<h3>2a. Inside one column: the 15-slot row budget</h3>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 900 360" role="img" aria-label="One column of 256 rows holds 4 input values, 8 weight values and 2 outputs in 14 of its 15 free 16-row slots; the 8 multiplies and 6 adds of L0 then run one after another using operands that are all already stored.">
+  <defs><marker id="ah1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+  <text x="60" y="22" font-size="13" font-weight="600" fill="currentColor">One column (one SIMD lane), 256 rows</text>
+  <!-- column: 16 slots of 16 rows, 18px each, from y=34 -->
+  <g font-size="11" fill="currentColor">
+    <rect x="60" y="34" width="120" height="18" style="fill:var(--res)" stroke="currentColor" stroke-width="0.6"/><text x="120" y="47" text-anchor="middle">scheduler (16 rows)</text>
+    <rect x="60" y="52" width="120" height="18" style="fill:var(--in);stroke:var(--in-s)"/><text x="120" y="65" text-anchor="middle">input 1</text>
+    <rect x="60" y="70" width="120" height="18" style="fill:var(--in);stroke:var(--in-s)"/><text x="120" y="83" text-anchor="middle">input 2</text>
+    <rect x="60" y="88" width="120" height="18" style="fill:var(--in);stroke:var(--in-s)"/><text x="120" y="101" text-anchor="middle">input 3</text>
+    <rect x="60" y="106" width="120" height="18" style="fill:var(--in);stroke:var(--in-s)"/><text x="120" y="119" text-anchor="middle">input 4</text>
+    <rect x="60" y="124" width="120" height="18" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="120" y="137" text-anchor="middle">weight 1</text>
+    <rect x="60" y="142" width="120" height="18" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="120" y="155" text-anchor="middle">weight 2</text>
+    <rect x="60" y="160" width="120" height="18" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="120" y="173" text-anchor="middle">weight 3</text>
+    <rect x="60" y="178" width="120" height="18" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="120" y="191" text-anchor="middle">weight 4</text>
+    <rect x="60" y="196" width="120" height="18" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="120" y="209" text-anchor="middle">weight 5</text>
+    <rect x="60" y="214" width="120" height="18" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="120" y="227" text-anchor="middle">weight 6</text>
+    <rect x="60" y="232" width="120" height="18" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="120" y="245" text-anchor="middle">weight 7</text>
+    <rect x="60" y="250" width="120" height="18" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="120" y="263" text-anchor="middle">weight 8</text>
+    <rect x="60" y="268" width="120" height="18" style="fill:var(--out);stroke:var(--out-s)"/><text x="120" y="281" text-anchor="middle">output 1</text>
+    <rect x="60" y="286" width="120" height="18" style="fill:var(--out);stroke:var(--out-s)"/><text x="120" y="299" text-anchor="middle">output 2</text>
+    <rect x="60" y="304" width="120" height="18" fill="none" stroke="currentColor" stroke-dasharray="3 3"/><text x="120" y="317" text-anchor="middle">1 slot free</text>
+  </g>
+  <text x="192" y="185" font-size="11" fill="currentColor">1 slot = 16 rows = one 16-bit value</text>
+  <text x="192" y="200" font-size="11" fill="currentColor">256 − 16 = 240 rows → 15 slots</text>
+  <!-- timeline -->
+  <text x="420" y="22" font-size="13" font-weight="600" fill="currentColor">L0 = 14 operations, one after another (time →)</text>
+  <g font-size="11" fill="currentColor" text-anchor="middle">
+    <rect x="420" y="40" width="44" height="26" rx="3" fill="none" stroke="currentColor"/><text x="442" y="57">× 1</text>
+    <rect x="468" y="40" width="44" height="26" rx="3" fill="none" stroke="currentColor"/><text x="490" y="57">× 2</text>
+    <rect x="516" y="40" width="44" height="26" rx="3" fill="none" stroke="currentColor"/><text x="538" y="57">× 3</text>
+    <rect x="564" y="40" width="44" height="26" rx="3" fill="none" stroke="currentColor"/><text x="586" y="57">× 4</text>
+    <rect x="612" y="40" width="44" height="26" rx="3" fill="none" stroke="currentColor"/><text x="634" y="57">× 5</text>
+    <rect x="660" y="40" width="44" height="26" rx="3" fill="none" stroke="currentColor"/><text x="682" y="57">× 6</text>
+    <rect x="708" y="40" width="44" height="26" rx="3" fill="none" stroke="currentColor"/><text x="730" y="57">× 7</text>
+    <rect x="756" y="40" width="44" height="26" rx="3" fill="none" stroke="currentColor"/><text x="778" y="57">× 8</text>
+    <rect x="804" y="40" width="80" height="26" rx="3" fill="none" stroke="currentColor"/><text x="844" y="57">+ × 6</text>
+  </g>
+  <line x1="420" y1="80" x2="884" y2="80" stroke="currentColor" marker-end="url(#ah1)"/>
+  <text x="420" y="98" font-size="11" fill="currentColor">every step reads operand slots and writes an output slot of the same column</text>
+  <!-- arrows from slots to step 1 -->
+  <path d="M180 61 C 300 61, 360 53, 418 53" fill="none" style="stroke:var(--in-s)" marker-end="url(#ah1)"/>
+  <path d="M180 133 C 300 133, 360 60, 418 58" fill="none" style="stroke:var(--wt-s)" marker-end="url(#ah1)"/>
+  <!-- explanation box -->
+  <g font-size="12" fill="currentColor">
+    <text x="420" y="150" font-weight="600">This mapping in ResNet50 layer 9 (K0 = 2, C0 = 4, rest 1):</text>
+    <text x="420" y="172">N_col^in = 4, N_col^filt = 8, N_col^out = 2 → 14 of 15 slots</text>
+    <text x="420" y="194">N_mult = K0 · C0 = 8 multiplies, N_red = 2 · (4 − 1) = 6 adds</text>
+    <text x="420" y="224" font-weight="600">Trying to put more work into L0:</text>
+    <text x="420" y="246">Q0 = 2 as well → inputs 8 + weights 8 + outputs 4 = 20 slots  ✗</text>
+    <text x="420" y="268">K0 = 1, C0 = 4, Q0 = 2 → 8 + 4 + 2 = 14 slots  ✓ (weights per column halve)</text>
+    <text x="420" y="298" font-weight="600">L0 is time, but every step's operands are stored at once,</text>
+    <text x="420" y="316" font-weight="600">so L0 can only grow until the 15 slots are full.</text>
+  </g>
+</svg>
+</div>
+<figcaption>Figure 1. One column under the current model. L0 (Eq. 20) is a sequence of operations in time, but its inputs, weights and outputs must all be in the column before the first operation. The row budget allows about 8–16 multiplies per column.</figcaption>
+</figure>
+
+<h3>2b. The whole layer: everything at once, one copy of the weights per output position</h3>
+<p>A weight <span class="mono">w[k,c,r,s]</span> is used once for every output position (n, p, q). A column that holds it covers <span class="mono">N0·P0·Q0</span> of those positions. So the number of stored copies of every weight is fixed by the mapping:</p>
+<pre>copies of each weight  =  (N · P · Q) / (N0 · P0 · Q0)          current model
+copies of each weight  =  (N · P · Q) / (N0 · P0 · Q0 · T)      proposed, T = N3 · P3 · Q3 passes</pre>
+<p>In the current model <span class="mono">N0·P0·Q0</span> is at most the number of output slots (a handful), so for a 56×56 layer each weight is stored hundreds to thousands of times. The GA's best mapping for ResNet50 layer 9 has N0·P0·Q0 = 1, so each weight is stored 56 × 56 = 3,136 times.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 900 330" role="img" aria-label="Current model: all 56,448 crossbars of ResNet50 layer 9 compute at the same time, one group per output column position, each holding its own copy of the weights; inputs are loaded once and outputs read once.">
+  <defs><marker id="ah2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+  <text x="20" y="22" font-size="13" font-weight="600" fill="currentColor">Current: the whole layer is laid out at once (ResNet50 layer 9, SIM-DRAM, best mapping)</text>
+  <!-- host -->
+  <rect x="20" y="130" width="90" height="60" rx="6" fill="none" stroke="currentColor"/>
+  <text x="65" y="156" font-size="12" text-anchor="middle" fill="currentColor">host /</text>
+  <text x="65" y="172" font-size="12" text-anchor="middle" fill="currentColor">bank buffer</text>
+  <!-- crossbar groups -->
+  <g font-size="11" fill="currentColor" text-anchor="middle">
+    <g>
+      <rect x="200" y="50" width="120" height="100" rx="4" fill="none" stroke="currentColor"/>
+      <rect x="208" y="58" width="104" height="22" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="260" y="73">W × 56 (one per p)</text>
+      <rect x="208" y="84" width="104" height="22" style="fill:var(--in);stroke:var(--in-s)"/><text x="260" y="99">inputs for q = 1</text>
+      <rect x="208" y="110" width="104" height="22" style="fill:var(--out);stroke:var(--out-s)"/><text x="260" y="125">outputs q = 1</text>
+      <text x="260" y="166">1,008 crossbars</text>
+    </g>
+    <g>
+      <rect x="340" y="50" width="120" height="100" rx="4" fill="none" stroke="currentColor"/>
+      <rect x="348" y="58" width="104" height="22" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="400" y="73">W × 56 (one per p)</text>
+      <rect x="348" y="84" width="104" height="22" style="fill:var(--in);stroke:var(--in-s)"/><text x="400" y="99">inputs for q = 2</text>
+      <rect x="348" y="110" width="104" height="22" style="fill:var(--out);stroke:var(--out-s)"/><text x="400" y="125">outputs q = 2</text>
+      <text x="400" y="166">1,008 crossbars</text>
+    </g>
+    <text x="510" y="104" font-size="18">· · ·</text>
+    <g>
+      <rect x="560" y="50" width="120" height="100" rx="4" fill="none" stroke="currentColor"/>
+      <rect x="568" y="58" width="104" height="22" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="620" y="73">W × 56 (one per p)</text>
+      <rect x="568" y="84" width="104" height="22" style="fill:var(--in);stroke:var(--in-s)"/><text x="620" y="99">inputs for q = 56</text>
+      <rect x="568" y="110" width="104" height="22" style="fill:var(--out);stroke:var(--out-s)"/><text x="620" y="125">outputs q = 56</text>
+      <text x="620" y="166">1,008 crossbars</text>
+    </g>
+  </g>
+  <path d="M110 150 L 196 100" fill="none" style="stroke:var(--in-s)" marker-end="url(#ah2)"/>
+  <path d="M110 160 L 336 100" fill="none" style="stroke:var(--in-s)" marker-end="url(#ah2)"/>
+  <path d="M110 170 L 556 100" fill="none" style="stroke:var(--in-s)" marker-end="url(#ah2)"/>
+  <text x="130" y="210" font-size="11" fill="currentColor">inputs written once per inference</text>
+  <!-- totals -->
+  <g font-size="12" fill="currentColor">
+    <text x="720" y="70" font-weight="600">Total</text>
+    <text x="720" y="92">56 × 1,008 = 56,448 crossbars</text>
+    <text x="720" y="112">W stored 56 × 56 = 3,136 times</text>
+    <text x="720" y="132">231 MB for 74 KB of weights</text>
+    <text x="720" y="152">5.4% of the 8 GiB chip</text>
+  </g>
+  <!-- timeline -->
+  <line x1="200" y1="250" x2="880" y2="250" stroke="currentColor" marker-end="url(#ah2)"/>
+  <text x="884" y="246" font-size="11" text-anchor="end" fill="currentColor">time</text>
+  <rect x="200" y="236" width="480" height="28" rx="3" fill="none" stroke="currentColor"/>
+  <text x="440" y="254" font-size="11" text-anchor="middle" fill="currentColor">one shot: every crossbar runs its L0 sequence (8 ×, 6 +) together</text>
+  <text x="200" y="290" font-size="11" fill="currentColor">The weights were written before the first inference (one-time load, D5). If the model fits, they stay; if not, all 231 MB of copies</text>
+  <text x="200" y="306" font-size="11" fill="currentColor">are rewritten every inference (layer groups, D4).</text>
+</svg>
+</div>
+<figcaption>Figure 2. The current model maps the 56 output columns (q) of this layer to 56 different groups of 1,008 crossbars that all run at once. Inside each group the 56 output rows (p) are also spread out, so each group holds W 56 times, and the chip holds it 56 × 56 = 3,136 times. The real mapping also spreads K, C, R and S over crossbars and columns; the figure groups by q to show the copies.</figcaption>
+</figure>
+
+<h3>2c. Why the GA does not avoid the copies</h3>
+<ul>
+<li><strong>L0 cannot grow enough.</strong> As Figure 1 shows, the GA can move a factor of P or Q into L0 to share a weight between two output positions, but only until the 15 slots are full. In this layer that buys about a factor of 2 (Figure 1), while the copies are 3,136.</li>
+<li><strong>Copies are free in the GA's objective.</strong> The objective is energy per inference. Writing the weights (all copies) is a one-time load, reported separately (D5). So a mapping with 3,136 copies scores the same as one with 56 copies if they move the same activations. The copies only show up when the allocator adds up all layers and the model does not fit.</li>
+</ul>
+
+<h3>Current results (8 GiB, fit report)</h3>
+<div class="tbl"><table>
+<tr><th>Model</th><th>Weights</th><th>Crossbars at the energy-best mappings</th><th>Fits 8 GiB?</th><th>Energy vs. per-layer optimum</th><th>ReRAM writes for reloads per inference</th></tr>
+<tr><td>AlexNet</td><td class="num">122 MB</td><td class="num">0.30 × chip</td><td class="good">yes</td><td class="num">+0%</td><td class="num">0</td></tr>
+<tr><td>MobileNetV2</td><td class="num">7 MB</td><td class="num">0.14 × chip</td><td class="good">yes</td><td class="num">+0%</td><td class="num">0</td></tr>
+<tr><td>EfficientNet-B0</td><td class="num">9 MB</td><td class="num">0.18 × chip</td><td class="good">yes</td><td class="num">+0%</td><td class="num">0</td></tr>
+<tr><td>ResNet50</td><td class="num">51 MB</td><td class="num">1.9 × chip</td><td class="bad">no</td><td class="num">+26–35%</td><td class="num">6.2 GB</td></tr>
+<tr><td>U-Net</td><td class="num">16 MB</td><td class="num">4.3 × chip</td><td class="bad">no</td><td class="num">+15–20%</td><td class="num">5.6 GB</td></tr>
+<tr><td>BERT-base</td><td class="num">171 MB</td><td class="num">5.2 × chip</td><td class="bad">no</td><td class="num">+31–41%</td><td class="num">21.7 GB</td></tr>
+<tr><td>ResNet152</td><td class="num">120 MB</td><td class="num">5.4 × chip</td><td class="bad">no</td><td class="num">+25–33%</td><td class="num">16.9 GB</td></tr>
+<tr><td>VGG16</td><td class="num">277 MB</td><td class="num">7.2 × chip</td><td class="bad">no</td><td class="num">+15–20%</td><td class="num">8.6 GB</td></tr>
+</table></div>
+<p>From <span class="mono">results_rev1/fit_report_v2.md</span> (current energies: 3.97 pJ/bit transfer, 3.15 / 1.97 pJ per 16-bit add per column). Ranges are over the two substrates (lower = SIM-DRAM). Models that do not fit run as consecutive layer groups whose weights (all copies) are rewritten every inference, with the same rule for every method (D4).</p>
+
+<h2>3. The proposed process: passes that keep the weights</h2>
+<p>Give the output dimensions N, P and Q a fourth factor, <span class="mono">L3</span>, the number of passes. A group of crossbars receives its weights once and then processes <span class="mono">T = N3·P3·Q3</span> groups of outputs one after another. In each pass it writes that pass's inputs into the input slots, runs the same L0 sequence, and reads the outputs out. Only the input and output slots change; the weight slots stay.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 900 300" role="img" aria-label="Proposed: one group of 1,008 crossbars keeps one copy of the weights and runs 56 passes; each pass overwrites the input slots with the inputs for the next q and reads that q's outputs.">
+  <defs><marker id="ah3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+  <text x="20" y="22" font-size="13" font-weight="600" fill="currentColor">Proposed: Q moved from L2 to L3 (T = 56 passes) in the same layer</text>
+  <rect x="20" y="110" width="90" height="60" rx="6" fill="none" stroke="currentColor"/>
+  <text x="65" y="136" font-size="12" text-anchor="middle" fill="currentColor">host /</text>
+  <text x="65" y="152" font-size="12" text-anchor="middle" fill="currentColor">bank buffer</text>
+  <g font-size="11" fill="currentColor" text-anchor="middle">
+    <rect x="200" y="60" width="130" height="130" rx="4" fill="none" stroke="currentColor"/>
+    <rect x="208" y="68" width="114" height="26" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="265" y="85">W × 56 (stays)</text>
+    <rect x="208" y="100" width="114" height="26" style="fill:var(--in);stroke:var(--in-s)"/><text x="265" y="117">inputs of pass t</text>
+    <rect x="208" y="132" width="114" height="26" style="fill:var(--out);stroke:var(--out-s)"/><text x="265" y="149">outputs of pass t</text>
+    <text x="265" y="206">1,008 crossbars</text>
+  </g>
+  <path d="M110 128 L 204 113" fill="none" style="stroke:var(--in-s)" marker-end="url(#ah3)"/>
+  <text x="112" y="104" font-size="11" fill="currentColor">write inputs, every pass</text>
+  <path d="M208 150 C 160 175, 140 175, 112 162" fill="none" style="stroke:var(--out-s)" marker-end="url(#ah3)"/>
+  <text x="118" y="200" font-size="11" fill="currentColor">read outputs, every pass</text>
+  <!-- passes timeline -->
+  <line x1="380" y1="250" x2="880" y2="250" stroke="currentColor" marker-end="url(#ah3)"/>
+  <text x="884" y="246" font-size="11" text-anchor="end" fill="currentColor">time</text>
+  <g font-size="11" fill="currentColor" text-anchor="middle">
+    <rect x="380" y="222" width="90" height="28" rx="3" fill="none" stroke="currentColor"/><text x="425" y="240">pass 1: q = 1</text>
+    <rect x="476" y="222" width="90" height="28" rx="3" fill="none" stroke="currentColor"/><text x="521" y="240">pass 2: q = 2</text>
+    <text x="610" y="240" font-size="16">· · ·</text>
+    <rect x="650" y="222" width="100" height="28" rx="3" fill="none" stroke="currentColor"/><text x="700" y="240">pass 56: q = 56</text>
+  </g>
+  <text x="380" y="276" font-size="11" fill="currentColor">each pass = write inputs, same L0 sequence (8 ×, 6 +), read outputs</text>
+  <g font-size="12" fill="currentColor">
+    <text x="380" y="80" font-weight="600">Total</text>
+    <text x="380" y="102">1,008 crossbars (56× fewer)</text>
+    <text x="380" y="122">W stored 56 times instead of 3,136 → 4.1 MB</text>
+    <text x="380" y="142">same inputs, outputs and operations in total → same energy</text>
+    <text x="380" y="162">compute time: 56× longer on MAGIC; 8× longer on SIM-DRAM</text>
+    <text x="380" y="182">(56 passes instead of 7 waves of 8,192 crossbars)</text>
+  </g>
+</svg>
+</div>
+<figcaption>Figure 3. The same layer with passes. One group of crossbars holds the weights and processes the 56 output columns one after another. Activations still enter and leave once each, so energy per inference is unchanged. What drops is the stored copies of W and the number of crossbars; what grows is compute time.</figcaption>
+</figure>
+<p><strong>The number of passes is a choice, not a fixed setting.</strong> T = 56 is the extreme. With T = 7 (Q split 7 × 8 between passes and crossbars) the layer uses 8,064 crossbars, which SIM-DRAM still runs in one wave per pass: 7 passes take as long as today's 7 waves, so SIM-DRAM latency is unchanged while the copies drop 7×. This is why T should be searched per layer, together with the other factors, and not fixed.</p>
+
+<h3>Equations (current → proposed)</h3>
+<pre>Bound  = L3 · L2 · L1 · L0      for N, P, Q   (L3 = passes, outermost)      [new]
+Bound  =      L2 · L1 · L0      for K, C, R, S (unchanged)
+
+T      = N3 · P3 · Q3                                       passes per layer [new]
+N_PE   = prod L2                                            (T times fewer for the same work)
+N_mult, N_red, rows per column                              unchanged (one pass at a time)
+N_in   = T · N_PE · N_PE^col · N_col^in · D                 input bits written: same total
+N_out  = T · N_PE · N_PE^col · N_col^out · D                output bits read:   same total
+N_filt = N_PE · N_PE^col · N_col^filt · D                   weight copies: T times fewer
+Energy = (N_in + N_out) · E_data + T · N_PE · lanes · (N_mult · E_mult + N_red · E_red)
+         lanes = 256 on SIM-DRAM (every bitline is activated), columns used on MAGIC
+Latency = T · (compute of one pass) + I/O time</pre>
+<p>With T = 1 every line is today's equation, so the current model is the special case of no passes. (With the bank/tile input buffer, an input bit crosses the host link once and the copies made inside the bank cost less; this is the same in both options.)</p>
+<p><strong>Why only N, P and Q.</strong> The weights do not depend on these dimensions, so passes over them reuse exactly the same weights and nothing is reloaded inside a layer. Passes over K or C would need new weights each pass, or partial sums kept between passes. We leave those out so the model stays simple and the claim stays clean ("weight-stationary").</p>
+<p><strong>What the GA and allocator do with T.</strong> T does not change energy per inference; it trades crossbars for compute time. Each layer's archive keeps its non-dominated (energy, crossbars, latency) points. The allocator minimises the model's energy subject to the whole-model capacity, then the latency at that energy. So T is raised only where it is needed to fit.</p>
+<div class="box">
+<p><strong>Option A is option B with T = 1.</strong> With a single pass there is nothing "between passes": every input is written once, every output is read once, and no row is overwritten. Every equation above then reduces to today's.</p>
+<p><strong>Passes do not add data movement.</strong> The input and output bits stay the same. Each pass writes only its own share of the inputs and reads only its own outputs, so across all passes each value still moves once. Any overlap between neighbouring input windows is already duplicated today when P or Q is split across crossbars, so the total does not change. The planned unit test checks exactly this: moving a factor from L2 to L3 keeps the energy.</p>
+<p><strong>B can never be worse than A in its objective.</strong> Because T = 1 is one of B's options, B can always choose A for any layer. The GA and the whole-model knapsack pick T &gt; 1 only where fewer crossbars and copies (so fewer reloads) are worth the longer time. One example is the SIM-DRAM case above, where T = 7 cuts copies 7× without adding latency.</p>
+</div>
+
+<h3>Worked example: what previous work cannot do</h3>
+<p>A toy model with four layers on a chip of 12 crossbars shows the difference. Early layers have many output positions, so without passes they need many crossbars, each holding its own copy of the weights. Together the four layers need 16 crossbars.</p>
+<figure>
+<div class="scroll">
+<svg viewBox="0 0 900 540" role="img" aria-label="Toy model of four layers needing 8, 4, 2 and 2 crossbars on a 12-crossbar chip. Previous work does not fit and rewrites weights every inference. A fixed pass count of 2 for every layer fits but takes 8 passes. Searching the pass count per layer gives only layer 1 two passes: it fits exactly and takes 5 passes.">
+  <defs>
+    <marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker>
+  </defs>
+  <text x="200" y="22" font-size="12" font-weight="600" fill="currentColor">Chip: 12 crossbars (one box = one crossbar)</text>
+  <text x="700" y="22" font-size="12" font-weight="600" fill="currentColor">Time, in passes</text>
+
+  <!-- ===== Row 1: previous work ===== -->
+  <g fill="currentColor">
+    <text x="20" y="58" font-size="13" font-weight="600">1. Previous work</text>
+    <text x="20" y="76" font-size="11">OptiPIM, PIM-DL and</text>
+    <text x="20" y="91" font-size="11">our current model:</text>
+    <text x="20" y="106" font-size="11">no passes</text>
+  </g>
+  <rect x="200" y="40" width="360" height="46" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <g font-size="11" fill="currentColor" text-anchor="middle">
+    <rect x="203" y="48" width="234" height="30" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="320" y="67">L1 · 8 crossbars · W1 × 8</text>
+    <rect x="441" y="48" width="116" height="30" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="499" y="67">L2 · W2 × 4</text>
+    <rect x="566" y="48" width="56" height="30" fill="none" style="stroke:var(--bad)" stroke-dasharray="4 3"/><text x="594" y="67">L3</text>
+    <rect x="626" y="48" width="56" height="30" fill="none" style="stroke:var(--bad)" stroke-dasharray="4 3"/><text x="654" y="67">L4</text>
+  </g>
+  <text x="624" y="100" font-size="11" text-anchor="middle" style="fill:var(--bad)">4 over → 2nd group</text>
+  <g font-size="10" fill="currentColor" text-anchor="middle">
+    <rect x="700" y="48" width="26" height="30" rx="3" fill="none" stroke="currentColor"/><text x="713" y="67">L1</text>
+    <rect x="729" y="48" width="26" height="30" rx="3" fill="none" stroke="currentColor"/><text x="742" y="67">L2</text>
+    <rect x="758" y="48" width="26" height="30" rx="3" style="fill:none;stroke:var(--bad)"/><text x="771" y="67" style="fill:var(--bad)">W</text>
+    <rect x="787" y="48" width="26" height="30" rx="3" fill="none" stroke="currentColor"/><text x="800" y="67">L3</text>
+    <rect x="816" y="48" width="26" height="30" rx="3" fill="none" stroke="currentColor"/><text x="829" y="67">L4</text>
+    <rect x="845" y="48" width="26" height="30" rx="3" style="fill:none;stroke:var(--bad)"/><text x="858" y="67" style="fill:var(--bad)">W</text>
+  </g>
+  <g font-size="12" fill="currentColor">
+    <text x="200" y="128">Does not fit. The layers run as two groups that take turns on the chip, so the weights (all copies)</text>
+    <text x="200" y="145">are written again every inference (W). Only 4 passes, but extra energy and array writes every inference.</text>
+  </g>
+
+  <!-- ===== Row 2: fixed passes ===== -->
+  <g fill="currentColor">
+    <text x="20" y="218" font-size="13" font-weight="600">2. Fixed passes</text>
+    <text x="20" y="236" font-size="11">the same T = 2 for</text>
+    <text x="20" y="251" font-size="11">every layer (Neural Cache:</text>
+    <text x="20" y="266" font-size="11">count set by the hardware)</text>
+  </g>
+  <rect x="200" y="200" width="360" height="46" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <g font-size="11" fill="currentColor" text-anchor="middle">
+    <rect x="203" y="208" width="114" height="30" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="260" y="227">L1 · W1 × 4</text>
+    <rect x="321" y="208" width="56" height="30" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="349" y="227">L2</text>
+    <rect x="381" y="208" width="26" height="30" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="394" y="227">L3</text>
+    <rect x="411" y="208" width="26" height="30" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="424" y="227">L4</text>
+    <rect x="441" y="208" width="116" height="30" fill="none" stroke="currentColor" stroke-dasharray="3 3"/><text x="499" y="227">4 idle</text>
+  </g>
+  <g font-size="10" fill="currentColor" text-anchor="middle">
+    <rect x="700" y="208" width="22" height="30" rx="3" fill="none" stroke="currentColor"/><text x="711" y="227">L1</text>
+    <rect x="724" y="208" width="22" height="30" rx="3" fill="none" stroke="currentColor"/><text x="735" y="227">L1</text>
+    <rect x="748" y="208" width="22" height="30" rx="3" fill="none" stroke="currentColor"/><text x="759" y="227">L2</text>
+    <rect x="772" y="208" width="22" height="30" rx="3" fill="none" stroke="currentColor"/><text x="783" y="227">L2</text>
+    <rect x="796" y="208" width="22" height="30" rx="3" fill="none" stroke="currentColor"/><text x="807" y="227">L3</text>
+    <rect x="820" y="208" width="22" height="30" rx="3" fill="none" stroke="currentColor"/><text x="831" y="227">L3</text>
+    <rect x="844" y="208" width="22" height="30" rx="3" fill="none" stroke="currentColor"/><text x="855" y="227">L4</text>
+    <rect x="868" y="208" width="22" height="30" rx="3" fill="none" stroke="currentColor"/><text x="879" y="227">L4</text>
+  </g>
+  <g font-size="12" fill="currentColor">
+    <text x="200" y="288">Fits, no reloads. But every layer is slowed, including the small ones that did not need it:</text>
+    <text x="200" y="305">8 passes, and 4 crossbars sit idle.</text>
+  </g>
+
+  <!-- ===== Row 3: ours ===== -->
+  <g fill="currentColor">
+    <text x="20" y="378" font-size="13" font-weight="600" style="fill:var(--accent)">3. Ours (option B)</text>
+    <text x="20" y="396" font-size="11">T searched per layer by</text>
+    <text x="20" y="411" font-size="11">the GA, chosen for the</text>
+    <text x="20" y="426" font-size="11">whole model by the knapsack</text>
+  </g>
+  <rect x="200" y="360" width="360" height="46" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"/>
+  <g font-size="11" fill="currentColor" text-anchor="middle">
+    <rect x="203" y="368" width="114" height="30" style="fill:var(--wt);stroke:var(--accent)" stroke-width="2.5"/><text x="260" y="387">L1 · W1 × 4 · T = 2</text>
+    <rect x="321" y="368" width="116" height="30" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="379" y="387">L2 · W2 × 4</text>
+    <rect x="441" y="368" width="56" height="30" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="469" y="387">L3</text>
+    <rect x="501" y="368" width="56" height="30" style="fill:var(--wt);stroke:var(--wt-s)"/><text x="529" y="387">L4</text>
+  </g>
+  <g font-size="10" fill="currentColor" text-anchor="middle">
+    <rect x="700" y="368" width="26" height="30" rx="3" fill="none" style="stroke:var(--accent)" stroke-width="2"/><text x="713" y="387">L1</text>
+    <rect x="729" y="368" width="26" height="30" rx="3" fill="none" style="stroke:var(--accent)" stroke-width="2"/><text x="742" y="387">L1</text>
+    <rect x="758" y="368" width="26" height="30" rx="3" fill="none" stroke="currentColor"/><text x="771" y="387">L2</text>
+    <rect x="787" y="368" width="26" height="30" rx="3" fill="none" stroke="currentColor"/><text x="800" y="387">L3</text>
+    <rect x="816" y="368" width="26" height="30" rx="3" fill="none" stroke="currentColor"/><text x="829" y="387">L4</text>
+  </g>
+  <g font-size="12" fill="currentColor">
+    <text x="200" y="448">Fits exactly, no reloads, and only L1 is slowed: 5 passes. One extra pass on L1 frees 4 crossbars,</text>
+    <text x="200" y="465">more than any other layer could free, so the knapsack spends the latency there and nowhere else.</text>
+  </g>
+
+  <!-- summary strip -->
+  <line x1="20" y1="492" x2="890" y2="492" stroke="currentColor" stroke-width="0.6"/>
+  <g font-size="12" fill="currentColor">
+    <text x="20" y="514" font-weight="600">Result:</text>
+    <text x="80" y="514">1 = 4 passes + weight rewrites every inference;  2 = 8 passes;  3 = 5 passes, no rewrites, same energy as 2.</text>
+  </g>
+</svg>
+</div>
+<figcaption>Figure 4. Toy example (illustrative numbers). Passes are drawn as they cost on MAGIC, where all crossbars run at once. On SIM-DRAM a pass is often free (a layer with more than 8,192 crossbars already runs in waves); a searched T puts passes there first, a fixed T applies them everywhere. The real models in Section 4 show the same pattern.</figcaption>
+</figure>
+<p><strong>What each approach lacks.</strong></p>
+<ul>
+<li><strong>Previous work (OptiPIM, PIM-DL; our current model):</strong> a weight is reused over time only inside one column (L0), and every L0 step's operands must already be stored. Reuse stops when the column's 15 slots are full; past that, the only way to cover more output positions is another copy of the weights. When the copies exceed the chip, the model is split into groups whose weights are written again every inference (OptiPIM Sec. 7.6.2).</li>
+<li><strong>Fixed passes (Neural Cache):</strong> rows are reused across passes, but the number of passes follows from the hardware and the layer size. It is not optimised and not traded against the other layers, so latency is spent where it buys nothing.</li>
+<li><strong>Ours:</strong> T is a decision variable per layer. The GA gives each layer mappings with different T, and the knapsack decides for the whole model which layers take passes. Latency is spent only where it frees the most crossbars.</li>
+</ul>
+<p>On the real models (Section 4) the searched T is never slower than a fixed T and up to 18% faster, at the same energy: for example ResNet152 on SIM-DRAM goes from 1.33× to 1.09× A's latency, and BERT on MAGIC from 2.07× to 1.69×.</p>
+
+<h3>Is it physically realistic?</h3>
+<ul>
+<li><strong>Same hardware, no new feature.</strong> A pass is: write inputs into rows, run the same command sequence, read outputs. This is how weight-stationary PIM accelerators such as HBM-PIM run, and Neural Cache uses exactly such row-reusing passes in SRAM.</li>
+<li><strong>Lockstep (D19) still holds:</strong> all crossbars of the layer run the same row commands in every pass.</li>
+<li><strong>Rows:</strong> unchanged; one pass uses the same 240 rows.</li>
+<li><strong>ReRAM wear:</strong> inputs are written once per pass, the same total as today. The weight-reload writes (5–22 GB per inference) disappear. MAGIC's logic itself writes far more cells: about 1.1 × 10<sup>13</sup> cell writes per ResNet50 inference from computing, against 4.6 × 10<sup>10</sup> from weight reloads. Endurance is dominated by the computation in either option. Spread evenly over the 8 GiB chip by wear-levelling, that is about 154 writes per cell per inference; at an endurance of 10<sup>12</sup> cycles (Lee et al., Nature Materials 2011) the chip lasts about 20 years at 10 ResNet50 inferences per second, and about 1.7 years running back to back.</li>
+</ul>
+
+<h2>4. How the results would change (A → B)</h2>
+<div class="tbl"><table>
+<tr><th>Quantity</th><th>Option A (today)</th><th>Option B (expected)</th></tr>
+<tr><td>Models that fit, 8 GiB</td><td>3 of 8</td><td class="good">8 of 8 (the largest single layer, in VGG16, needs 0.9 M crossbars at T = 1; any layer can shrink by up to N·P·Q)</td></tr>
+<tr><td>Models that fit, 2 GiB</td><td>2 of 8 (VGG16 and U-Net cannot run one layer)</td><td class="good">likely 8 of 8, with larger T (about 29 on average for VGG16)</td></tr>
+<tr><td>Energy per inference, the 3 models that fit today</td><td>reference</td><td>unchanged</td></tr>
+<tr><td>Energy per inference, the other 5</td><td>+15 to +41% over the per-layer optimum</td><td class="good">back to the per-layer optimum: 13–29% lower than A</td></tr>
+<tr><td>Weight reload writes on MAGIC</td><td>5.6–21.7 GB per inference</td><td class="good">0 at 8 GiB</td></tr>
+<tr><td>Latency, SIM-DRAM</td><td>layers run in waves of 8,192 crossbars</td><td>unchanged while N_PE / T ≥ 8,192; reload time disappears</td></tr>
+<tr><td>Latency, MAGIC</td><td>all crossbars run at once</td><td class="warn">compute time grows by T on layers that get passes; reload time disappears</td></tr>
+<tr><td>Energy–latency trade-off (R3.8)</td><td>small</td><td class="good">real: T trades crossbars and latency at equal energy, which the NSGA-II front will show</td></tr>
+<tr><td>Gap to baselines</td><td colspan="2">Depends on session C. Fairness rule: every baseline gets the same pass loop and the same allocator. Per-layer energy gaps should stay similar; the capacity-driven reload penalty disappears for every method.</td></tr>
+</table></div>
+<h3>Energy, latency and EDP per model (estimate, 8 GiB, B relative to A)</h3>
+<div class="tbl"><table>
+<tr><th>Model</th><th>Substrate</th><th>Energy B/A</th><th>Latency B/A<br>fixed T → searched T</th><th>EDP B/A<br>fixed T → searched T</th></tr>
+<tr><td>AlexNet, MobileNetV2, EfficientNet-B0</td><td>both</td><td class="num">1.00</td><td class="num">1.00 → 1.00 (T = 1)</td><td class="num">1.00 → 1.00</td></tr>
+<tr><td rowspan="2">ResNet50</td><td>SIM-DRAM</td><td class="num">0.79</td><td class="num">1.05 (T = 4) → 0.98</td><td class="num">0.84 → <span class="good">0.77</span></td></tr>
+<tr><td>MAGIC</td><td class="num">0.74</td><td class="num">1.26 (T = 4) → 1.12</td><td class="num">0.93 → <span class="good">0.83</span></td></tr>
+<tr><td rowspan="2">U-Net</td><td>SIM-DRAM</td><td class="num">0.87</td><td class="num">1.01 (T = 7) → 0.99</td><td class="num">0.88 → <span class="good">0.86</span></td></tr>
+<tr><td>MAGIC</td><td class="num">0.83</td><td class="num">1.01 (T = 7) → 0.87</td><td class="num">0.84 → <span class="good">0.73</span></td></tr>
+<tr><td rowspan="2">VGG16</td><td>SIM-DRAM</td><td class="num">0.87</td><td class="num">1.01 (T = 8) → 1.00</td><td class="num">0.88 → <span class="good">0.87</span></td></tr>
+<tr><td>MAGIC</td><td class="num">0.83</td><td class="num">0.84 (T = 8) → 0.83</td><td class="num">0.70 → <span class="good">0.69</span></td></tr>
+<tr><td rowspan="2">BERT-base</td><td>SIM-DRAM</td><td class="num">0.76</td><td class="num">1.57 (T = 8) → 1.33</td><td class="num"><span class="bad">1.20</span> → 1.02</td></tr>
+<tr><td>MAGIC</td><td class="num">0.71</td><td class="num">2.07 (T = 8) → 1.69</td><td class="num"><span class="bad">1.47</span> → <span class="bad">1.20</span></td></tr>
+<tr><td rowspan="2">ResNet152</td><td>SIM-DRAM</td><td class="num">0.80</td><td class="num">1.33 (T = 7) → 1.09</td><td class="num"><span class="bad">1.07</span> → <span class="good">0.87</span></td></tr>
+<tr><td>MAGIC</td><td class="num">0.75</td><td class="num">2.09 (T = 7) → 1.79</td><td class="num"><span class="bad">1.57</span> → <span class="bad">1.35</span></td></tr>
+</table></div>
+<p>How this was estimated: every layer keeps today's energy-best mapping, so energy is the same for both B columns. Passes divide the layer's crossbar (L2) factors of N, P, Q (K, P for matrix multiplications), so T can only take values those factors allow. <em>Fixed T</em>: one T for every layer, the smallest that fits the 8 GiB chip (a layer whose factors do not allow T uses the largest value below it). <em>Searched T</em>: the exact knapsack picks each layer's T to minimise the model's latency within the chip. A is the current fit report (layer groups with reloads; the swap partly hidden). The latency on MAGIC grows because all crossbars already run at once there, so every pass adds time; on SIM-DRAM many passes are free. Real numbers come from implementing B, where the GA can also pick a different mapping for each T. Script: <span class="mono">/blue/rewetz/vkamineni/.claude_scratch/passes_example.py</span>.</p>
+
+<h2>5. Pros and cons</h2>
+<div class="two">
+<div class="box"><h3>Option A: keep the current model</h3>
+<p class="good">+ No change to the method, equations or text.</p>
+<p class="good">+ Groups, reloads and the pipelined swap are implemented and tested.</p>
+<p class="good">+ Answers R3.2 (capacity) honestly.</p>
+<p class="bad">− "Weights stay in memory" holds for 3 of 8 models only; 2 GiB is impossible.</p>
+<p class="bad">− 15–41% extra energy from reloads on 5 models, and gigabytes of ReRAM writes per inference.</p>
+<p class="bad">− A reviewer can ask why a crossbar is never reused inside a layer, when OptiPIM and PIM-DL have time loops in their mapping spaces (R2.1, R2.2).</p>
+</div>
+<div class="box"><h3>Option B: weight-stationary passes</h3>
+<p class="good">+ All models fit at 8 GiB, likely at 2 GiB; no reloads, no reload wear.</p>
+<p class="good">+ Closer to how real PIM accelerators run; strengthens R2.1/R2.2 and the dataflow story.</p>
+<p class="good">+ A real energy–latency trade-off for R3.8.</p>
+<p class="good">+ Energy per layer is unchanged, so the existing GA and the per-layer comparisons carry over.</p>
+<p class="bad">− Method change: one new decision variable per output dimension, new equations and text (Table 1, Eqs. for N_PE, N_in, N_out, latency).</p>
+<p class="bad">− Latency grows on deep models with MAGIC: estimated EDP 1.35× worse on ResNet152 and 1.20× worse on BERT (on SIM-DRAM 0.87× and 1.02×).</p>
+<p class="bad">− About 1.5 days of work, and sessions C and D wait for it.</p>
+</div>
+</div>
+<p>A middle path (option C) splits only the layers that are too large into sub-layers along K and lets the allocator schedule them. It needs no new GA variable, but it reloads weights between the sub-layers. It fixes "does it run" at 2 GiB, not the energy. At 8 GiB no single layer is too large, so C changes nothing there.</p>
+
+<h2>6. Implementation plan (if B is chosen)</h2>
+<ol class="steps">
+<li><strong>Cost model</strong> (<span class="mono">cost_model.py</span>): add L3 for N, P, Q; counts as in Section 3. T = 1 must reproduce today's numbers exactly (unit test). Tests: moving a factor from L2 to L3 keeps energy, divides crossbars and weight copies by it, and multiplies passes by it.</li>
+<li><strong>Encoding</strong> (<span class="mono">ga_optimizer.py</span>): the N, P, Q genes index 4-factor tuples; K, C, R, S keep triples. Loop-order genes are unchanged (L3 is always outermost, so the input-reuse function is unchanged). Repair: a crossbar-limit violation first moves an L2 factor of N/P/Q into L3.</li>
+<li><strong>Archive and allocator</strong>: per-layer points become non-dominated in (energy, crossbars, latency). The allocator minimises energy subject to the whole-model capacity, then latency at that energy (two exact solves). Groups and the pipelined swap stay as the fallback.</li>
+<li><strong>Benchmark</strong>: re-run <span class="mono">bench/ga_bench.py</span> to confirm GA quality in the larger space; re-run the archives and the fit report (cluster, about 1 hour).</li>
+<li><strong>Baselines (session C)</strong>: converters express each baseline's own temporal loops in L3; every method uses the same allocator.</li>
+<li><strong>Paper (session D)</strong>: Table 1 (N, P, Q get a fourth factor), the N_PE, N_in, N_out and latency equations, one paragraph on weight-stationary passes, the fit table, and the R2.2/R3.2 responses.</li>
+</ol>
+<p>Effort: about 1 day of code and tests, plus half a day of re-runs and review, before session C starts its runs.</p>
+
+<h2>7. Is this new? Prior art</h2>
+<p>A literature search (full list with quotes and links: <span class="mono">ESO/research_weight_passes_prior_art.md</span>) found that the core idea is <strong>already published</strong>, also for bit-serial digital PIM. Trading weight copies for sequential steps, and allocating layers under a whole-model capacity limit, must not be claimed as new.</p>
+<div class="tbl"><table>
+<tr><th>Work</th><th>What it already does</th><th>Difference from option B</th></tr>
+<tr><td>Neural Cache (ISCA'18)</td><td>Bit-serial in-SRAM inference: weights stay resident, output positions run one after another, new inputs are streamed into the same rows.</td><td>Same mechanism. The number of passes is forced by the hardware, not searched; weights are reloaded every layer.</td></tr>
+<tr><td>PIM-DL (PACT'21)</td><td>Bit-serial digital PIM, whole model resident; notes that duplicating outputs inflates memory and folds outputs (≈2× less memory for 2× more operations); places layers with DP + GA.</td><td>Folding is inside the column (all operands stay stored), not passes that overwrite rows.</td></tr>
+<tr><td>OptiPIM (ISCA'25)</td><td>Same L2/L1/L0 levels. Weight copies vs. time steps are co-optimised through the factorisation (Fig. 2: Mapping 1 is weight-stationary, Mapping 2 replicates filters for fewer steps; latency objective, Eq. 20). Sec. 5.6 allocates PUs across all operators under the chip's capacity; Sec. 7.6.2 splits a model that does not fit into operator groups and adds the weight-loading cost. <strong>Our current model and option A do the same</strong> (GA per layer + knapsack allocator + groups with reloads), with an energy objective.</td><td>Its time steps are L0 steps: the column-size constraint (Sec. 5.4.3) stores all of a column's inputs and outputs at once, so rows are never overwritten.</td></tr>
+<tr><td>Fast-OverlaPIM (TCAD'25)</td><td>Bit-serial DRAM PIM; shows 4 filter copies in 1 step vs. 2 copies over 2 steps.</td><td>Goal is overlapping layers, not capacity.</td></tr>
+<tr><td>NicePIM (TCAD)</td><td>Number of weight copies per layer as a variable under a DRAM capacity limit, chosen by a multiple-choice knapsack.</td><td>Near-memory PIM; fewer copies means sharing over the network, not passes.</td></tr>
+</table></div>
+<p>Also relevant: TriCIM (raised by a reviewer), and in analog ReRAM crossbars ISAAC, PipeLayer, PIMCOMP, PIMSYN and LRMP, where the number of weight copies is a standard optimisation variable.</p>
+
+<h2>8. What we build on, and what is ours</h2>
+<p>The table separates what the paper should cite from what it can claim. The first column of each row is prior work; the second is what our framework adds on top of it. Rows marked "B" exist only if option B is adopted.</p>
+<div class="tbl"><table>
+<tr><th>Element</th><th>We build on (cite)</th><th>What ours adds</th></tr>
+<tr><td>Coupling logic-level scheduling with mapping</td><td>Logic schedulers (SIMPLER, CONE, STAR) and DNN mappers (OptiPIM, PIM-DL) treat the two problems separately in the works we compare against</td><td><strong>Main claim.</strong> The MIP scheduler's peak intermediate memory sets the row budget every mapping must respect, so fewer reserved rows directly allow better layouts.</td></tr>
+<tr><td>Layout representation (L2 / L1 / L0, column-size constraint)</td><td>OptiPIM (bank level, latency ILP)</td><td>Subarray-level (256 × 256) layouts; input-reuse function with stride and dilation (Appendix A); depthwise, transposed-conv and attention layers; energy per inference as the objective.</td></tr>
+<tr><td>Copies vs. time steps inside a column (L0)</td><td>OptiPIM (Fig. 2), PIM-DL, Fast-OverlaPIM</td><td>Nothing new; the GA searches the same trade-off under our energy model.</td></tr>
+<tr><td>Passes that reuse rows (B)</td><td>Neural Cache: the number of passes is fixed by the hardware, layer by layer, weights reloaded every layer</td><td>The number of passes T is a <strong>searched</strong> decision variable per layer, chosen by the GA together with the spatial factors and loop order. It is restricted to N, P, Q, so weights never change between passes, and a column's row footprint does not grow with T (unlike in-column folding in OptiPIM and PIM-DL).</td></tr>
+<tr><td>Fitting the whole model into the chip</td><td>OptiPIM Sec. 5.6 (multi-operator ILP), PIM-DL (DP + GA), NicePIM (knapsack over copies); OptiPIM Sec. 7.6.2 (operator groups + weight loading)</td><td>An exact multiple-choice knapsack over each layer's GA archive of (energy, crossbars, latency) mappings. With B, the pass count of every layer is chosen jointly for the whole model, not one operation at a time. Groups with reloads stay as the fallback; the next group's weights load only into banks that are not computing (D19).</td></tr>
+<tr><td>Genetic search</td><td>GA mapping is not new (PIM-DL uses one; reviewer R1.3)</td><td>Measured operators for divisor-triple encodings. In the current benchmark the default GA averages +0.18% above the best known mapping, worst run +8.0%, 96% of runs within 1%. The pre-revision operators average +2.7%, worst +34.4%, 72% within 1%. Constraint-directed repair gives most of the gain.</td></tr>
+<tr><td>Energy and hardware model</td><td>HBM2 access energy (O'Connor MICRO'17), Ambit/SIMDRAM commands, MAGIC/FloatPIM gate energies</td><td>Per-column compute energies from cited sources, scaled to 256-row bitlines; a bank/tile input buffer; channel-limited I/O; realistic PE concurrency. Every value is listed with its source.</td></tr>
+</table></div>
+<p><strong>A wording that holds up:</strong> "We extend the layout-aware representation of OptiPIM with an outer pass level over N, P and Q whose input and output rows are reused between passes, and let the genetic search choose the number of passes per layer jointly with the spatial factors. An exact knapsack over the per-layer mappings then fits the whole model into the chip [cf. OptiPIM, PIM-DL, NicePIM]; Neural Cache uses a fixed number of such passes." This is a modest extension, not a new concept. The paper's main contribution stays the coupling of logic-level scheduling and mapping through the row budget.</p>
+
+<h2>9. Two related questions</h2>
+<h3>Hiding the weight swap (only relevant for option A)</h3>
+<p>Already implemented: while one layer group computes, the next group's weights are written into banks that are not computing, and the step costs max(compute, swap) (D4b, D19). It applies only when both groups fit in the chip together; a group larger than half the chip cannot be hidden. The swap has two parts. The link transfer of the unique weights (51 MB for ResNet50, about 0.13 ms) is modelled. Writing all copies into the rows inside the banks (6.2 GB, about 1 ms at one 1 KB row per bank every tRC ≈ 45 ns) is not modelled yet and will be added. Hiding saves time only; the swap energy is paid either way. Under option B there is nothing to swap.</p>
+<h3>Compute energy (decided; affects A and B equally)</h3>
+<p>The energy sheet's SIM-DRAM activation energy was 0.00112 pJ/bit, while its source (Chatterjee, HPCA 2017) states 112 fJ/bit = 0.112 pJ/bit. Compute energy is now charged per column. SIM-DRAM uses 3.15 pJ per 16-bit add (129 commands × Ambit's measured 0.0977 pJ per command and column, scaled from 1,024-row to 256-row bitlines). MAGIC uses 1.97 pJ per add (FloatPIM gate energies; the output-cell SET is paid only when the cell switches). A multiply is 16 adds. With these values compute is 63–65% of a model's energy on SIM-DRAM and 52–54% on MAGIC.</p>
+<p><strong>Effect on option B.</strong> Passes do not change a layer's compute energy: the compute term is T · (N_PE / T) · lanes · (…), the same for every T, and a pass keeps the columns used per crossbar (L1), so SIM-DRAM, which pays for all 256 columns of an active crossbar, wastes no more columns than today. What the corrected energies change is the size of B's gain: with compute now about half to two-thirds of the energy, the reload penalty that B removes is +15–41% (it was +28–61% with the old energies), so B saves 13–29%. Every number on this page already uses the corrected energies.</p>
+
+<h2>10. Knobs for ablation studies</h2>
+<p>Every value below should be a setting, not a constant in code, so each ablation is one change of input. One place holds them (<span class="mono">dram.json</span> for hardware, the CLI or one experiment file for the rest), and every result file records the values it ran with (it already records the git hash and the GA settings). Values must stay inside published ranges (rule 9).</p>
+<div class="tbl"><table>
+<tr><th>Knob</th><th>Default</th><th>Ablation values</th><th>Where today</th><th>Shows</th></tr>
+<tr><td>Memory capacity</td><td>8 GiB</td><td>2, 4, 8, 16 GiB</td><td><span class="mono">pesPerBank</span> in dram.json; fit report hard-codes 8 and 2 GiB</td><td>how many models fit, T needed, latency cost of fitting</td></tr>
+<tr><td>Passes (option B on/off)</td><td>on</td><td>off (= option A), on</td><td>to add</td><td>the gain of B itself: reloads removed, energy, EDP</td></tr>
+<tr><td>Maximum passes per layer</td><td>no limit</td><td>1, 2, 4, 8, 16, …</td><td>to add</td><td>the capacity–latency trade-off</td></tr>
+<tr><td>Pass count fixed or searched</td><td>searched</td><td>fixed (smallest uniform T that fits), searched</td><td>to add</td><td>the value of searching T (Figure 4, Section 4)</td></tr>
+<tr><td>Allocator objective</td><td>energy, then latency</td><td>energy · latency · EDP · energy under a latency limit</td><td>to add</td><td>the energy–latency front (R3.8)</td></tr>
+<tr><td>Reserved scheduler rows</td><td>16 (240 usable)</td><td>rows reserved by each scheduler (ours 16; SIMPLER, CONE, STAR, … per substrate) and fixed values</td><td>per-scheduler table in <span class="mono">cli.py</span> (exists); <span class="mono">numRow</span>, <span class="mono">with_num_row</span></td><td><strong>main claim</strong>: fewer reserved rows → better layouts, fewer crossbars</td></tr>
+<tr><td>Crossbar size</td><td>256 × 256</td><td>256, 512 rows / columns</td><td><span class="mono">numRowPhysical</span>, <span class="mono">numCol</span></td><td>sensitivity; compute energies must be rescaled with the bitline length</td></tr>
+<tr><td>Data width</td><td>16 bit</td><td>8, 16</td><td><span class="mono">dataWidth</span></td><td>quantised models</td></tr>
+<tr><td>Channels and bandwidth</td><td>8 channels, 409.6 bit/ns</td><td>4, 8, 16 channels</td><td><span class="mono">numChannels</span>, <span class="mono">chBW</span></td><td>I/O-bound vs compute-bound layers</td></tr>
+<tr><td>Concurrent crossbars per bank</td><td>SIM-DRAM 32, MAGIC 4096</td><td>SIM-DRAM 32 … 256 (SALP/MASA)</td><td><span class="mono">concurrentPEsPerBank</span></td><td>when passes are free on SIM-DRAM</td></tr>
+<tr><td>Input buffer</td><td>on</td><td>on, off</td><td><span class="mono">inputBuffer</span>, <span class="mono">--input-buffer</span></td><td>input copy energy</td></tr>
+<tr><td>Transfer energy</td><td>3.97 / 1.62 pJ/bit</td><td>published HBM2 / HBM2E values</td><td><span class="mono">io.E_data</span>, <span class="mono">io.E_local</span></td><td>sensitivity of the I/O share</td></tr>
+<tr><td>Compute energy per add</td><td>3.15 / 1.97 pJ</td><td>published range per substrate</td><td><span class="mono">E_add_pJ_per_lane</span>, <span class="mono">mulAsAdds</span></td><td>sensitivity of the compute share</td></tr>
+<tr><td>Weight reload mode (A, and groups at small capacity)</td><td>pipelined</td><td>sequential, pipelined</td><td><span class="mono">plan_model(pipelined=…)</span></td><td>how much swap the hiding removes</td></tr>
+<tr><td>GA operators and budget</td><td>current defaults</td><td>F1–F11 flags, population, generations</td><td>CLI flags (exist)</td><td>GA ablation (R2.6)</td></tr>
+<tr><td>Cell endurance, wear-levelling</td><td>10<sup>12</sup>, on</td><td>10<sup>10</sup>–10<sup>12</sup>; on/off</td><td>to add (lifetime report, P8)</td><td>ReRAM lifetime</td></tr>
+<tr><td>Substrate</td><td>both</td><td>MAGIC, SIM-DRAM</td><td><span class="mono">--framework-map</span> (exists)</td><td>—</td></tr>
+</table></div>
+</main>

@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, Helvetica, Arial, sans-serif" viewBox="0 0 900 540" role="img" aria-label="Toy model of four layers needing 8, 4, 2 and 2 crossbars on a 12-crossbar chip. Previous work does not fit and rewrites weights every inference. A fixed pass count of 2 for every layer fits but takes 8 passes. Searching the pass count per layer gives only layer 1 two passes: it fits exactly and takes 5 passes."><rect width="100%" height="100%" fill="#ffffff"/>
+  <defs>
+    <marker id="ah4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1b1d26"/></marker>
+  </defs>
+  <text x="200" y="22" font-size="12" font-weight="600" fill="#1b1d26">Chip: 12 crossbars (one box = one crossbar)</text>
+  <text x="700" y="22" font-size="12" font-weight="600" fill="#1b1d26">Time, in passes</text>
+
+  <!-- ===== Row 1: previous work ===== -->
+  <g fill="#1b1d26">
+    <text x="20" y="58" font-size="13" font-weight="600">1. Previous work</text>
+    <text x="20" y="76" font-size="11">OptiPIM, PIM-DL and</text>
+    <text x="20" y="91" font-size="11">our current model:</text>
+    <text x="20" y="106" font-size="11">no passes</text>
+  </g>
+  <rect x="200" y="40" width="360" height="46" rx="4" fill="none" stroke="#1b1d26" stroke-width="1.5"/>
+  <g font-size="11" fill="#1b1d26" text-anchor="middle">
+    <rect x="203" y="48" width="234" height="30" style="fill:#f6dca6;stroke:#9a5b00"/><text x="320" y="67">L1 · 8 crossbars · W1 × 8</text>
+    <rect x="441" y="48" width="116" height="30" style="fill:#f6dca6;stroke:#9a5b00"/><text x="499" y="67">L2 · W2 × 4</text>
+    <rect x="566" y="48" width="56" height="30" fill="none" style="stroke:#a3322b" stroke-dasharray="4 3"/><text x="594" y="67">L3</text>
+    <rect x="626" y="48" width="56" height="30" fill="none" style="stroke:#a3322b" stroke-dasharray="4 3"/><text x="654" y="67">L4</text>
+  </g>
+  <text x="624" y="100" font-size="11" text-anchor="middle" style="fill:#a3322b">4 over → 2nd group</text>
+  <g font-size="10" fill="#1b1d26" text-anchor="middle">
+    <rect x="700" y="48" width="26" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="713" y="67">L1</text>
+    <rect x="729" y="48" width="26" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="742" y="67">L2</text>
+    <rect x="758" y="48" width="26" height="30" rx="3" style="fill:none;stroke:#a3322b"/><text x="771" y="67" style="fill:#a3322b">W</text>
+    <rect x="787" y="48" width="26" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="800" y="67">L3</text>
+    <rect x="816" y="48" width="26" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="829" y="67">L4</text>
+    <rect x="845" y="48" width="26" height="30" rx="3" style="fill:none;stroke:#a3322b"/><text x="858" y="67" style="fill:#a3322b">W</text>
+  </g>
+  <g font-size="12" fill="#1b1d26">
+    <text x="200" y="128">Does not fit. The layers run as two groups that take turns on the chip, so the weights (all copies)</text>
+    <text x="200" y="145">are written again every inference (W). Only 4 passes, but extra energy and array writes every inference.</text>
+  </g>
+
+  <!-- ===== Row 2: fixed passes ===== -->
+  <g fill="#1b1d26">
+    <text x="20" y="218" font-size="13" font-weight="600">2. Fixed passes</text>
+    <text x="20" y="236" font-size="11">the same T = 2 for</text>
+    <text x="20" y="251" font-size="11">every layer (Neural Cache:</text>
+    <text x="20" y="266" font-size="11">count set by the hardware)</text>
+  </g>
+  <rect x="200" y="200" width="360" height="46" rx="4" fill="none" stroke="#1b1d26" stroke-width="1.5"/>
+  <g font-size="11" fill="#1b1d26" text-anchor="middle">
+    <rect x="203" y="208" width="114" height="30" style="fill:#f6dca6;stroke:#9a5b00"/><text x="260" y="227">L1 · W1 × 4</text>
+    <rect x="321" y="208" width="56" height="30" style="fill:#f6dca6;stroke:#9a5b00"/><text x="349" y="227">L2</text>
+    <rect x="381" y="208" width="26" height="30" style="fill:#f6dca6;stroke:#9a5b00"/><text x="394" y="227">L3</text>
+    <rect x="411" y="208" width="26" height="30" style="fill:#f6dca6;stroke:#9a5b00"/><text x="424" y="227">L4</text>
+    <rect x="441" y="208" width="116" height="30" fill="none" stroke="#1b1d26" stroke-dasharray="3 3"/><text x="499" y="227">4 idle</text>
+  </g>
+  <g font-size="10" fill="#1b1d26" text-anchor="middle">
+    <rect x="700" y="208" width="22" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="711" y="227">L1</text>
+    <rect x="724" y="208" width="22" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="735" y="227">L1</text>
+    <rect x="748" y="208" width="22" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="759" y="227">L2</text>
+    <rect x="772" y="208" width="22" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="783" y="227">L2</text>
+    <rect x="796" y="208" width="22" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="807" y="227">L3</text>
+    <rect x="820" y="208" width="22" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="831" y="227">L3</text>
+    <rect x="844" y="208" width="22" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="855" y="227">L4</text>
+    <rect x="868" y="208" width="22" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="879" y="227">L4</text>
+  </g>
+  <g font-size="12" fill="#1b1d26">
+    <text x="200" y="288">Fits, no reloads. But every layer is slowed, including the small ones that did not need it:</text>
+    <text x="200" y="305">8 passes, and 4 crossbars sit idle.</text>
+  </g>
+
+  <!-- ===== Row 3: ours ===== -->
+  <g fill="#1b1d26">
+    <text x="20" y="378" font-size="13" font-weight="600" style="fill:#2f4fb8">3. Ours (option B)</text>
+    <text x="20" y="396" font-size="11">T searched per layer by</text>
+    <text x="20" y="411" font-size="11">the GA, chosen for the</text>
+    <text x="20" y="426" font-size="11">whole model by the knapsack</text>
+  </g>
+  <rect x="200" y="360" width="360" height="46" rx="4" fill="none" stroke="#1b1d26" stroke-width="1.5"/>
+  <g font-size="11" fill="#1b1d26" text-anchor="middle">
+    <rect x="203" y="368" width="114" height="30" style="fill:#f6dca6;stroke:#2f4fb8" stroke-width="2.5"/><text x="260" y="387">L1 · W1 × 4 · T = 2</text>
+    <rect x="321" y="368" width="116" height="30" style="fill:#f6dca6;stroke:#9a5b00"/><text x="379" y="387">L2 · W2 × 4</text>
+    <rect x="441" y="368" width="56" height="30" style="fill:#f6dca6;stroke:#9a5b00"/><text x="469" y="387">L3</text>
+    <rect x="501" y="368" width="56" height="30" style="fill:#f6dca6;stroke:#9a5b00"/><text x="529" y="387">L4</text>
+  </g>
+  <g font-size="10" fill="#1b1d26" text-anchor="middle">
+    <rect x="700" y="368" width="26" height="30" rx="3" fill="none" style="stroke:#2f4fb8" stroke-width="2"/><text x="713" y="387">L1</text>
+    <rect x="729" y="368" width="26" height="30" rx="3" fill="none" style="stroke:#2f4fb8" stroke-width="2"/><text x="742" y="387">L1</text>
+    <rect x="758" y="368" width="26" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="771" y="387">L2</text>
+    <rect x="787" y="368" width="26" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="800" y="387">L3</text>
+    <rect x="816" y="368" width="26" height="30" rx="3" fill="none" stroke="#1b1d26"/><text x="829" y="387">L4</text>
+  </g>
+  <g font-size="12" fill="#1b1d26">
+    <text x="200" y="448">Fits exactly, no reloads, and only L1 is slowed: 5 passes. One extra pass on L1 frees 4 crossbars,</text>
+    <text x="200" y="465">more than any other layer could free, so the knapsack spends the latency there and nowhere else.</text>
+  </g>
+
+  <!-- summary strip -->
+  <line x1="20" y1="492" x2="890" y2="492" stroke="#1b1d26" stroke-width="0.6"/>
+  <g font-size="12" fill="#1b1d26">
+    <text x="20" y="514" font-weight="600">Result:</text>
+    <text x="80" y="514">1 = 4 passes + weight rewrites every inference;  2 = 8 passes;  3 = 5 passes, no rewrites, same energy as 2.</text>
+  </g>
+</svg>

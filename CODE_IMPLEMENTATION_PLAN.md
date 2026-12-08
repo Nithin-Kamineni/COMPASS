@@ -23,7 +23,8 @@
 |---|---|---|---|---|---|
 | 1 | **A — GA + model** (P1 → P2 → P3) | `Run session A of CODE_IMPLEMENTATION_PLAN.md` | **now** | read the P3 finding and Decision A-7 | ✅ |
 | 1 | **B — Baseline sources** (P4 + P5) | `Run session B of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside A | none | ✅ |
-| 2 | **C — Baselines + runs** (P6 → P7 → P8) | `Run session C of CODE_IMPLEMENTATION_PLAN.md` | when A **and** B are ✅ | pick the hardware config from its sweep table | ⬜ |
+| 1b | **A2 — Weight-stationary passes** (P3b, option B, D20) | the prompt in `prompts/session_A2_option_B.md` | **now** (A and B are ✅) | approve its plan before it codes | ⬜ |
+| 2 | **C — Baselines + runs** (P6 → P7 → P8) | `Run session C of CODE_IMPLEMENTATION_PLAN.md` | when A, **A2** and B are ✅ | pick the hardware config from its sweep table | ⬜ |
 | 3 | **D — Paper** (P9 → P10 → P11) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | when C is ✅ | don't edit on overleaf.com while D runs; review the text diff | ⬜ |
 | — | **Resume** any session that stopped or ran out of context | the same line again | anytime | none | — |
 
@@ -78,6 +79,7 @@ The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-
 | D17 | New name | **PIMWeave** ✅ approved 2026-12-07 (still do a quick Google Scholar check) |
 | D19 | SIM-DRAM PE size | **256×256 for both**, as in the paper. A 256×256 PE is one DRAM **mat** (a tile of a subarray with its own local sense amplifiers). The realism condition is that all mats sharing a subarray row execute the same row command in **lockstep**. This holds when one layer computes at a time with the same row layout in every PE, which is our execution model. Consequence: a pipelined weight reload may only write into banks that are not computing, never into a mat of a subarray that is computing. Stated in the paper and enforced in P3 |
 | D18 | Ramulator Fig. 12 | Keep it, with a sentence that it validates the compute + I/O terms |
+| D20 | Weight copies / capacity (2026-12-07) | **Option B adopted:** weight-stationary passes, a searched pass count T per layer on N, P, Q (L3), whole-model knapsack. Reasoning, estimates and knobs: `docs/weight_passes_plan.html` (= artifact https://claude.ai/artifact/X8VXTMjCfNv4Byd7gbXUui); write-up material: `paper.md`. Implemented in Phase P3b (session A2). Every baseline gets the same pass loop and allocator |
 
 ### Session A: review (rule 5)
 An independent review subagent read the diff `pre-rev1..rev1-A`, brute-forced the knapsack (3,000 cases) and the group DP (~7,400 cases) and found them exact. Fixed: the bench's baseline variants now spell out every operator flag (the measured numbers were produced before the defaults changed, so they stand); reload time and "reload MB" count only the bits on the host link (unique bits with the buffer), and copies written into arrays are reported separately; attention GEMMs no longer count as reloads; `merge_results.py` merges in execution order per seed; `--input-buffer on/off` runs no longer overwrite the default run; `--no-arch` now fails with a message. Kept on purpose: MAGIC copies pay the cited ReRAM write energy (0.0238 pJ/bit); a pipelined step whose two groups cannot use disjoint banks runs sequentially instead of being forbidden (VGG16 layers alone need > half the chip).
@@ -241,8 +243,21 @@ Weights stay resident; only activations go in and outputs come out. Today each l
 
 Source: `GA-Mapping/results_rev1/fit_report.md` (+ `.json`), from `tools/fit_report.py` (archives: 119 unique shapes × 2 substrates, GA at PE budgets chip/2^k, k = 0..8; `tools/submit_archives.sh`).
 
-**Finding that affects D2 and the paper (please read).** Weights are not the limit; their *replicas* are. In this layout every column holds its own copy of the filter values it multiplies (bit-serial SIMD needs both operands in the same column), and each mapping lays a whole layer out at once (rows ≤ 240 allow at most 15 values per column, so N_PE × 256 × N_mult = MACs forces large N_PE). ResNet50's 51 MB of weights become ~5.8 GB of stored copies, VGG16's 277 MB become 8.6 GB. So: (1) **D2 stays at 8 GiB**; the 2 GiB switch condition ("every model fits") fails, and VGG16/U-Net cannot even run one layer at 2 GiB. (2) At 8 GiB, five of eight models reload weights every inference (energy +28–61% over the no-capacity per-layer optimum). (3) On MAGIC these reloads are ReRAM writes: 5.4–22 GB of copies written per inference (VGG16 8.6 GB, ResNet50 5.8 GB, BERT 21.7 GB), while only the unique 16–277 MB cross the host link, which matters for the P8 endurance report. The per-layer cost model itself is unchanged; this is what enforcing the capacity (R3.2) exposes. A mapping model with temporal reuse of PEs inside a layer would change this, but that is a method change and is not done.
+**Finding that affects D2 and the paper (please read).** Weights are not the limit; their *replicas* are. In this layout every column holds its own copy of the filter values it multiplies (bit-serial SIMD needs both operands in the same column), and each mapping lays a whole layer out at once (rows ≤ 240 allow at most 15 values per column, so N_PE × 256 × N_mult = MACs forces large N_PE). ResNet50's 51 MB of weights become ~5.8 GB of stored copies, VGG16's 277 MB become 8.6 GB. So: (1) **D2 stays at 8 GiB**; the 2 GiB switch condition ("every model fits") fails, and VGG16/U-Net cannot even run one layer at 2 GiB. (2) At 8 GiB, five of eight models reload weights every inference (energy +28–61% over the no-capacity per-layer optimum). (3) On MAGIC these reloads are ReRAM writes: 5.4–22 GB of copies written per inference (VGG16 8.6 GB, ResNet50 5.8 GB, BERT 21.7 GB), while only the unique 16–277 MB cross the host link, which matters for the P8 endurance report. The per-layer cost model itself is unchanged; this is what enforcing the capacity (R3.2) exposes. A mapping model with temporal reuse of PEs inside a layer would change this, but that is a method change and is not done. **Update 2026-12-07: adopted as option B (D20), implemented in Phase P3b.**
 - Pipelined reload (D4b/D19): a step overlaps the next group's reload with compute only when both groups fit in disjoint banks; otherwise that step is sequential. Reloads use the same channels as activation I/O and never overlap it.
+
+## Phase P3b — Weight-stationary passes, option B (session A2) ⬜
+
+Decided 2026-12-07 (D20). Design, equations, estimates and the knob list: `docs/weight_passes_plan.html` sections 3, 4, 6 and 10; write-up material: `paper.md`. Worktree `../ESO_A2`, branch `rev1-A2` from `rev1` (after merging `rev1-A`). Rules 1–9 apply.
+
+- [ ] First: write a detailed task plan into this section (files, functions, tests, runs, acceptance numbers) and get the user's approval before coding.
+- [ ] Cost model: L3 for N, P, Q (K, P for GEMM); T = N3·P3·Q3. T = 1 reproduces today's numbers exactly (unit test). Moving a factor from L2 to L3 keeps energy, divides crossbars and weight copies by it, multiplies passes by it (unit tests).
+- [ ] Encoding and GA: N, P, Q genes index 4-factor tuples; repair moves an L2 factor of N/P/Q into L3 on a crossbar-limit violation. Re-run `bench/ga_bench.py` in the larger space.
+- [ ] Archive (energy, crossbars, latency) and allocator: minimise energy within the capacity, then latency at that energy; groups with pipelined reload stay as the fallback.
+- [ ] Knobs (plan page §10): capacity (GiB), passes on/off, max T, fixed vs searched T, allocator objective, reserved rows, and the existing hardware/energy fields; one place holds them and every result file records them.
+- [ ] In-bank copy-write time for weight swaps (fallback path): model it with a cited write rate.
+- [ ] Re-run archives and the fit report at 8 and 2 GiB; replace the estimates in `paper.md` §7 and the plan page with measured numbers.
+- [ ] Hand-off to session C: baseline converters express each baseline's own temporal loops in L3; every method uses the same allocator.
 
 ## Phase P4 — Collect papers (session B) ✅
 
