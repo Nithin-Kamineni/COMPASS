@@ -41,6 +41,7 @@ only when even the fewest-PE points do not fit.
 from __future__ import annotations
 
 import bisect
+import os
 import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Sequence, Tuple
@@ -362,7 +363,7 @@ def select(layers: Sequence[Sequence[Point]], cap: int, objective: str = "energy
     return [idx[l][j] for l, j in enumerate(out)]
 
 
-ILP_TIME_LIMIT_S = 600   # CBC limit for the two-constraint selection; the LP gap is recorded
+ILP_TIME_LIMIT_S = int(os.environ.get("ESO_ILP_TIME_LIMIT_S", "600"))  # CBC limit (two-constraint selection); LP gap recorded
 
 
 def _ilp_latency_within_energy(layers, cap, lim, info):
