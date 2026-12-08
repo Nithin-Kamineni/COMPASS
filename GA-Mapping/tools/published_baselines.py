@@ -42,6 +42,8 @@ from Genetic_Algorithm.ga_optimizer import load_problem_mlir  # noqa: E402
 
 SEEDS = range(5)
 MODELS = ["resnet50", "mobilenet_v2", "bert"]
+# --models / --seeds (first runs, 2026-12-08): only the unique shapes of these models at these
+# seeds, no separate pilot list; the report's per-layer rows are the pilot layers that are run.
 OURS_ARCHIVES = "results_rev1/archives_p3b_ga1024"
 OURS_MODEL = "results_rev1/p3b_ga1024/B_{m}.json"
 OUT = os.path.join(ROOT, "results_rev1", "published")
@@ -52,12 +54,21 @@ def result_path(method, seed, gib, key, sub):
     return os.path.join(OUT, f"{method}_s{seed}", f"{gib:g}GiB", sc.archive_name(key, sub))
 
 
-def all_jobs(methods, exp):
-    """(method, seed, gib, key, path, sub, exp): pilot layers (all seeds) first, then the model
-    shapes at seed 0."""
+def all_jobs(methods, exp, models=None, seeds=None):
+    """(method, seed, gib, key, path, sub, exp). Default: pilot layers (all seeds) first, then the
+    model shapes at seed 0. With ``models``: every unique shape of those models (a shape shared by
+    layers or models is one job) at ``seeds``."""
+    jobs = []
+    if models:
+        for m in methods:
+            for seed in seeds:
+                for k, p in sorted(fr.unique_shapes(models).items()):
+                    for s in fr.SUBSTRATES:
+                        for g in exp["capacity_GiB"]:
+                            jobs.append((m, seed, g, k, p, s, exp))
+        return jobs
     pilot = {fr.shape_key(load_problem_mlir(p)): p for p in pl.pilot_paths()}
     model = fr.unique_shapes(MODELS)
-    jobs = []
     for m in methods:
         for seed in SEEDS:
             for k, p in pilot.items():
@@ -76,32 +87,47 @@ def all_jobs(methods, exp):
 def run_job(job):
     method, seed, gib, key, path, sub, exp = job
     fn = result_path(method, seed, gib, key, sub)
-    if os.path.exists(fn):
-        return fn
     spec0 = fr.layer_spec(path, sub, exp)
     hw = cfg.hw_for_capacity(spec0.hw, gib)
     spec = pb.published_spec(spec0, hw)
     budget = sc.our_evals(os.path.join(ROOT, OURS_ARCHIVES), key, sub)
+    fp = pb.fingerprint(method, spec, budget, seed)
+    if pb.cached(fn, fp):
+        return fn
     log(f"start {method} s{seed} {gib:g}GiB {sub} {os.path.basename(path)}: budget {budget}")
     r = pb.run_published(method, spec, budget, seed, log=log)
     mod = sc.load_method(method)
-    r.update(key=key, layer=os.path.relpath(path, ROOT), substrate=sub, capacity_GiB=gib,
+    r.update(fingerprint=fp, key=key, layer=os.path.relpath(path, ROOT), substrate=sub, capacity_GiB=gib,
              budget_source=OURS_ARCHIVES, settings=dict(method=mod.NAME, **mod.SETTINGS),
              provenance=cfg.provenance(exp, hw), rule="D27: as published, passes off, whole chip, "
              "weights loaded before every layer")
     return pb.write_result(fn, r)
 
 
+def _sel(a):
+    models = [m for m in a.models.split(",") if m] or None
+    seeds = [int(x) for x in a.seeds.split(",")] if a.seeds else list(SEEDS)
+    return models, seeds
+
+
+def is_done(job):
+    method, seed, gib, key, path, sub, exp = job
+    spec0 = fr.layer_spec(path, sub, exp)
+    spec = pb.published_spec(spec0, cfg.hw_for_capacity(spec0.hw, gib))
+    budget = sc.our_evals(os.path.join(ROOT, OURS_ARCHIVES), key, sub)
+    return pb.cached(result_path(method, seed, gib, key, sub), pb.fingerprint(method, spec, budget, seed))
+
+
 def cmd_jobs(a):
     exp = fr.experiment(a)
-    jobs = all_jobs(a.methods.split(","), exp)
-    todo = [j for j in jobs if not os.path.exists(result_path(j[0], j[1], j[2], j[3], j[5]))]
-    print(f"{len(jobs)} jobs, {len(todo)} not done")
+    jobs = all_jobs(a.methods.split(","), exp, *_sel(a))
+    todo = [j for j in jobs if not is_done(j)]
+    print(f"{len(jobs)} jobs, {len(todo)} not done (cache: same shape + same fingerprint = done)")
 
 
 def cmd_run(a):
     exp = fr.experiment(a)
-    jobs = all_jobs(a.methods.split(","), exp)
+    jobs = all_jobs(a.methods.split(","), exp, *_sel(a))
     if a.only:
         jobs = [j for j in jobs if os.path.basename(j[4]) == a.only and j[1] == 0][: a.limit or None]
     i, n = (int(x) for x in a.task.split("/"))
@@ -128,9 +154,13 @@ def cmd_report(a):  # noqa: C901
     methods = a.methods.split(",")
     caps = exp["capacity_GiB"]
     skip = set(a.exclude.split(",")) - {""}
-    models = [m for m in MODELS if m not in skip]
-    pilot = [(fr.shape_key(load_problem_mlir(p)), p) for p in pl.pilot_paths()
-             if os.path.relpath(p, os.path.join(ROOT, "nn_models")).split(os.sep)[0] not in skip]
+    sel_models, sel_seeds = _sel(a)
+    models = [m for m in (sel_models or MODELS) if m not in skip]
+    if sel_models:   # per-layer rows: every unique shape of the selected models
+        pilot = sorted(fr.unique_shapes(models).items())
+    else:
+        pilot = [(fr.shape_key(load_problem_mlir(p)), p) for p in pl.pilot_paths()
+                 if os.path.relpath(p, os.path.join(ROOT, "nn_models")).split(os.sep)[0] not in skip]
     log("loading our archives")
     ours = fr.load_archives(os.path.join(ROOT, OURS_ARCHIVES), exp)
     with Pool(a.procs) as pool:
@@ -266,6 +296,8 @@ def main():
         q.add_argument("--set", action="append")
         q.add_argument("--procs", type=int, default=os.cpu_count())
         q.add_argument("--exclude", default="", help="models left out of the report, e.g. bert")
+        q.add_argument("--models", default="", help="only the unique shapes of these models")
+        q.add_argument("--seeds", default="", help="seeds with --models, e.g. 0 (default 0..4)")
         if name == "run":
             q.add_argument("--task", default="0/1")
             q.add_argument("--only", default="", help="smoke: only this layer file, seed 0")

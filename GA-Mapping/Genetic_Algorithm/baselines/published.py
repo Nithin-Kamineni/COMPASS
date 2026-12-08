@@ -32,6 +32,9 @@ multi-objective methods. Both count against the budget and raise ``search_common
 """
 from __future__ import annotations
 
+import ast
+import hashlib
+import importlib
 import json
 import math
 import os
@@ -172,6 +175,57 @@ def run_published(name: str, spec: ProblemSpec, budget: int, seed: int, log=None
         log(f"{name} s{seed}: {fit.evals}/{budget} evals ({stopped}), best E {c.energy:.4g} pJ "
             f"L {c.latency:.4g} ns")
     return info
+
+
+# ----------------------------------------------------------------- result cache (one run per shape)
+
+# Code a result depends on besides the method's own module: the harness, the shared operators,
+# the cost model and the genome machinery.
+FINGERPRINT_MODULES = ("Genetic_Algorithm.baselines.published", "Genetic_Algorithm.baselines.search_common",
+                       "Genetic_Algorithm.baselines.gamma", "Genetic_Algorithm.cost_model",
+                       "Genetic_Algorithm.ga_optimizer", "Genetic_Algorithm.coefficients",
+                       "Genetic_Algorithm.divisors")
+
+
+def _code_hash(modname: str) -> str:
+    """sha256 of a module's syntax tree without docstrings: comments, docstrings and formatting
+    do not change it; any change to the code does."""
+    mod = importlib.import_module(modname)
+    tree = ast.parse(open(mod.__file__, encoding="utf-8").read())
+    for node in ast.walk(tree):
+        body = getattr(node, "body", None)
+        if (isinstance(body, list) and body and isinstance(body[0], ast.Expr)
+                and isinstance(getattr(body[0], "value", None), ast.Constant)
+                and isinstance(body[0].value.value, str)):
+            node.body = body[1:] or [ast.Pass()]
+    return hashlib.sha256(ast.dump(tree).encode()).hexdigest()
+
+
+def fingerprint(method: str, spec: ProblemSpec, budget: int, seed: int) -> str:
+    """Everything a result depends on: the method's code and settings, the shared code, the
+    layer shape, the hardware (substrate, capacity, row budget, energies: ``spec.hw``), the
+    budget and the seed. A cached result is reused only when this is equal, so two layers (of
+    one model or of two models) with the same shape run once, and a code or knob change re-runs."""
+    mod = load_method(method)
+    d = {"method": method, "settings": mod.SETTINGS, "objective": mod.OBJECTIVE,
+         "code": {m: _code_hash(m) for m in sorted(set(FINGERPRINT_MODULES) | {mod.__name__})},
+         "kernel": spec.kernel, "problem": list(spec.problem), "stride": list(spec.stride),
+         "dilation": list(spec.dilation), "depthwise": spec.depthwise,
+         "operands_are_activations": spec.operands_are_activations,
+         "hw": {k: v for k, v in sorted(vars(spec.hw).items())}, "budget": int(budget), "seed": int(seed)}
+    return hashlib.sha256(json.dumps(d, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def cached(fn: str, fp: str) -> bool:
+    """A finished result for exactly this fingerprint exists. A stale file (other code or knobs)
+    is not an error: it is re-run and overwritten."""
+    if not os.path.exists(fn):
+        return False
+    try:
+        with open(fn) as f:
+            return json.load(f).get("fingerprint") == fp
+    except (OSError, ValueError):
+        return False
 
 
 def write_result(fn: str, d: Dict[str, Any]) -> str:

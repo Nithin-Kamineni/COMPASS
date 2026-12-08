@@ -113,3 +113,52 @@ def test_compare_baselines_load_formula_matches():
                latency_with_intra_ns=ev.breakdown.latency)
     e, l = cb.layer_cost(row, "magic", 8)
     assert e == pytest.approx(c.energy, rel=1e-12) and l == pytest.approx(c.latency, rel=1e-12)
+
+
+# ----------------------------------------------------------------- result cache (fingerprint)
+
+def test_fingerprint_same_shape_same_key_and_changes_with_inputs(monkeypatch):
+    s = pspec(CONV, "magic")
+    fp = pb.fingerprint("gamma", s, 1000, 0)
+    assert fp == pb.fingerprint("gamma", pspec(CONV, "magic"), 1000, 0)
+    assert fp != pb.fingerprint("gamma", s, 1001, 0)                    # budget
+    assert fp != pb.fingerprint("gamma", s, 1000, 1)                    # seed
+    assert fp != pb.fingerprint("ares", s, 1000, 0)                     # method
+    assert fp != pb.fingerprint("gamma", pspec(CONV, "magic", 2), 1000, 0)   # capacity
+    assert fp != pb.fingerprint("gamma", pspec(CONV, "majority"), 1000, 0)   # substrate
+    from Genetic_Algorithm.baselines import gamma
+    monkeypatch.setitem(gamma.SETTINGS, "population", 201)
+    assert fp != pb.fingerprint("gamma", s, 1000, 0)                    # a setting
+
+
+def test_code_hash_ignores_comments_and_docstrings(tmp_path, monkeypatch):
+    import importlib
+    import types
+    a = "def f(x):\n    '''doc'''\n    return x + 1  # comment\n"
+    b = "def f(x):\n    '''other doc'''\n\n    return x + 1\n"
+    c = "def f(x):\n    return x + 2\n"
+    hs = []
+    for i, src in enumerate((a, b, c)):
+        fn = tmp_path / f"m{i}.py"
+        fn.write_text(src)
+        mod = types.SimpleNamespace(__file__=str(fn))
+        monkeypatch.setattr(importlib, "import_module", lambda name, mod=mod: mod)
+        hs.append(pb._code_hash(f"m{i}"))
+    assert hs[0] == hs[1] != hs[2]
+
+
+def test_cached_reuses_only_the_same_fingerprint(tmp_path):
+    fn = str(tmp_path / "r.json")
+    assert not pb.cached(fn, "a")
+    pb.write_result(fn, {"fingerprint": "a"})
+    assert pb.cached(fn, "a") and not pb.cached(fn, "b")
+
+
+def test_random_search_has_no_repair(monkeypatch):
+    from Genetic_Algorithm import ga_optimizer
+    from Genetic_Algorithm.baselines import random_search
+    called = []
+    monkeypatch.setattr(ga_optimizer, "repair", lambda *a, **k: called.append(1))
+    r = pb.run_published("random_search", pspec(FC, "magic"), 500, 0)
+    assert not called and r["evals"] == 500
+    assert random_search.SETTINGS["repair"] is False
