@@ -11,7 +11,7 @@ For every netlist and MAPSIM mode (l-level, po, woia) two measurements:
           cycles, peak rows.
   single  one array; the smallest row count with which MAPSIM completes
           (bisection, then the three row counts below it are re-checked and
-          must fail). Its peak intermediate rows are comparable to our MIP's
+          must fail). That row count minus |PI| is comparable to our MIP's
           intermediate memory (Table 1).
 
 A run counts as valid only if MAPSIM exits 0, its status is 0 (no PI overflow,
@@ -91,7 +91,7 @@ def run_once(binary: str, vfile: str, bench: str, mode: str, rows: int, arrays: 
             reason.append("no result row")
         else:
             if rec["status"] != "0":
-                reason.append({"1": "PI overflow", "2": "cycle limit"}.get(rec["status"], "status " + rec["status"]))
+                reason.append({"1": "PI overflow", "2": "cycle limit", "3": "stalled (no free row)"}.get(rec["status"], "status " + rec["status"]))
             for k in ("arrays_used", "copies", "cycles", "peak_rows", "peak_inter_rows", "runtime_s"):
                 res[k] = rec[k]
             res["mapsim_gates"] = rec["gates"]

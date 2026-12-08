@@ -14,18 +14,26 @@ log() { echo "[$(date '+%F %T')] $*" >&2; }
 MAPSIM_DIR=${MAPSIM_DIR:-/blue/rewetz/vkamineni/Projects/ESO/Baselines/MAPSIM}
 PATCH_DIR=$(cd "$(dirname "$0")" 2>/dev/null && pwd)/mapsim
 [ -f "$PATCH_DIR/hash.hpp" ] || PATCH_DIR=/blue/rewetz/vkamineni/Projects/ESO_S/Baselines/mapsim
-module load cmake/3.30.5 gcc/14.2.0 boost/1.77
+# gcc/12.2.0, not 14.2.0: mockturtle's pinned commit does not compile with gcc 14
+# (events.hpp misses <algorithm>; choice_view assigns a const member).
+module load cmake/3.30.5 gcc/12.2.0 boost/1.77
+# src/CMakeLists.txt does not add Boost's include dir to the MAPSIM target
+export CPATH="$HPC_BOOST_INC${CPATH:+:$CPATH}"
 which cmake gcc g++; g++ --version | head -1
 cd "$MAPSIM_DIR"
 log "commit $(git rev-parse HEAD)"
 cp "$PATCH_DIR/hash.hpp" lib/mockturtle/lib/bill/bill/utils/hash.hpp   # README patch
 for p in "$PATCH_DIR"/*.patch; do [ -e "$p" ] || continue
-  git apply --check "$p" 2>/dev/null && { git apply "$p"; log "applied $(basename "$p")"; } || log "skip $(basename "$p") (already applied?)"
+  if git apply --check "$p" 2>/dev/null; then git apply "$p"; log "applied $(basename "$p")"
+  elif git apply --reverse --check "$p" 2>/dev/null; then log "$(basename "$p") already applied"
+  else log "ERROR: $(basename "$p") neither applies nor is applied (clone edited by hand?)"; exit 1; fi
 done
 export MAKEFLAGS="-j${SLURM_CPUS_PER_TASK:-8}"
 # igraph installs into lib64/ here, but MAPSIM's CMakeLists only hints lib/
 export CMAKE_PREFIX_PATH="$MAPSIM_DIR/lib/igraph/build/install${CMAKE_PREFIX_PATH:+:$CMAKE_PREFIX_PATH}"
 [ -x build/src/MAPSIM ] || rm -rf build   # a failed configure leaves a stale CMakeCache
+# pre-configure without mockturtle's examples (not needed); build.sh then re-uses the cache
+mkdir -p build && (cd build && cmake -DCMAKE_BUILD_TYPE=Release -DMOCKTURTLE_EXAMPLES=OFF ..) || true
 log "build.sh start"
 bash build.sh
 test -x build/src/MAPSIM

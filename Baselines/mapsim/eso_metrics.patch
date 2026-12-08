@@ -58,7 +58,7 @@ index 5526b33..d152d89 100755
    }
    if (bOK)
 diff --git a/src/Netlist.cpp b/src/Netlist.cpp
-index 79d8da1..d83120e 100755
+index 79d8da1..c8c7eac 100755
 --- a/src/Netlist.cpp
 +++ b/src/Netlist.cpp
 @@ -938,6 +938,15 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
@@ -89,10 +89,19 @@ index 79d8da1..d83120e 100755
          parray2array[pair.second].push_back(currentp);
          currentp++;
          rowpoint[pair.second] = 0;
-@@ -1190,7 +1204,22 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
+@@ -1037,6 +1051,7 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
+   m_vecnSchedule.clear();
+   int nScheduledNode = 0;
+   int nNumNode = m_vecNode.size();
++  int nIdle = 0;  // ESO patch: consecutive cycles without any action
+   while (nScheduledNode < nNumNode) {
+     vector<string> todolist(m_nNumArray, "");
+     // if ((clock() - gStart) / CLOCKS_PER_SEC > gTimeOut)
+@@ -1190,7 +1205,32 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
        cout << s << " ";
      }
      cout << endl;
+-  }
 +    for (int a = 0; a < m_nNumArray; a++) {  // ESO patch: peak row occupancy
 +      int occ = 0, inter = 0;
 +      for (int v : m_matMemStatus[a]) {
@@ -102,18 +111,28 @@ index 79d8da1..d83120e 100755
 +      m_vecPeakRows[a] = max(m_vecPeakRows[a], occ);
 +      m_vecPeakInter[a] = max(m_vecPeakInter[a], inter);
 +    }
++    // ESO patch: a cycle with no action leaves the state unchanged, so the next
++    // one is identical: MAPSIM has deadlocked (no free row). Stop after 100.
++    bool bIdle = true;
++    for (const string &s : todolist) bIdle = bIdle && s.empty();
++    nIdle = bIdle ? nIdle + 1 : 0;
++    if (nIdle >= 100) {
++      m_nStatus = 3;
++      cout << ">>> status: stalled" << endl;
++      break;
++    }
 +    if (m_nMaxCycle > 0 && time >= m_nMaxCycle) {
 +      m_nStatus = 2;
 +      cout << ">>> status: cycle limit" << endl;
 +      break;
 +    }
-   }
++  }
 +  m_nCycle = time;
    cout << ">>> copy: " << copnum << " cycle: " << time << endl;
  }
  
 diff --git a/src/Netlist.h b/src/Netlist.h
-index bbaa0a1..693b366 100755
+index bbaa0a1..bf3536a 100755
 --- a/src/Netlist.h
 +++ b/src/Netlist.h
 @@ -107,5 +107,12 @@ public:
@@ -125,7 +144,7 @@ index bbaa0a1..693b366 100755
 +  vector<int> m_vecPeakRows;   // peak occupied rows per array (PIs included)
 +  vector<int> m_vecPeakInter;  // peak rows holding gate results per array
 +  int m_nCycle = 0;
-+  int m_nStatus = 0;           // 0 ok, 1 PIs exceed the arrays, 2 cycle limit hit
++  int m_nStatus = 0;           // 0 ok, 1 PIs exceed the arrays, 2 cycle limit hit, 3 stalled
 +  long m_nMaxCycle = 0;        // 0 = no limit
    std::map<int, std::vector<int>> parray2array;
  };
