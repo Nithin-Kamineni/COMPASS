@@ -182,7 +182,7 @@ These values are used only to score converted bank-level baseline mappings (Opti
 | dram.json key | Value | Source / status |
 |---|---|---|
 | `substrates.majority.LISA_copy` | 0.09 / 0.12 / 0.17 µJ and 148.5 / 196.5 / 260.5 ns per 8 KB row (65,536 bits) for 1 / 7 / 15 hops | Published: D10, [LISA] Table 1 (LISA-RISC). Linear interpolation between the table points, linear extrapolation beyond 15 hops. Energy is applied per bit to our 256-bit PE rows. |
-| `substrates.magic.E_intra_pJ_per_bit` | **0.21407** (2026-12-08: source-row read and destination RESET added to the D24 path 0.18895; first was the 0.0238 lower bound) | **Derived** from published values only, for the full tile-buffer copy path (table below). |
+| `substrates.magic.E_intra_pJ_per_bit` | **0.80292** (2026-12-08, user decision: read + in-bank H-tree + RESET/SET; history in the table below) | **Derived** from published values only, for the full tile-buffer copy path (table below). |
 | `substrates.magic.intraCopy` | 2 bus crossings at 460.8 bit/ns per tile + 2.2 ns row write | **Derived** (table below). Per row copy of one PE: `2 × 256 bit × (PEs of the tile copying at once) / 460.8 bit/ns + 2.2 ns`; the bus is shared by the layer's PEs in that tile, spread evenly over the chip's 256 tiles. |
 
 **MAGIC inter-crossbar copy, per bit (D24).** Path: source row → tile bus → eDRAM buffer write → eDRAM read → tile bus → destination cell write.
@@ -193,8 +193,10 @@ These values are used only to score converted bank-level baseline mappings (Opti
 | eDRAM buffer write + read, ×2 | 2 × 0.06738 | [ISAAC] Table I: eDRAM buffer 20.7 mW, 256-bit bus, 1.2 GHz → 20.7 mW / 1.2 GHz / 256 bit (M7; one access per cycle, the upper bound noted in M7) |
 | destination cell write | 0.0238 | E_set 23.8 fJ, [FLOATPIM] (M2, M4) |
 | destination cell initialisation (RESET before the write) | 0.00032 | E_reset 0.32 fJ, [FLOATPIM] (M2, M4); added 2026-12-08 (user decision) |
+| ~~tile bus ×2 + eDRAM write/read ×2 (0.16477)~~ | replaced 2026-12-08 | replaced by the in-bank H-tree term below (user decision) |
+| **H-tree movement inside the bank** | **0.754** | **Derived.** LerGAN (Mu et al., MICRO 2018, Table IV "Hardware Configurations", ReRAM main memory, 2 GB per bank, 128 MB per tile): "H-Tree 29.9ns latency, 386pJ energy" per H-tree access; interconnect modelled with CACTI 6.5, device values from DESTINY. The paper prints no transfer width: 386 pJ / 512 bits = 0.754 pJ/bit, taking 512 bits = the bits read in parallel in Marinella et al.'s digital ReRAM array (Sec. III.G, "512 bits read in parallel"); with 1024 bits it would be 0.377. Read at storage.cs.tsinghua.edu.cn/papers/micro18-lergan.pdf. User decision 2026-12-08 |
 | source row read (array + sense amp) | 0.0248 | Marinella et al., IEEE JETCAS 8, 2018, Table IV: "Read: 1MB ReRAM 208 nJ" over 1024×1024×8 bits (Sec. III.G: array 166 nJ + sense amps 5 fJ per bit), digital 1S1R ReRAM, arXiv 1707.09952v2; added 2026-12-08 (user decision, option b) |
-| **sum** | **0.21407** | was 0.18895 without read and RESET (session C, P6a-2) |
+| **sum used** | **0.80292** | read 0.0248 + H-tree 0.754 + RESET 0.00032 + SET 0.0238 (dram.json `magic.E_intra_pJ_per_bit`). History: 0.0238 (session B) → 0.18895 (D24, tile path) → 0.21407 (+ read, RESET) → 0.80292 (H-tree, 2026-12-08). The copy latency still uses the tile-bus model (`magic.intraCopy`) |
 
 No published energy for moving data between ReRAM mats inside one bank was found (searched 2026-12-08: Xu HPCA'15, FloatPIM, RACER, Marinella, DATE'11 Xu et al.; DATE'11 includes H-tree routing in a per-access read energy of unknown width).
 
