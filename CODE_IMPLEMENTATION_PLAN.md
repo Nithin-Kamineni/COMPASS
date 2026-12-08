@@ -32,7 +32,7 @@
 | 2b | **C2 — GA-family baselines** (P6b: GAMMA, ARES, MEDEA) | `Run session C2 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅ (harness merged into `rev1`) | read its pilot rows | ✅ merged into `main` 2026-12-08; pilot (ResNet-50 + EfficientNet-B0, seed 0) in `GA-Mapping/results_rev1/published/gap.md`; gate D26: latency only (ARES everywhere, all methods on ResNet-50 at 2 GiB) |
 | 2b | **C3 — Other baselines** (P6c: CIMWise SA, TriCIM allocator, PIM-DL, HEUR gap) | `Run session C3 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅, alongside C2 | read its pilot rows | ✅ merged into `main` 2026-12-08 (`033151b`); gate D26 cases accepted by you (latency only) |
 | 2c | **C4 — Runs** (P7 → P8) | `Run session C4 of CODE_IMPLEMENTATION_PLAN.md` | when C2, C3 and S are ✅ | pick the hardware config from its sweep table | ⬜ |
-| 2c | **C5 — Ramulator 2 check** (P7b: our model vs. cycle-level simulation, energy / latency / EDP) | `Run session C5 of CODE_IMPLEMENTATION_PLAN.md` | **now** (C2 ✅; alongside C4) | answer the C5 decisions (DC5-1 … DC5-5) | ⬜ |
+| 2c | **C5 — Ramulator 2 check** (P7b: our model vs. cycle-level simulation, energy / latency / EDP) | `Run session C5 of CODE_IMPLEMENTATION_PLAN.md` | **now** (C2 ✅; alongside C4) | look at the random-pool results (DC5-5) before the rest runs | ⬜ |
 | 3 | **D — Paper** (P9 → P10 → P11) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | when C4 is ✅ | don't edit on overleaf.com while D runs; review the text diff | ⬜ |
 | — | **Resume** any session that stopped or ran out of context | the same line again | anytime | none | — |
 
@@ -660,14 +660,14 @@ Compute: about 15 CPU-h per search method per seed for all 119 shapes × 2 subst
 - [ ] **C5-7 Array + report.** sbatch array on `rewetz-b`; `results_rev1/ramulator/check.md`: per metric (latency, energy, EDP) R² on log values, MAPE, median/p95 error, worst 10 points with the term that differs; **model-level**: baseline ÷ ours analytical vs. simulated for every pilot cell, and whether any D26 verdict changes sign. Figure data for a 3-panel log-log scatter (latency | energy | EDP, colour = method).
 - [ ] **C5-8** Review (rule 5), merge into `main`, tick here; hand the figure and one scoping sentence to session D (replaces D18's sentence).
 
-### Decisions for you (suggested option first)
-| # | Question | Options |
+### Decisions (decided by you, 2026-12-08)
+| # | Question | Decision |
 |---|---|---|
-| DC5-1 | Which substrates are simulated? | **(a) SIM-DRAM only**; MAGIC stays analytical with one sentence (Ramulator models DRAM; there is no ReRAM crossbar timing model in it). (b) Also MAGIC, with ReRAM read/write/MAGIC-NOR timings put into the PIM device model from cited sources (a new device model, ~1 extra day, weaker as validation because we wrote it) |
-| DC5-2 | Which hardware in the simulator? | **(a) Ours** (from `dram.json`, cited timings), so the check validates the chip in the paper. (b) OptiPIM's HBM3 preset as shipped (comparable to their Fig. 9, but not our chip, and its tRC is inconsistent, S14) |
-| DC5-3 | Weight loading | **(a) Simulated** (C5-3): the D26 latency cases hinge on the reload term, so it is the term most worth checking. (b) Compute + I/O only in the simulator, reload added analytically (cheaper; the figure then checks less than the paper claims) |
-| DC5-4 | Energy source | **(a) Command counts from the simulator × our cited per-command energies** (event-accurate counts, same unit costs, so energy differences = counting differences). (b) Latency only, energy stays analytical (no EDP panel) |
-| DC5-5 | Size of the sample | **(a) All unique shapes of the 2 pilot models × 9 mappers × 2 capacities** (~2,000 simulations), with time-step sampling for long layers. (b) A smaller random sample (~300). (c) All 8 models later, after C4 |
+| DC5-1 | Which substrates are simulated? | **SIM-DRAM and MAGIC.** MAGIC needs a ReRAM device model in the PIM extension (Ramulator has none): crossbar read/write and MAGIC-NOR timings from cited sources, each written into `dram.sources.md` (rule 9); the paper says this MAGIC model is ours, the SIM-DRAM one OptiPIM's |
+| DC5-2 | Which hardware in the simulator? | **Ours**, generated from `dram.json` + cited timings (C5-1) |
+| DC5-3 | Weight loading | **Simulated the way our design does it:** ours = weights resident, pipelined reload only into banks that are not computing (D14, D19), passes as in P3b; baselines = weights written before every layer (D27). Weight-write commands are added to the code generators (C5-3) |
+| DC5-4 | Energy source | **Command counts × our cited per-command energies**; latency, energy and EDP are each reported (separate panels) |
+| DC5-5 | Size of the sample | **First a random pool of layers** (seeded, stratified over pilot models, layer kinds and mappers, ~100–200 simulations); you look at the results and the process, and only then the remaining layers are run |
 
 **Status (2026-12-08).** Planned; OptiPIM simulator build check submitted (job 54693780, scratch `scratch_c5/`).
 
