@@ -1,6 +1,6 @@
 # P3b: option A vs option B (measured)
 
-Archives `results_rev1/archives_p3b_ga1024` (GA population 1024, 200 generations, 2 restarts per budget, passes on). A = `results_rev1/fit_report_p3b_A.json` (archives_v2, passes off, same cost model). B = allocator default (least latency within 0.1% of the minimum energy, D21). BERT under B is not in these tables: its run was stopped (2026-12-08); its strict-rule and fixed-T rows are in the last table.
+Archives `results_rev1/archives_p3b_ga1024` (GA population 1024, 200 generations, 2 restarts per budget, passes on). A = `results_rev1/fit_report_p3b_A.json` (archives_v2, passes off, same cost model). B = allocator default (least latency within 0.1% of the minimum energy, D21). BERT under B was solved with a 2-minute CBC cap per case (ESO_ILP_TIME_LIMIT_S=120): latency within 0.38–0.65% of the LP lower bound; ResNet152 with the 10-minute cap: within 0.01–0.20%.
 
 ### 8 GiB
 
@@ -8,6 +8,8 @@ Archives `results_rev1/archives_p3b_ga1024` (GA population 1024, 200 generations
 |---|---|---|---|---|---|---|---|---|---|---|
 | alexnet | MAGIC | yes | yes | 1.000 | 1.000 | 1.00 (T=1) -> 1.00 | 1.00 -> 1.00 | 0/8 | 1 | 0.0 -> 0.0 |
 | alexnet | SIM-DRAM | yes | yes | 1.001 | 1.001 | 0.99 (T=1) -> 0.99 | 0.99 -> 0.99 | 0/8 | 1 | - -> - |
+| bert | MAGIC | no (12 groups) | yes | 0.701 | 1.001 | 2.02 (T=8) -> 1.82 | 1.42 -> 1.27 | 96/97 | 16 | 21.7 -> 0.0 |
+| bert | SIM-DRAM | no (12 groups) | yes | 0.758 | 1.001 | 1.63 (T=8) -> 1.54 | 1.24 -> 1.17 | 96/97 | 16 | - -> - |
 | efficientnet_b0 | MAGIC | yes | yes | 1.001 | 1.001 | 0.96 (T=1) -> 0.96 | 0.96 -> 0.96 | 0/50 | 1 | 0.0 -> 0.0 |
 | efficientnet_b0 | SIM-DRAM | yes | yes | 1.001 | 1.001 | 0.92 (T=1) -> 0.94 | 0.93 -> 0.94 | 1/50 | 2 | - -> - |
 | mobilenet_v2 | MAGIC | yes | yes | 1.001 | 1.001 | 0.88 (T=1) -> 0.88 | 0.89 -> 0.89 | 0/53 | 1 | 0.0 -> 0.0 |
@@ -27,6 +29,8 @@ Archives `results_rev1/archives_p3b_ga1024` (GA population 1024, 200 generations
 |---|---|---|---|---|---|---|---|---|---|---|
 | alexnet | MAGIC | no (4 groups) | yes | 0.719 | 1.000 | 0.92 (T=5) -> 0.92 | 0.66 -> 0.66 | 2/8 | 5 | 1.1 -> 0.0 |
 | alexnet | SIM-DRAM | no (4 groups) | yes | 0.775 | 1.001 | 1.05 (T=5) -> 1.03 | 0.83 -> 0.80 | 1/8 | 9 | - -> - |
+| bert | MAGIC | no (48 groups) | yes | 0.701 | 1.001 | 5.63 (T=32) -> 3.53 | 3.95 -> 2.47 | 96/97 | 32 | 21.7 -> 0.0 |
+| bert | SIM-DRAM | no (49 groups) | yes | 0.758 | 1.001 | 4.23 (T=32) -> 2.32 | 3.21 -> 1.76 | 96/97 | 32 | - -> - |
 | efficientnet_b0 | MAGIC | yes | yes | 1.001 | 1.001 | 0.96 (T=1) -> 0.96 | 0.96 -> 0.96 | 0/50 | 1 | 0.0 -> 0.0 |
 | efficientnet_b0 | SIM-DRAM | yes | yes | 1.001 | 1.001 | 0.92 (T=1) -> 0.94 | 0.93 -> 0.94 | 1/50 | 2 | - -> - |
 | mobilenet_v2 | MAGIC | yes | yes | 1.001 | 1.001 | 0.88 (T=1) -> 0.88 | 0.89 -> 0.89 | 0/53 | 1 | 0.0 -> 0.0 |
@@ -46,6 +50,8 @@ Archives `results_rev1/archives_p3b_ga1024` (GA population 1024, 200 generations
 |---|---|---|---|---|---|
 | alexnet | MAGIC | yes | 1.000 | 1.00 | 1 |
 | alexnet | SIM-DRAM | yes | 0.999 | 1.01 | 1 |
+| bert | MAGIC | yes | 0.999 | 3.47 | 128 |
+| bert | SIM-DRAM | yes | 0.999 | 3.61 | 128 |
 | efficientnet_b0 | MAGIC | yes | 0.999 | 1.02 | 1 |
 | efficientnet_b0 | SIM-DRAM | yes | 0.999 | 1.03 | 2 |
 | mobilenet_v2 | MAGIC | yes | 0.999 | 1.04 | 1 |
@@ -58,19 +64,3 @@ Archives `results_rev1/archives_p3b_ga1024` (GA population 1024, 200 generations
 | unet | SIM-DRAM | yes | 0.999 | 1.00 | 56 |
 | vgg16 | MAGIC | yes | 0.999 | 1.00 | 8 |
 | vgg16 | SIM-DRAM | yes | 0.999 | 1.00 | 112 |
-
-### BERT (strict energy-first and fixed T; tolerance run pending)
-
-### 8 GiB
-
-| Model | Substrate | Fits A | Fits B | Energy B/A | Energy B / per-layer opt | Latency B/A fixed T -> searched T | EDP B/A fixed -> searched | Layers with T>1 | max T | ReRAM reload writes A -> B (GB/inf) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| bert | MAGIC | no (12 groups) | yes | 0.700 | 1.000 | 2.02 (T=8) -> 6.31 | 1.42 -> 4.42 | 96/97 | 128 | 21.7 -> 0.0 |
-| bert | SIM-DRAM | no (12 groups) | yes | 0.757 | 1.000 | 1.63 (T=8) -> 5.56 | 1.24 -> 4.21 | 96/97 | 128 | - -> - |
-
-### 2 GiB
-
-| Model | Substrate | Fits A | Fits B | Energy B/A | Energy B / per-layer opt | Latency B/A fixed T -> searched T | EDP B/A fixed -> searched | Layers with T>1 | max T | ReRAM reload writes A -> B (GB/inf) |
-|---|---|---|---|---|---|---|---|---|---|---|
-| bert | MAGIC | no (48 groups) | yes | 0.700 | 1.000 | 5.63 (T=32) -> 7.87 | 3.95 -> 5.51 | 96/97 | 128 | 21.7 -> 0.0 |
-| bert | SIM-DRAM | no (49 groups) | yes | 0.757 | 1.000 | 4.23 (T=32) -> 6.20 | 3.21 -> 4.70 | 96/97 | 128 | - -> - |
