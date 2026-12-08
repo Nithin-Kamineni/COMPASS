@@ -1,0 +1,474 @@
+3572
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 8, AUGUST 2026
+
+HARMONY: A Hardware-Aware Mapping and Optimizing Framework for Computing-in-Memory
+Accelerators
+Xinmo Li , Weidong Yang , Naifeng Jing , Senior Member, IEEE, Qin Wang , Member, IEEE, Zhigang Mao , and Weiguang Sheng , Member, IEEE
+
+Abstract-- The increasing adoption of artificial intelligence has spurred the development of specialized deep neural network (DNN) accelerators. Among them, computing-in-memory (CIM) architectures are promising for their in situ computation capability, which alleviates the computation and data movement bottlenecks of modern DNNs. However, the diversity of models and hardware designs makes it challenging to fully exploit CIM accelerators. Existing approaches often rely on manual mapping or provide limited automation, struggling to integrate general-purpose optimizations with CIM-specific features. In this work, we present HARMONY, a hardware-aware compilation framework for CIM accelerators. At its core is a hardware intermediate representation (IR) that unifies computational and memory abstractions. Based on this IR, HARMONY introduces an automatic mapping algorithm that identifies offloadable operators and constructs a hybrid software­hardware IR. This enables systematic integration of general-purpose and CIMspecific scheduling primitives within a unified search space, which is efficiently explored using reinforcement learning (RL). Extensive evaluations show that HARMONY supports a broader set of operators than existing CIM compilers and consistently delivers substantial performance and energy improvements across diverse DNN workloads. These results demonstrate that HARMONY provides both generality and efficiency, making it a practical compilation solution for CIM accelerators.
+Index Terms-- Automatic scheduling, compilation framework, computing-in-memory (CIM), intermediate representation (IR), machine learning (ML), reinforcement learning (RL).
+I. INTRODUCTION
+I N RECENT years, deep neural networks (DNNs) have made tremendous advancements. As the scale of network models continues to grow, general-purpose processors are increasingly unable to meet the rising computational demands, which has led to a surge in research on DNN accelerators.
+Several CMOS-based accelerators, such as DaDianNao [1], Eyeriss [2], and Cambricon [3], have demonstrated significant performance improvements over conventional processors.
+Meanwhile, computing-in-memory (CIM) accelerators have emerged as a promising solution for DNN acceleration, owing
+Received 10 July 2025; revised 6 October 2025; accepted 2 December 2025. Date of publication 5 December 2025; date of current version 20 July 2026. This work was supported by the National Key Research and Development Program of China under Grant 2024YFB4405400. This article was recommended by Associate Editor A. Gamatie. (Corresponding author: Weiguang Sheng.)
+The authors are with the Department of Micro-Nano Electronics, Shanghai Jiao Tong University, Shanghai 200240, China (e-mail: wgshenghit@sjtu.edu.cn).
+Digital Object Identifier 10.1109/TCAD.2025.3641044
+
+to their unique properties such as in situ computation, high energy efficiency, and enhanced memory density. Numerous CIM accelerators have been proposed [4], [5], [6], [7], [8]. This work primarily focuses on architectural design, while the deployment of algorithms onto hardware still largely relies on manual methods. Manual methods allow designers to leverage their understanding of workload characteristics (e.g., the shape of each layer in a neural network) and hardware details (e.g., the number of PEs and memory size), enabling highly customized designs of computation patterns to achieve exceptional computational efficiency. However, as DNN models become increasingly complex and hardware architectures grow more diverse, the software­hardware gap has led to significantly higher labor costs for manual mapping. Therefore, it is imperative to design a compilation framework that can automatically identify a wide range of operators and perform corresponding optimizations.
+Traditional machine learning (ML) compilers, such as TVM [9], have demonstrated strong performance on conventional hardware platforms such as CPUs and GPUs. However, due to the distinctive computation and memory characteristics of CIM architectures, their intermediate representation (IR) and optimization strategies cannot be directly applied to CIM accelerators.
+Some prior works [10], [11] have developed compilers specifically tailored for CIM accelerators, offering limited heuristic scheduling optimizations for their corresponding hardware. PIMCOMP [12], [13] further improved upon these methods by introducing a genetic algorithm-based optimization strategy, achieving better performance performance outcomes. However, these compilers rely on fixed front-end conversion modules to support specific operators and lack the capability to automatically identify offloadable operators. Moreover, their optimization capabilities are confined to CIM-specific strategies such as static weight duplication, which severely restricts the scope of the scheduling space they can explore.
+Several other works [14], [15], [16], [17] have leveraged open-source compiler infrastructures such as LLVM [18], [19], and MLIR [20] to enable end-to-end automated task deployment for CIM accelerators. While these efforts have made notable progress in operator identification and offloading mechanisms, they remain limited in their ability to explore the full scheduling space.
+
+1937-4151 © 2025 IEEE. All rights reserved, including rights for text and data mining, and training of artificial intelligence and similar technologies. Personal use is permitted, but republication/redistribution requires IEEE permission. See https://www.ieee.org/publications/rights/index.html for more information.
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+LI et al.: HARMONY: A HARDWARE-AWARE MAPPING AND OPTIMIZING FRAMEWORK FOR CIM ACCELERATORS
+
+3573
+
+Based on our observations, current research on CIM compilers faces several key challenges.
+1) Diversity of Architectures: Although the underlying computational logic of CIM accelerators is similar: performing matrix­vector multiplications (MVMs) using memristor crossbars, the architectural designs of CIM accelerators exhibit significant diversity. For instance, ISAAC [4] employs a three-tier structure (Tile-IMA-XB), SME [21] adopts a two-tier structure (Bank-XB), and while PUMA [11] shares a similar structure with ISAAC, its hardware dimensions differ significantly from those of ISAAC. These architectural variations compel developers to create distinct scheduling algorithms tailored to each platform, making it challenging to design a universal compiler for CIM accelerators.
+2) Complexity of Operators: DNNs consist of a wide range of operations, each exhibiting different computational patterns and memory access behaviors. To map these operations onto CIM accelerators, the compiler must determine which operations are mappable and how they should be mapped. Most existing works rely on enumeration-based approaches to identify mappable operations, which suffer from limited generality and high maintenance costs. For operations that can be mapped, current compilers often use hand-written mapping templates, which are labor-intensive and fail to fully explore the mapping space. For example, a convolution operation with seven nested software loops can be mapped to a two-level crossbar-based MVM operation in multiple ways, depending on how software loop axes correspond to hardware loop axes. However, OCC [17] manually defines only a single mapping pattern, without exploring alternative mapping strategies.
+3) Complexity of Scheduling: After the mapping stage, the original computation is decomposed into a combination of CIM intrinsic operations and nonoffloaded operations (e.g., additions). The scheduling process then organizes these operations in both spatial and temporal dimensions to improve performance [22], [23], [24], [25]. The scheduling space spans multiple dimensions, encompassing both general-purpose loop transformations (e.g., fusion, splitting, and reordering) reordering) and hardware-specific scheduling decisions (e.g., buffer allocation and resource binding). The strong scheduling primitives results in a highly entangled search space, posing significant challenges to comprehensive exploration. Existing works typically explore only narrow subspaces within this vast space--for instance, PUMA [11] and PIMCOMP [12] focus primarily on weight duplication strategies to improve parallelism, yielding only modest performance gains.
+To address the aforementioned challenges, we propose HARMONY, a hardware-aware compilation framework for CIM accelerators.
+We first construct a hardware IR using the compiler's builtin domain-specific language (DSL). This IR abstracts the fundamental computation and memory characteristics of CIM accelerators, enabling the compiler to reason about the intrinsic behaviors of CIM hardware in a unified and programmable manner. Building on this, we design an automatic mapping algorithm that matches the computations described in the software IR with the intrinsic behaviors defined in the hardware IR. This algorithm automatically identifies operations
+
+Fig. 1. Memristor crossbar performing analog matrix­vector multiplication.
+that can be offloaded to the accelerator and enumerates all feasible mapping schemes. By applying these mappings, the offloadable portions of the software IR are transformed into hardware IR, resulting in a unified software­hardware hybrid IR. Leveraging this unified hybrid IR, we integrate both general-purpose and CIM-specific scheduling primitives into a high-dimensional mathematical abstraction of the scheduling space. To efficiently explore this complex space, we employ a reinforcement learning (RL)-based search algorithm to automatically identify high-performance scheduling strategies.
+The contributions of this work are summarized as follows. 1) We propose HARMONY, a fully automatic end-to-end
+compilation framework that achieves both generality and optimization capability. 2) HARMONY introduces hardware IR into CIM compilation for the first time, abstracting the intrinsic computation and memory behaviors of CIM accelerators into a programmable form. 3) We develop a mapping algorithm that fully automatically identifies all offloadable operators and enumerates all feasible hardware mapping schemes. 4) HARMONY is the first to unify general-purpose and CIM-specific scheduling primitives into a highdimensional abstraction, and incorporates an RL-based scheduler to efficiently explore and optimize execution strategies.
+II. BACKGROUND AND MOTIVATION
+A. Memristor Crossbar-Based DNN Accelerators
+CIM is an emerging paradigm that integrates data storage and computation within the same physical unit, fundamentally breaking away from the traditional von Neumann architecture. This approach leverages nonvolatile memory (NVM) technologies, such as resistive random access memory (RRAM) and phase-change memory (PCM), to enable in-memory processing.
+Fig. 1 illustrates a key component of CIM systems--the crossbar structure--where NVM devices are arranged at the intersections of rows and columns. Each cross-point in the crossbar can be programmed to represent a specific conductance value, corresponding to the stored data. This unique architecture facilitates highly parallel computation of MVMs, a core operation in many ML workloads.
+When the crossbar stores a conductance matrix G and an input voltage vector V is applied to its rows, the current
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+3574
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 8, AUGUST 2026
+
+Fig. 2. Abstract architecture of target accelerator.
+TABLE I STATE-OF-THE-ART COMPILERS/MAPPERS FOR CIM ACCELERATORS
+generated by each cell is determined by Ohm's law: Ii j = Gi j Vj . The total current accumulated in each column is governed by Kirchhoff's law: Ii = j Gi j Vj , which corresponds to the dot product between the input voltage vector V and the conductance matrix G encoded within the crossbar. This analog computation capability enables CIM accelerators to substantially accelerate DNN workloads.
+To facilitate the problem analysis, we abstract a general CIM accelerator architecture as the compilation target, as illustrated in Fig. 2. The architecture comprises multiple tiles connected to a global memory. Each tile includes a shared memory, vector functional units (VFUs), and multiple cores, while each core is composed of local memory and an array of memristor-based crossbars. It should be noted that this work focuses on providing automated compilation and optimization ideas that are generalizable across different CIM accelerators, without assuming specific architectural hierarchies or internal implementation details.
+B. Existing Compilation Tools for CIM In Table I, we summarize the state-of-the-art compil-
+ers/mappers for CIM accelerators. NeuroSim [26] is designed to evaluate the performance and
+overhead of DNN workloads on CIM architectures. It provides a simple mapping tool; however, it employs a fixed mapping strategy without exploring potential optimizations in the mapping space.
+Ambrosi et al. [10] proposed an instruction set architecture (ISA) for memristor-based CIM accelerators, which translates
+
+DNN computation graphs from ONNX into ISA-level code. Building upon this, Ankit et al. [11] developed a runtime compiler, PUMA, which implements heuristic optimization strategies on CIM accelerator and demonstrates promising improvements over conventional hardware. Later, PIMCOMP [12] improved upon PUMA's optimization strategy by introducing a genetic algorithm-based approach, achieving further performance gains. However, these works require users to write applications using specialized APIs, which limits their usability and scalability. Moreover, to represent the unique computational characteristics of CIM architectures, these compilers adopt simplified, custom IRs that support only a narrow range of optimizations--primarily weight duplication. Additionally, they assume that all weights are mapped to CIM hardware in a single deployment step, making them unsuitable for ultralarge DNN models or resource-constrained hardware.
+TDO-CIM [14], TC-CIM [15], and OCC [17], which are built upon LLVM or MLIR infrastructures, primarily focus on enabling end-to-end compilation flows. These frameworks aim to automatically identify operations that can be offloaded to memristor crossbars, thereby reducing the manual effort required from developers.
+To the best of our knowledge, OCC offers the highest level of generality among existing CIM compilers. It reuses MLIR's IR and associated passes to lower computations into GEMM operations. Subsequently, OCC applies a set of custom CIM-specific passes within the GEMM scope to partition these operations across multiple CIM tiles. However, this compilation flow artificially constrains the scheduling space. For instance, in the case of convolution, OCC adopts a fixed im2col mapping to convert the operation into GEMM, and its scheduling strategy is limited to manually specified loop transformations within the GEMM kernel. As a result, many potential optimization opportunities are left unexplored.
+III. OVERVIEW
+Fig. 3 illustrates the overall workflow of the proposed HARMONY compilation framework. The front end of HARMONY adopts the design principles of existing compilers [9], [25], [27], [28], [29], [30], ensuring compatibility with mainstream neural network frameworks such as MXNet [31], TensorFlow [32], and PyTorch [33]. Networks defined in these frameworks are translated into a tensor-level IR described using the compiler's DSL. This IR expresses tensor computations through tensors, loop constructs, and basic arithmetic operations (e.g., add, sub, mul, and div) and is referred to as the software IR.
+As shown in Fig. 4, HARMONY uses the same DSL to construct a hardware IR that is compatible with the software IR. The hardware IR captures the fundamental operations of the underlying hardware, including both computation and memory behaviors. It is instantiated based on the hardware configuration (HW Config), which specifies the architectural parameters of the target CIM accelerator, such as the intrinsic operations (e.g., MVM), the size of crossbars, the number of crossbars per processing element, the hierarchical organization (e.g., core and tile), and the memory capacity at each level. These parameters are incorporated into the hardware IR and
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+LI et al.: HARMONY: A HARDWARE-AWARE MAPPING AND OPTIMIZING FRAMEWORK FOR CIM ACCELERATORS
+
+3575
+
+Fig. 3. Overall workflow of HARMONY.
+
+guide the subsequent mapping and scheduling stages to ensure that the generated schedules are compatible with the underlying hardware. More details on the hardware IR are provided in Section IV.
+Once the HARMONY front end converts the DNN network defined in the frameworks into the software IR, it initiates the mapping process, as illustrated in Fig. 5(b) and (c). The mapping algorithm leverages the proposed hardware IR to automatically generate feasible software­hardware mapping patterns. Details of this mapping procedure are provided in Section V. Upon establishing the software­hardware mapping, HARMONY generates a hybrid IR, which consists of the outer software loops together with the inner hardware IR that represents the CIM primitives, as shown in Fig. 5(d).
+In the exploration stage, this hybrid IR is subjected to a search process to determine the optimal scheduling strategy. HARMONY employs an RL-based exploration algorithm to efficiently navigate the large scheduling space. For each candidate candidate schedule, the compiler generates low-level instructions through the instruction generator, which are then executed on either a cycle-accurate simulator or a real chip. The measured performance results from the performance report, which is not only recorded as part of HARMONY's output but also fed back into the RL algorithm to guide subsequent exploration. This closed-loop process enables HARMONY to converge toward globally optimal scheduling strategies that optimization objectives.
+IV. HARDWARE IR
+The adoption of a hardware IR is particularly feasible in the CIM domain because, despite variations in architectural hierarchy and hardware scale across different CIM accelerators, their underlying computational paradigm--crossbar-driven MVM--remains consistent. These operations can be uniformly represented in the DSL as equivalent computation and memory access patterns, differing only in scalar constraints.
+The core idea of the Hardware IR is to abstract low-level hardware intrinsics using the high-level compiler's DSL, forming an IR layer that closely reflects the hardware backend. This abstraction enables the compiler to capture the intrinsic characteristics of the hardware accelerator, thereby facilitating automatic mapping and optimization.
+The hardware IR that we designed includes two key abstractions: computation abstraction and memory abstraction.
+1) Computation abstraction provides a codified definition of the intrinsic computational characteristics of the
+
+underlying CIM hardware. It specifies how the accelerator processes input data and produces output results under given specifications, such as tensor shapes, computational primitives, and parallelism parameters. Suppose that we have n input tensors {Si | i = 1, . . . , n}, each accessed at a multidimensional index Ii . The hardware applies a computation kernel HC to these inputs and produces the result at index J of the output tensor D. The computation abstraction is formally expressed as follows:
+
+D J = HC S1 I1 , S2 I2 , . . . , Sn In
+
+s.t. Ii  range (Si ) , J  range (D)
+
+(1)
+
+where HC denotes the hardware computation kernel, which is determined by the hardware's intrinsic characteristics, and range(Si ) and range(D) represent the valid bounds of the input and output tensors, respectively, determined by the size of the hardware computation intrinsic. 2) Memory abstraction provides a codified definition of the memory behaviors and capabilities of the underlying CIM hardware, encompassing memory structures such as registers, shared memory, and global memory. It characterizes key data transfer attributes, including bandwidth, granularity, and access continuity. Suppose that data are transferred from Mem1 at multidimensional index I1 to Mem2 at multidimensional index I2, and the memory abstraction is formally expressed as follows:
+
+Mem1 I1 = Mem2 I2
+s.t. I1  range (Mem1) , I2  range (Mem2) (2)
+
+where the following variables are defined.
+a) Mem1 and Mem2 represent specific memory instances within the hardware accelerator, such as registers, shared memory, and global memory.
+b) range(Mem1) and range(Mem2) denote the valid bounds of the corresponding memory spaces, which are determined by the size of the hardware memory.
+As an illustrative example, Fig. 4 shows the pseudocode of possible IR constructs generated for executing an MVM on a CIM accelerator. The representative instantiation of the computation kernel HC in (1) is the intrinsic analog MVM,
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+3576
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 8, AUGUST 2026
+
+Fig. 4. Illustrative example of hardware IR pseudocode in HARMONY, demonstrating the key stages of an MVM on the CIM accelerator. (a) Cache data from off-chip global memory into on-chip shared memory. (b) Program the crossbar with weight values. (c) Load input data into the input buffer of the crossbar. (d) Perform MVM using the memristor crossbar. (e) Store the computation results from the crossbar into the output buffer.
+
+as shown in Fig. 4(d), where the loop variable i enumerates input voltages applied from the input buffer (IB) to the rows of the crossbar and the loop variable j accumulates the resulting currents at the output buffer (OB) connected to the crossbar columns. Similarly, a representative instantiation of the memory abstraction in (2) is given by the CIM-specific memory operations in Fig. 4(b), (c), and (e), including programPE for programming weights into crossbar cells, (c), and (e), including programPE for programming weights into crossbar cells, output buffer (OB) back to shared memory.
+In addition to these CIM-specific primitives, the hardware IR also encompasses generic memory operations that are common across accelerator architectures. Fig. 4(a) corresponds to data movement between global and shared memory. These operations are automatically generated by the compiler based on memory scope annotations and can be optimized using standard scheduling primitives such as storage_align and double_buffer [9].
+The proposed hardware IR not only preserves compatibility with the original software IR but also explicitly exposes CIM-specific operations, enabling automatic identification and effective optimization in the subsequent mapping stage (detailed in Section V).
+V. MAPPING
+The goal of mapping is to determine which portions of the software computation should be offloaded to the CIM hardware units and how the software constructs correspond to hardware components. By leveraging the proposed hardware IR, we can automatically identify and enumerate all feasible mapping schemes for the given software computation. To manage complexity and accommodate hardware constraints, we decompose the mapping process into two stages.
+1) Idealized mapping maps the software computation onto a virtual accelerator that retains the same computational
+
+primitives (e.g., MVM) as the target hardware, but assumes no constraints on memory capacity or computational granularity. 2) Concrete mapping transforms the idealized mappings by applying partitioning, padding, and remapping operations, guided by hardware-specific constraints such as buffer sizes and computational granularity. This stage decomposes the idealized computation into executable tiles that can be directly offloaded to the target hardware.
+Both mapping stages employ loop transformations such as split and reorder to restructure the nested computation loops. To accommodate the transformed computation, HARMONY reconstructs the input and output tensors or buffers, leveraging compiler passes such as layout transformation and InferBound.
+A. Idealized Mapping
+In software, DNN computations are typically represented in the compiler as tensor operations enclosed within nested loops. For example, a 2-D convolution can be expressed using the nested loop structure illustrated in Fig. 5(a), where loop axes such as n, c, and h define the dimensions of the software tensor computation.
+Similarly, hardware intrinsic computations can also be expressed as tensor operations with nested loops. As shown in Fig. 4, we use the hardware IR to model these intrinsic computations, where loop axes such as i and j define the dimensions of the hardware intrinsic computations.
+Building on this, idealized mapping specifies whether each software loop axis is mapped to a hardware loop axis, and if so, to which one. When a software loop axis is mapped, it establishes a direct correspondence with the hardware intrinsic, to which one. When a software loop axis is mapped, it establishes a direct correspondence with the hardware intrinsic, dimension. In this case, the computation along these axes is directly realized by the hardware primitive. Importantly,
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+LI et al.: HARMONY: A HARDWARE-AWARE MAPPING AND OPTIMIZING FRAMEWORK FOR CIM ACCELERATORS
+
+3577
+
+Fig. 5. Illustrative worked example of HARMONY's mapping workflow using a 2-D convolution. (a) Original software IR. (b) Idealized mapping. (c) Concrete mapping. (d) Hybrid IR.
+
+for operators that can be mapped onto CIM, all computations are executed on the CIM accelerator. The remaining software loop axes are retained in the IR, not to indicate offloading to software, but as part of the scheduling space. This scheduling space determines how the computation is orchestrated on CIM hardware, including tiling, parallelism, and execution order via scheduling primitives (e.g., split, fuse, and bind).
+A valid idealized mapping must satisfy the following conditions.
+1) The fundamental operations of the software computation must align with those of the hardware intrinsic computation.
+2) The software loop axis must have the same semantic meaning as the hardware loop axis to which it is mapped.
+Our idealized mapping algorithm is presented in Algorithm 1. The algorithm first verifies whether the fundamental operations of the software and hardware computations match. Importantly, this verification is not achieved by directly comparing individual operators, but rather by recursively analyzing the input­output relationships of the software and hardware IRs. This comparison is made feasible by the unified IR design, as both IRs are constructed under the same DSL, ensuring compatibility at the structural and semantic levels. Then, the algorithm examines the semantic alignment between software and hardware loop axes by comparing how each axis indexes the input and output tensors. Based on this comparison, it constructs a basic mapping set for each hardware axis. Since a hardware axis may be mapped by multiple software axes, the algorithm generates the nonempty power set of each basic mapping set. Finally, all feasible idealized mappings are
+
+obtained by computing the Cartesian product of the nonempty power sets.
+Fig. 5(b) illustrates an example of an idealized mapping. In this example, the software loop axes c, r h, and r w are mapped to the virtual hardware loop axis iv, while k is mapped to the virtual hardware loop axis jv. Specifically, this means that the input channel and kernel dimensions (c, r h, and r w) are assigned to the same crossbar column, collectively determining the row index within that column, while the output channel dimension k is mapped to the crossbar column index, so different output channels are distributed across different columns. This mapping corresponds to the widely adopted crossbar-column mapping [4], [11], [12], and it is among the valid mappings discoverable through Algorithm 1, as justified by the following reasons.
+1) The fundamental operations in both software and hardware computations are multiply­accumulate (MAC).
+2) The mapped software and hardware loop axes share equivalent indexing semantics. In software, c, r h, and r w index activation and weight, and k indexes weight and output. Correspondingly, in hardware, iv indexes IB and XB, and jv indexes XB and OB.
+During the idealized mapping process, the compiler replaces the loop axes according to the mapping scheme and reconstructs the shapes and access indices of the input and output tensors, thereby rewriting the original software IR.
+B. Concrete Mapping
+After the idealized mapping stage, the computation is further transformed to align explicitly with the resource constraints of real CIM accelerators. To this end, HARMONY introduces
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+3578
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 8, AUGUST 2026
+
+Algorithm 1 Idealized Mapping Algorithm
+
+Notation: axesa/b/c denote the loop axes in software IR; O Psof t , O Phard denote software and hardware operators; Mi/j are candidate mappings to hardware i/j indices; P(M) is the non-empty power set of M;
+
+Require: Software Expression: c[axesc] = O Psof t (a[axesa], b[axesb])
+Require: Hardware Expression: dst[ j ] = O Phard (sr c1[i], sr c2[i, j ])
+Ensure: ideali zed_mappings
+
+1: // Step 1: Check whether the operator matches 2: if O Psof t = O Phard then 3: return  4: end if
+
+5: // Step 2: Initialize
+
+6: Mi  , M j  , ideali zed_mappings  
+
+7: // Step 3: Traverse software axes and get basic mapping
+
+8: for each axi s in axesa  axesb  axesc do
+
+9: if axi s  axesc then
+
+10:
+
+if axis  axesa  axesb then
+
+11:
+
+M j  M j  {axi s  j }
+
+12:
+
+end if
+
+13: else
+
+14:
+
+if axis  axesa  axesb then
+
+15:
+
+Mi  Mi  {axi s  i }
+
+16:
+
+end if
+
+17: end if
+
+18: end for
+
+19: // Step 4: Generate all possible idealized mappings
+
+20: // Generate non-empty power sets of basic mappings 21: P(Mi )  {S | S  Mi , S = } 22: P(M j )  {S | S  M j , S = } 23: // Compute Cartesian product of non-empty power sets 24: i deali zed_mappi ngs  P(Mi ) × P(M j ) 25: // Step 5: Return idealized mappings
+
+26: return ideali zed_mappings
+
+concrete mapping, which makes the connection between loop axes and crossbar primitives explicit.
+As illustrated in Fig. 5(c), HARMONY tiles the virtual hardware loop axes (iv and jv) into physical loop axes (i and j) that directly correspond to the row and column indices of the crossbar primitive and outer loop axes (io and jo) that determine how computation is distributed across multiple crossbars. Within each crossbar, i and j enumerate the rows and columns involved in the MVM primitive, while io and jo control the placement of activation tiles and weight submatrices across different crossbars. In cases where the virtual loop extent is not divisible by the crossbar size, HARMONY automatically inserts zero padding to ensure correctness. This restructuring makes the alignment between software loops and hardware primitives explicit; the inner loops (i and j) are tensorized into the crossbar's intrinsic MVM operation, as shown in Fig. 5(d). In contrast, the software loops (n, h, w, io, and jo) are preserved as a scheduling space, which will be further transformed by the scheduling primitives described
+
+in Section VI. These scheduling primitives determine the parallelization strategy and execution order of the activation tiles and weight submatrices depicted on the right side of Fig. 5(c).
+
+VI. SCHEDULE
+After the mapping process, the computation is represented as a software­hardware hybrid IR using the compiler's DSL. Based on this hybrid IR, we unify both general-purpose and CIM-specific scheduling primitives, generating a broad scheduling space, which is difficult to consider in prior works [11], [12], [17].
+Due to the vastness of the scheduling space, exhaustive search becomes prohibitively expensive. Moreover, the strong interdependencies among scheduling primitives make heuristic methods highly reliant on expert knowledge, resulting in substantial manual effort. To address this, we abstract the scheduling space as a high-dimensional mathematical formulation and employ an RL-based search algorithm to enable systematic and efficient exploration.
+
+A. Schedule Space
+Inspired by prior works [9], [11], [12], [17], [34], [35], [36], we summarize a comprehensive set of scheduling primitives tailored for CIM accelerators, as presented in Table II. These primitives encompass both general-purpose scheduling techniques and CIM-specific optimizations. The overall scheduling space is constructed by enumerating all possible parameter combinations across these primitives. To the best of our knowledge, this scheduling space is among the most complete in existing CIM compiler literature. For instance, the weight duplication strategies used in PUMA and PIMCOMP can be represented as special cases of specific combinations of our split, fuse, and bind primitives.
+The mathematical formulation of the high-dimensional scheduling space is shown in (3). Suppose that there are n scheduling primitives, and the parameter of the ith scheduling primitive is represented by the vector pi . Each possible value of pi corresponds to a distinct configuration of that primitive. The vectors associated with different scheduling primitives are mutually orthogonal, thereby forming an orthogonal basis in the high-dimensional scheduling space. Once the parameter vector for each primitive is specified, the scheduling configuration is fully determined as a point S in this space
+
+pi · p j = 0 for i = j
+
+n-1
+
+S = pi .
+
+(3)
+
+i =0
+
+The scheduling scheme is constructed by sequentially applying scheduling primitives according to a prescribed ordering.
+We first apply the split scheduling primitive to decompose the original loop axes into multiple levels. The parameters of the split primitive are defined by the extents of the resulting subloops. For example, given a loop variable n with an original extent of 1024, applying split[4,8,2,16] results in a nested loop structure composed of four new axes:
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+LI et al.: HARMONY: A HARDWARE-AWARE MAPPING AND OPTIMIZING FRAMEWORK FOR CIM ACCELERATORS
+TABLE II OPTIMIZATION TECHNIQUES FOR CIM ACCELERATOR
+
+3579
+
+n0 in range(4), n1 in range(8), n2 in range(2), and n3 in range(16).
+Next, we apply the reorder primitive to permute the loop axes. Loop identifiers correspond to their original nesting positions, and the permutation is encoded as a vector representing the new execution order. For example, given an original loop nesting order {m, n, p, q}, applying reorder[2,3,0,1] results in a new order { p, q, m, n}.
+We then apply the fuse primitive to merge adjacent loop axes. The fusion configuration is represented as a binary vector of length equal to the number of loop pairs, where the ith element being 1 indicates that the ith and (i + 1)th loops are fused. For example, given an original loop nesting order {m, n, p, q}, applying fuse[0,2] results in two fused axes: {m.n.fused, p.q.fused}.
+The compute-at primitive is not explicitly encoded in our scheduling space. Instead, the compute-at position of the main computation operator is implicitly set to the loop level immediately above the tensorized hardware intrinsic, as derived from the mapping result.
+Once the loop transformations are completed, we apply the bind primitive to determine how the computations are assigned to different hardware levels. Each parameter indicates whether the corresponding loop is bound to a particular hardware unit, with the binding order being: tile  core  crossbar.
+Subsequently, the cache primitive is used to determine the loop level at which intermediate data should be buffered in shared memory.
+Finally, we apply a CIM-specific optimization pass called weight-hoist. In this pass, HARMONY automatically detects crossbar-write operations that program weights into the crossbar. It analyzes the scope of these writes based on the data and access indices and hoists them to the outermost legal loop level. Redundant inner writes are removed to reduce unnecessary reprogramming of the crossbar. This optimization helps mitigate the performance overhead, energy consumption, and device wear in CIM accelerators that support reconfigurable weights.
+Specifically, to support large language models (LLMs), we add targeted extensions and optimizations. With the MLC-LLM [37] frontend incorporated into our stack, the compiler recognizes attention and factors it into prefill and decode. The decode subgraph exposes a stateful AttentionKVCache cache-append builtin. We then introduce a dedicated kv-lower pass that automatically captures this
+
+builtin and lowers it to row/column-level programming on CIM crossbars, programming the new Knew/ Vnew without rewriting existing entries.
+B. Exploration Method
+As described in Section VI-A, we abstract the scheduling space as a high-dimensional space. This abstraction ensures that optimization points with similar scheduling choices are located close to each other in the high-dimensional space. For instance, two scheduling configurations differing only in one split factor or in the binding of a specific hardware layer will correspond to neighboring points. This locality property enables us to efficiently explore the scheduling space using RL techniques [38], [39], [40]. In this work, we adopt the deep Q-network (DQN) method [41], [42].
+The objective of DQN is to train a deep neural network, referred to as the Q-network Q(s, a;  ), to approximate the optimal Q-function Q(s, a). This enables the agent to select actions that maximize the expected long-term cumulative reward, ultimately guiding the search process toward convergence to a globally optimal solution within the scheduling space. Here, s represents the current state of the environment, a denotes a possible action taken from that state, and  refers to the trainable parameters of the Q-network.
+In our problem, s represents an optimization point of scheduling space, i.e., a candidate scheduling configuration, while a denotes the possible actions taken from the current scheduling configuration, corresponding to transitions to neighboring optimization points. For instance, an action may involve modifying the parameter vector of the split scheduling primitive to a nearby value.
+To compute the target Q value, we employ a target network with the same architecture as the Q-network but whose parameters (denoted as  -) are updated in a delayed manner [43]. The target value y, representing the agent's estimation of the future cumulative reward, is calculated as shown in (4). It consists of two components: the immediate reward r , which in our implementation is defined as the reduction in execution latency achieved when transitioning from state s to state s via action a, as evaluated by either a simulator or real hardware; and maxa Q(s, a;  -), which is the target network's estimation of the maximum Q value for the next state s. The Q-network is trained to minimize the loss function defined in (5), which measures the mean squared error (mse) between the predicted Q value and the target value y, where N denotes the batch
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+3580
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 8, AUGUST 2026
+
+Fig. 6. Overview of our DQN-based scheduling framework. TABLE III
+HARDWARE CONFIGURATION
+
+Fig. 7. Normalized performance of OCC, PIMCOMP, and HARMONY on different operators, with X indicating unsupported operators. Performance is defined as the reciprocal of execution latency.
+of the target network  - are updated by periodically copying the parameters from the Q-network  , ensuring that  - lags behind  and provides a more stable target for Q value estimation.
+
+size
+
+y = r +  max Q
+
+s
+
+,
+
+a
+
+
+;
+
+
+
+-
+
+(4)
+
+a
+
+L () = 1 N
+
+N
+
+(yi - Q (si , ai ;  ))2 .
+
+(5)
+
+i =1
+
+The scheduling framework of HARMONY is illustrated in Fig. 6. To manage the end-to-end compilation of complete DNN networks, we decompose the global scheduling problem into a set of subgraph-level scheduling tasks. Since the optimal scheduling strategy of each subgraph is influenced by the configurations of other subgraphs, a global encoder network first aggregates the scheduling configurations of all subgraphs into a global feature vector 1 . This vector is then concatenated with the local scheduling configuration of each subgraph to construct the input to a dedicated policy network 2 . Each policy network independently predicts a scheduling action for its corresponding subgraph 3 , where the action indicates both which scheduling primitive to modify and how to update its configuration vector 4 .
+The training procedure is as follows. We start from one or multiple initial optimization points in the scheduling space. The selection of starting points is guided by an -Greedy Policy, which introduces greater randomness during the early training stages to encourage broad exploration and gradually shifts toward selecting higher performing optimization points as starting states in later stages to promote convergence. For each current state s, the Q-network provides Q values for all possible actions. The action selection also follows an -Greedy Policy: early in training, randomness is incorporated due to the inaccuracy of the Q-network parameters, while in later stages, actions with higher Q values are preferred. Each transition tuple (s, a, r, s) is stored in the experience replay buffer. After accumulating sufficient experiences, we randomly sample a mini-batch from the buffer, use (4) and (5) to compute the loss, and update the Q-network parameters . To stabilize the training process, the parameters
+
+VII. EVALUATION
+A. Experimental Setup
+We build the HARMONY compiler based on TVM's DSL framework. To evaluate the performance of HARMONY and ensure a fair comparison, we adopt state-of-the-art generalpurpose architectures [11] as target platforms. The detailed hardware configuration is summarized in Table III. Specifically, we construct a cycle-level simulator based on the PUMA simulator. The simulator takes the instruction stream generated by the HARMONY compiler as input and is used to evaluate the performance of different scheduling strategies. The configuration parameters of the simulator are adapted from PUMA, including the area and power consumption of the memristor crossbars, vector functional units (VFUs), and control units. Since the scheduling strategy employed in PUMA assumes that the weights are preloaded and does not account for the crossbar write costs, the write cost in our simulator is based on [44]. The device cell precision is set to the commonly used single-bit configuration, and the inputs, outputs, and weights are quantized to 8-bit fixed-point representations. The memory and router parameters are modeled using CACTI 7.0 [45] and Orion 3.0 [46], respectively.
+To ensure a fair comparison, we faithfully implement the scheduling strategies of OCC [17] and PIMCOMP [12] within the HARMONY framework, using the performance of these strategies as baseline comparisons.
+B. Evaluation for Operators
+First, we evaluate HARMONY against OCC and PIMCOMP across a comprehensive set of DNN operators. These include operators commonly used in image processing, such as GEMV, Conv2D, and ConvTranspose2D (T2D); in natural language processing (NLP), such as GEMM, Conv1D, and ConvTranspose1D (T1D); and in video processing, such as Conv3D and ConvTranspose3D (T3D). For each benchmark, we select several representative configurations and report their average performance to evaluate the optimization effectiveness of different compilers. The normalized performance results are presented in Fig. 7.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+LI et al.: HARMONY: A HARDWARE-AWARE MAPPING AND OPTIMIZING FRAMEWORK FOR CIM ACCELERATORS
+TABLE IV CONFIGURATIONS OF CONVOLUTION LAYERS FROM YOLO-V1
+
+3581
+
+We observe that PIMCOMP is only able to correctly handle Conv2D and GEMM. To enable a more comprehensive comparison of optimization capabilities, we manually extended PIMCOMP's support for Conv1D and GEMV through parameterization. Specifically, Conv1D is emulated by expanding the input to a 4D tensor of shape (B, C, 1, L) and applying a Conv2D with kernel_size = (1, K ), stride = (1, S), and padding = (0, P). Similarly, GEMV is emulated by reshaping the input vector to (1, N ) and applying a GEMM. All such adaptations have been numerically validated to ensure functional correctness.
+Across all evaluated operators, HARMONY consistently outperforms both OCC and PIMCOMP. Compared to OCC, HARMONY achieves a geometric mean speedup of 8.5× across the full operator set. Compared to PIMCOMP, excluding the operators it does not support, HARMONY achieves a geometric mean speedup of 1.5×.
+To further validate performance on real-world settings, we evaluate a Conv2D case derived from YOLO-v1 [47], which includes 15 distinct convolutional layers with configurations summarized in Table IV. As shown in Fig. 8, HARMONY consistently outperforms both OCC and PIMCOMP across all evaluated layers. Compared to OCC, it achieves a geometric mean speedup of 6.8×. When compared to PIMCOMP, the geometric mean speedup reaches 1.6×.
+The difference in operator coverage mainly arises from compiler design. PIMCOMP relies on a handcrafted ONNXto-IR mapping dictionary for operator recognition, which severely limits its generalizability across diverse operator types. In contrast, HARMONY introduces a hardware IR that is fully compatible with the software IR, which enables automated operator identification and mapping. This design enables automated support for a much broader range of operators, in contrast to approaches that rely on handcrafted extensions.
+The performance improvements of HARMONY stem from unifying general-purpose and CIM-specific optimizations via the hardware IR. This integration allows HARMONY to systematically explore a much larger scheduling space, adapt to diverse operator shapes, and exploit spatiotemporal workload decomposition based on hardware constraints. As a result, operators with more complex dataflows and richer optimization opportunities, such as convolutions, tend to benefit more than simpler compute-bound operators like GEMM or GEMV, which exhibit more regular structures and thus offer fewer degrees of freedom for scheduling. By comparison, OCC relies on fixed heuristics that often lead to suboptimal performance, while PIMCOMP employs a genetic algorithm to explore
+
+hardware-specific optimizations, but its search space is limited to a subspace of HARMONY's, making it difficult to achieve globally optimal performance.
+C. End-to-End Evaluation
+To evaluate the end-to-end performance on full networks, we selected several real-world DNNs for testing, including MobileNet-V1 [48], ShuffleNet [49], BERT-base [50] ResNet18, and ResNet-50 [51].
+For complete DNNs with multiple layers, HARMONY performs operator fusion at the graph level to partition the computation into multiple subgraphs. Our fusion strategy follows the approach adopted by TVM [9].
+After fusing and partitioning the DNN graph into subgraphs, we apply our mapping and scheduling strategy to each subgraph independently. The end-to-end schedule is composed of the scheduling plans for all constituent subgraphs. When hardware resources are sufficient, HARMONY maps all subgraphs across hardware tiles in a flattened manner, enabling interlayer pipelining. In contrast, when hardware resources are insufficient to accommodate all subgraphs concurrently, HARMONY employs a dynamic pipeline switching strategy. Starting from the input end of the graph, it prioritizes the placement of consumer subgraphs that are dependent on already-placed producer subgraphs. Once earlier subgraphs finish execution, hardware resources are reallocated to execute subsequent subgraphs.
+Our DQN-based exploration strategy is particularly suited for such complex scheduling problems. For instance, although a certain subgraph scheduling action may locally reduce inference latency, the increased hardware resource demand may lead to resource contention, degrading the overall system performance. Such tradeoffs are difficult to manually evaluate across all configurations. However, the reward signal r defined in (4) implicitly captures these tradeoffs, enabling the learning agent to make globally optimal decisions without relying on expert knowledge.
+We compare HARMONY with OCC and PIMCOMP using complete DNN models under batch sizes of 1, 64, and 512. The corresponding results are presented in Fig. 9.
+For CNN workloads, HARMONY achieves a geometric mean speedup of 3.1× over OCC and 1.5× over PIMCOMP across different models and batch configurations, with performance gains generally increasing as the batch size grows. This improvement stems from HARMONY's unified software­hardware IR, which broadens the scheduling space and enables systematic optimizations across both general-purpose and CIM-specific dimensions, while also
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+3582
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 8, AUGUST 2026
+
+Fig. 8. Normalized performance of OCC, PIMCOMP, and HARMONY on 2-D convolutions. Performance is defined as the reciprocal of execution latency.
+
+Fig. 9. Normalized performance of OCC, PIMCOMP, and HARMONY on end-to-end networks. Speedup is computed based on execution latency.
+
+allowing the batch size to be treated as a tunable loop axis to improve parallelism and data locality, and supporting exploration strategies that balance tradeoffs across subgraphs. For the BERT model, the improvement is more modest, with a speedup of 1.3× over OCC and 1.2× over PIMCOMP. This is because BERT is dominated by GEMM computations, which are already carefully optimized in optimized in OCC and PIMCOMP, and the simple three-loop structure of GEMM leaves limited opportunities for further HARMONY's current mapping and scheduling scope.
+D. Memory Operations and Energy Consumption
+Fig. 10(a) presents the comparison of memory access operations across different compilation schemes at a batch size of 256, where HARMONY significantly reduces the number of memory accesses under various workloads. For activation data, HARMONY explores a broader scheduling space, which enables higher data reuse and thereby reduces memory access operations. For weight data, we propose a weight-hoist pass in HARMONY that analyzes the usage scope of of weight data and hoists crossbar-write operations to the outermost legal loop level, thereby effectively reducing weight reads and writes. On average, HARMONY reduces memory access operations by approximately 29% compared to OCC and by about 22% compared to PIMCOMP.
+As shown in Fig. 10(b), at a batch size of 256, HARMONY achieves an average energy reduction of 52% over OCC and 31% over PIMCOMP. This improvement primarily stems from three key factors: 1) HARMONY optimizes performance, reducing overall chip execution time and thereby lowering static energy consumption; 2) HARMONY achieves a significant reduction in memory access operations; and 3) HARMONY eliminates redundant weight data reads and writes through the weight-hoist optimization pass. To evaluate
+
+Fig. 10. (a) Comparison of memory access operations. (b) Comparison of energy consumption.
+TABLE V MHA CONFIGURATIONS
+the impact of the weight-hoist pass, we disable this optimization and report the energy consumption under the HARMONY w/o WH label. As shown, enabling this pass contributes to an additional 9% average energy saving.
+E. Scalability to LLMs To characterize the scalability of our approach to
+LLMs, we evaluate mainstream multihead attention (MHA) configurations drawn from popular generative large language models, as summarized in Table V.
+Since OCC and PIMCOMP do not provide CIM-specialized optimizations for the attention operator, we adopt ReTransformer [55] as our baseline. ReTransformer applies matrix decomposition to scaled dot-product attention to avoid
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+LI et al.: HARMONY: A HARDWARE-AWARE MAPPING AND OPTIMIZING FRAMEWORK FOR CIM ACCELERATORS
+
+3583
+
+Fig. 11. Comparison of the performance of PIMCOMP and ReTransformer across different configurations and varying token lengths.
+TABLE VI HARMONY COMPILING TIME
+
+Fig. 13. Performance comparison of HARMONY and baseline compilers on the FORMS architecture.
+
+Fig. 12. Normalized performance improvements of HARMONY over exploration episodes. (a) ResNet-50. (b) ResNet-18.
+materializing K  and V on crossbars, thereby reducing crossbar writes and improving performance.
+For all MHA configurations, we fix the initial prompt length to L0 = 50 tokens and set the target generation length to Lc tokens (i.e., we run G = Lc decode steps, and the total context grows from L0 to L0 + Lc). As shown in Fig. 11, HARMONY achieves substantial speedups over ReTransformer, and the performance advantage grows as Lc increases. This improvement stems from our proposed kvlower pass, which lowers the AttentionKVCache builtin to row-level programming on CIM crossbars. By reusing the cached K and V stored in the crossbars, this pass reduces redundant computations on previously processed tokens.
+F. Compiling Time
+Our experimental platform consists of an Intel i9-14900K CPU and an NVIDIA RTX-4090 GPU. The CPU executes the compiler's lowering pipeline, with the average compilation time for each stage summarized in Table VI.
+HARMONY employs a DQN-based automatic scheduling exploration method. By sampling the performance of different points in the scheduling space, it trains an RL agent to progressively discover high-performance configurations over
+
+multiple search episodes. The GPU is responsible for training the DQN network. On average, HARMONY achieves 90% of the optimal performance within 200 search episodes. Fig. 12 illustrates the exploration trajectory on ResNet-18 and ResNet50. According to our evaluation in Section VII-C, each episode on the actual chip takes several seconds to execute, which is consistent with previous studies [56], [57], [58], [59].
+The compilation optimization methodology of HARMONY is based on iterative training, which indeed incurs higher compilation overhead compared to the one-step offline approaches adopted by OCC and PIMCOMP. Nevertheless, the overall compilation time of HARMONY remains acceptable, since the scheduling process is performed only once for each workload and the optimized configuration can be reused across multiple deployments. Moreover, HARMONY's compilation methodology is inherently robust to the mismatch between idealized models and actual chip behavior, thereby enabling more effective optimization of real-world performance than existing approaches.
+G. Portability of HARMONY
+The key contribution of HARMONY is the introduction of a novel CIM hardware IR to enable automated compilation and optimization. This methodology is general, as the fundamental hardware behavior across different CIM architectures is similar, with every CIM accelerator ultimately performing MVMs. When the underlying architecture changes, only minor adaptations are required in HARMONY, while its core mechanisms, such as the automatic mapping algorithm and optimization strategies, remain general and reusable. To illustrate this, we use the FORMS [60] architecture as a case study. Compared to a PUMA-like design, FORMS enlarges the crossbar size from 64 × 64 to 128 × 128 and reduces the hardware hierarchy from three levels (tile­core­crossbar) to two levels (tile­crossbar). To adapt HARMONY to FORMS, we modified the scalar constraints of MVM in the computation abstraction, shortened the length of the bind scheduling
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+3584
+
+IEEE TRANSACTIONS ON COMPUTER-AIDED DESIGN OF INTEGRATED CIRCUITS AND SYSTEMS, VOL. 45, NO. 8, AUGUST 2026
+
+primitive from three to two dimensions, and updated the simulator accordingly.
+As shown in Fig. 13, HARMONY still achieves significant performance improvements on the FORMS architecture. The achieved speedup is slightly lower than on the PUMAlike baseline, since the simplified hardware hierarchy results in a smaller scheduling space, and HARMONY's performance advantage primarily comes from exploring a broad range of scheduling opportunities. Nevertheless, these results demonstrate that HARMONY's compilation and optimization methodology is portable across CIM architectures and remains effective under different hardware configurations.
+VIII. CONCLUSION
+We presented HARMONY, a hardware-aware compilation framework for CIM accelerators. At its core is a novel hardware IR that enables automatic identification and mapping of offloadable operators while unifying general-purpose and CIM-specific scheduling primitives into a broad scheduling space. An RL-based search algorithm efficiently explores this space to space to discover high-performance scheduling strategies, addressing the limitations of existing CIM compilers in adaptability, and optimization.
+REFERENCES
+[1] Y. Chen et al., "DaDianNao: A machine-learning supercomputer," in Proc. 47th Annu. IEEE/ACM Int. Symp. Microarchitecture, Dec. 2014, pp. 609­622.
+[2] Y.-H. Chen, J. Emer, and V. Sze, "Eyeriss: A spatial architecture for energy-efficient dataflow for convolutional neural networks," in Proc. ACM/IEEE 43rd Annu. Int. Symp. Comput. Archit. (ISCA), Jun. 2016, pp. 367­379.
+[3] S. Liu et al., "Cambricon: An instruction set architecture for neural networks," in Proc. ACM/IEEE 43rd Annu. Int. Symp. Comput. Archit. (ISCA), Jun. 2016, pp. 393­405.
+[4] A. Shafiee et al., "ISAAC: A convolutional neural network accelerator with in-situ analog arithmetic in crossbars," in Proc. ACM/IEEE 43rd Annu. Int. Symp. Comput. Archit. (ISCA), Jun. 2016, pp. 14­26.
+[5] P. Chi et al., "PRIME: A novel processing-in-memory architecture for neural network computation in ReRAM-based main memory," in Proc. ACM/IEEE 43rd Annu. Int. Symp. Comput. Archit. (ISCA), Jun. 2016, pp. 27­39.
+[6] L. Song, X. Qian, H. Li, and Y. Chen, "PipeLayer: A pipelined ReRAMbased accelerator for deep learning," in Proc. IEEE Int. Symp. High Perform. Comput. Archit. (HPCA), Feb. 2017, pp. 541­552.
+[7] X. Qiao, X. Cao, H. Yang, L. Song, and H. Li, "AtomLayer: A universal ReRAM-based CNN accelerator with atomic layer computation," in Proc. 55th ACM/ESDA/IEEE Design Autom. Conf. (DAC), New York, NY, USA, Jun. 2018, pp. 1­6.
+[8] S. Jung et al., "A crossbar array of magnetoresistive memory devices for in-memory computing," Nature, vol. 601, no. 7892, pp. 211­216, Jan. 2022.
+[9] T. Chen et al., "TVM: An automated end-to-end optimizing compiler for deep learning," in Proc. 13th USENIX Symp. Operating Syst. Design Implement. (OSDI), 2018, pp. 578­594.
+[10] J. Ambrosi et al., "Hardware-software co-design for an analog-digital accelerator for machine learning," in Proc. IEEE Int. Conf. Rebooting Comput. (ICRC), McLean, VA, USA, Nov. 2018, pp. 1­13.
+[11] A. Ankit et al., "PUMA: A programmable ultra-efficient memristorbased accelerator for machine learning inference," in Proc. 24th Int. Conf. Architectural Support Program. Lang. Operating Syst., Apr. 2019, pp. 715­731.
+[12] X. Sun, X. Wang, W. Li, L. Wang, Y. Han, and X. Chen, "PIMCOMP: A universal compilation framework for crossbar-based PIM DNN accelerators," in Proc. 60th ACM/IEEE Design Autom. Conf. (DAC), San Francisco, CA, USA, Jul. 2023, pp. 1­6.
+
+[13] X. Sun, X. Wang, W. Li, Y. Han, and X. Chen, "PIMCOMP: An endto-end DNN compiler for processing-in-memory accelerators," IEEE Trans. Comput.-Aided Design Integr. Circuits Syst., vol. 44, no. 5, pp. 1745­1759, May 2025.
+[14] K. Vadivel et al., "TDO-CIM: Transparent detection and offloading for computation in-memory," in Proc. Design, Autom. Test Eur. Conf. Exhib. (DATE), 2020, pp. 1602­1605.
+[15] A. Drebes et al., "TC-CIM: Empowering tensor comprehensions for computing-in-memory," in Proc. IMPACT Workshop, 2020, pp. 1­14.
+[16] J. Han, X. Fei, Z. Li, and Y. Zhang, "Polyhedral-based compilation framework for in-memory neural network accelerators," ACM J. Emerg. Technol. Comput. Syst., vol. 18, no. 1, pp. 1­23, Jan. 2022.
+[17] A. Siemieniuk et al., "OCC: An automated end-to-end machine learning optimizing compiler for computing-in-memory," IEEE Trans. Comput.Aided Design Integr. Circuits Syst., vol. 41, no. 6, pp. 1674­1686, Jun. 2022.
+[18] C. Lattner and V. Adve, "The LLVM compiler framework and infrastructure tutorial," in Proc. Lang. Compil. High Perform. Comput., West Lafayette, IN, USA, Sep. 2005, pp. 15­16.
+[19] C. Lattner and V. Adve, "LLVM: A compilation framework for lifelong program analysis & transformation," in Proc. Int. Symp. Code Gener. Optim., San Jose, CA, USA, Mar. 2004, pp. 75­88.
+[20] C. Lattner et al., "MLIR: Scaling compiler infrastructure for domain specific computation," in Proc. IEEE/ACM Int. Symp. Code Gener. Optim. (CGO), Feb. 2021, pp. 2­14.
+[21] F. Liu et al., "SME: ReRAM-based sparse-multiplication-engine to squeeze-out bit sparsity of neural network," in Proc. IEEE 39th Int. Conf. Comput. Design (ICCD), Storrs, CT, USA, Oct. 2021, pp. 417­424.
+[22] R. Sudarsan and C. J. Ribbens, "Design and performance of a scheduling framework for resizable parallel applications," Parallel Comput., vol. 36, no. 1, pp. 48­64, Jan. 2010.
+[23] Y. Zhang, W. Ding, J. Liu, and M. Kandemir, "Optimizing data layouts for parallel computation on multicores," in Proc. Int. Conf. Parallel Architectures Compilation Techn., Galveston, TX, USA, Oct. 2011, pp. 143­154.
+[24] D. Majeti, K. S. Meel, R. Barik, and V. Sarkar, "Automatic data layout generation and kernel mapping for CPU+GPU architectures," in Proc. 25th Int. Conf. Compiler Construction, New York, NY, USA, Mar. 2016, pp. 240­250.
+[25] S. Zheng et al., "AMOS: Enabling automatic mapping for tensor computations on spatial accelerators with hardware abstraction," in Proc. 49th Annu. Int. Symp. Comput. Archit., New York, NY, USA, Jun. 2022, pp. 874­887.
+[26] P.-Y. Chen, X. Peng, and S. Yu, "NeuroSim: A circuit-level macro model for benchmarking neuro-inspired architectures in online learning," IEEE Trans. Comput.-Aided Design Integr. Circuits Syst., vol. 37, no. 12, pp. 3067­3080, Dec. 2018.
+[27] T. Chen et al., "Learning to optimize tensor programs," in Proc. Adv. Neural Inf. Process. Syst., 2018, pp. 3393­3404.
+[28] L. Zheng et al., "Ansor: Generating high-performance tensor programs for deep learning," in Proc. 14th USENIX Symp. Oper. Syst. Design Implement. (OSDI), 2020, pp. 863­879.
+[29] J. Zhao et al., "AKG: Automatic kernel generation for neural processing units using polyhedral transformations," in Proc. 42nd ACM SIGPLAN Int. Conf. Program. Lang. Design Implement., Jun. 2021, pp. 1233­1248.
+[30] S. Feng et al., "TensorIR: An abstraction for automatic tensorized program optimization," in Proc. 28th ACM Int. Conf. Architectural Support Program. Lang. Operating Syst., New York, NY, USA, Jan. 2023, pp. 804­817.
+[31] T. Chen et al., "MXNet: A flexible and efficient machine learning library for heterogeneous distributed systems," 2015, arXiv:1512.01274.
+[32] M. Abadi et al., "TensorFlow: A system for large-scale machine learning," in Proc. 12th USENIX Symp. Oper. Syst. Design Implement., 2016, pp. 265­283.
+[33] A. Paszke et al., "PyTorch: An imperative style, high-performance deep learning library," in Proc. Adv. Neural Inf. Process. Syst., vol. 32, 2019, pp. 8026­8037.
+[34] J. Ragan-Kelley, C. Barnes, A. Adams, S. Paris, F. Durand, and S. Amarasinghe, "Halide: A language and compiler for optimizing parallelism, locality, and recomputation in image processing pipelines," in Proc. 34th ACM SIGPLAN Conf. Program. Lang. Design Implement., New York, NY, USA, Jun. 2013, pp. 519­530.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+LI et al.: HARMONY: A HARDWARE-AWARE MAPPING AND OPTIMIZING FRAMEWORK FOR CIM ACCELERATORS
+
+3585
+
+[35] R. T. Mullapudi, A. Adams, D. Sharlet, J. Ragan-Kelley, and K. Fatahalian, "Automatically scheduling halide image processing pipelines," ACM Trans. Graph., vol. 35, no. 4, pp. 1­11, Jul. 2016.
+[36] S. Zheng, Y. Liang, S. Wang, R. Chen, and K. Sheng, "FlexTensor: An automatic schedule exploration and optimization framework for tensor computation on heterogeneous system," in Proc. 25th Int. Conf. Architectural Support Program. Lang. Operating Syst., Lausanne, Switzerland, Mar. 2020, pp. 859­873.
+[37] MLC Team. (2023). MLC-LLM. [Online]. Available: https://github.com/ mlc-ai/mlc-llm
+[38] A. G. Barto, R. S. Sutton, and C. W. Anderson, "Neuronlike adaptive elements that can solve difficult learning control problems," IEEE Trans. Syst., Man, Cybern., vols. SMC­13, no. 5, pp. 834­846, Sep. 1983.
+[39] R. S. Sutton, "Learning to predict by the methods of temporal differences," Mach. Learn., vol. 3, no. 1, pp. 9­44, Aug. 1988.
+[40] S. Thrun and M. L. Littman, "Reinforcement learning: An introduction," AI Mag., vol. 21, no. 1, p. 103, 2000.
+[41] C. J. Watkins and P. Dayan, "Q-learning," Mach. Learn., vol. 8, nos. 3­4, pp. 279­292, 1992.
+[42] V. Mnih et al., "Human-level control through deep reinforcement learning," Nature, vol. 518, no. 7540, pp. 529­533, 2015.
+[43] H. V. Hasselt, A. Guez, and D. Silver, "Deep reinforcement learning with double Q-learning," in Proc. AAAI Conf. Artif. Intell., 2016, vol. 30, no. 1, pp. 2094­2100.
+[44] J.-H. Yoon, M. Chang, W.-S. Khwa, Y.-D. Chih, M.-F. Chang, and A. Raychowdhury, "A 40-nm 118.44-TOPS/W voltage-sensing compute-in-memory RRAM macro with write verification and multibit encoding," IEEE J. Solid-State Circuits, vol. 57, no. 3, pp. 845­857, Mar. 2022.
+[45] R. Balasubramonian, A. B. Kahng, N. Muralimanohar, A. Shafiee, and V. Srinivas, "CACTI 7: New tools for interconnect exploration in innovative off-chip memories," ACM Trans. Archit. Code Optim., vol. 14, no. 2, pp. 1­25, Jun. 2017.
+[46] A. B. Kahng, B. Lin, and S. Nath, "ORION3.0: A comprehensive NoC router estimation tool," IEEE Embedded Syst. Lett., vol. 7, no. 2, pp. 41­45, Jun. 2015.
+[47] J. Redmon, S. Divvala, R. Girshick, and A. Farhadi, "You only look once: Unified, real-time object detection," in Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), Las Vegas, NV, USA, Jun. 2016, pp. 779­788.
+[48] A. G. Howard et al., "MobileNets: Efficient convolutional neural networks for mobile vision applications," 2017, arXiv:1704.04861.
+[49] X. Zhang, X. Zhou, M. Lin, and J. Sun, "ShuffleNet: An extremely efficient convolutional neural network for mobile devices," in Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit., Salt Lake City, UT, USA, Jun. 2018, pp. 6848­6856.
+[50] J. Devlin, M.-W. Chang, K. Lee, and K. Toutanova, "BERT: Pre-training of deep bidirectional transformers for language understanding," in Proc. Conf. North Amer. Chapter Assoc. Comput. Linguistics, Hum. Lang. Technol., vol. 1, Jun. 2019, pp. 4171­4186.
+[51] K. He, X. Zhang, S. Ren, and J. Sun, "Deep residual learning for image recognition," in Proc. IEEE Conf. Comput. Vis. Pattern Recognit. (CVPR), Jun. 2016, pp. 770­778.
+[52] H. Touvron et al., "Llama 2: Open foundation and fine-tuned chat models," 2023, arXiv:2307.09288.
+[53] A. Q. Jiang et al., "Mistral 7B," 2023, arXiv:2310.06825. [54] A. Yang et al., "Qwen2 technical report," 2024, arXiv:2407.10671.
+[55] X. Yang, B. Yan, H. Li, and Y. Chen, "ReTransformer: ReRAMbased processing-in-memory architecture for transformer acceleration," in Proc. IEEE/ACM Int. Conf. Comput. Aided Design (ICCAD), San Diego, CA, USA, Nov. 2020, pp. 1­9.
+[56] S. Ambrogio et al., "Equivalent-accuracy accelerated neural-network training using analogue memory," Nature, vol. 558, no. 7708, pp. 60­67, Jun. 2018.
+[57] P. Yao et al., "Fully hardware-implemented memristor convolutional neural network," Nature, vol. 577, no. 7792, pp. 641­646, Jan. 2020.
+[58] W. Li, X. Sun, S. Huang, H. Jiang, and S. Yu, "A 40-nm MLC-RRAM compute-in-memory macro with sparsity control, on-chip write-verify, and temperature-independent ADC references," IEEE J. Solid-State Circuits, vol. 57, no. 9, pp. 2868­2877, Sep. 2022.
+[59] W. Wan et al., "A compute-in-memory chip based on resistive randomaccess memory," Nature, vol. 608, no. 7923, pp. 504­512, Aug. 2022.
+[60] G. Yuan et al., "FORMS: Fine-grained polarized ReRAM-based in-situ computation for mixed-signal DNN accelerator," in Proc. ACM/IEEE 48th Annu. Int. Symp. Comput. Archit. (ISCA), Jun. 2021, pp. 265­278.
+
+Xinmo Li received the B.E. degree from the Huazhong University of Science and Technology, Wuhan, China, in 2018. He is currently pursuing the Ph.D. degree with the Department of MicroNano Electronics, Shanghai Jiao Tong University, Shanghai, China.
+His research interests include processing-inmemory and DNN compiling techniques.
+Weidong Yang received the B.E. degree from Northwestern Polytechnical University, Xi'an, China, in 2018, and the M.S. degree from Shanghai Jiao Tong University, Shanghai, China, in 2021, where he is currently pursuing the Ph.D. degree with the Department of Micro-Nano Electronics.
+His research interests include architecture and compiler system for homomorphic encryption, postquantum cryptography, near-memory processing, and reconfigurable computing.
+Naifeng Jing (Senior Member, IEEE) received the B.E., M.S., and Ph.D. degrees from the School of Electronic, Information and Electrical Engineering, Shanghai Jiao Tong University, Shanghai, China, in 2005, 2008, and 2012, respectively.
+He is currently a Professor with the Department of Micro-Nano Electronics, Shanghai Jiao Tong University. His research areas include high-performance and high-reliability computing architecture, emerging in-memory computing their related hardware/software codesign.
+Qin Wang (Member, IEEE) received the B.S. degree from the University of Electronics Science and Technology of China, Chengdu, China, in 1997, and the Ph.D. degree from Shanghai Jiao Tong University, Shanghai, China, in 2004.
+She is currently a Professor with the Department of Micro-Nano Electronics, Shanghai Jiao Tong University. Her research interests include high-performance processors and in-memory computing.
+Zhigang Mao received the B.S. degree from Tsinghua University, Beijing, China, in 1986, and the Ph.D. degree from the University of Rennes 1, Rennes, France, in 1992.
+He was with the Microelectronics Center, Harbin Institute of Technology, Harbin, China, from 1992 to 2006. He joined the Department of Micro/Nano Electronics, Shanghai Jiao Tong University, Shanghai, China, in 2006, where he is currently a Professor. His current research interests include high-performance circuit design, video processors, and reconfigurable processor architecture.
+Weiguang Sheng (Member, IEEE) received the bachelor's, master's, and Ph.D. degrees from Harbin Institute of Technology, Harbin, China, in 1999, 2004, and 2009, respectively.
+He is currently an Associate Professor of the Department of Micro/Nano Electronics, Shanghai Jiao Tong University. His research interests include reconfigurable architectures and compiling techniques, soft error analysis, and optimization.
+
+Authorized licensed use limited to: University of Florida. Downloaded on December 08,2026 at 05:59:05 UTC from IEEE Xplore. Restrictions apply.
+
+

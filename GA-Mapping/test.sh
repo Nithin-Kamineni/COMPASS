@@ -50,7 +50,6 @@ singularity exec \
   /blue/rewetz/vkamineni/containers/milpimage4.sif \
   bash -lc "cd '${REPO}' && python3 -m Genetic_Algorithm \
   --directory ${DIRECTORY} --print-analytical \
-  --start-index ${START_INDEX} --end-index ${END_INDEX} --framework-map magic --mapping-framework ASIC"
+  --start-index ${START_INDEX} --end-index ${END_INDEX} --framework-map magic"
 
   #  --framework ESO
-  # --mapping-framework ALL,ASIC,HEUR,PIMDL

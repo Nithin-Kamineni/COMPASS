@@ -1,0 +1,27 @@
+\ Model (null)_copy
+\ LP format - for model browsing. Use MPS format to capture full model detail.
+Minimize
+ 
+Subject To
+ [Op]_numChan_lower: num_PE_Sys_Var - 16 num_Channels_Sys_Var >= -15
+ [Op_0]_channel_Bandwidth_Var_constraint: - 256 num_Channels_Sys_Var
+   + channel_Bandwidth_Var = 0
+ qc0: C_0_0_O_0 + tmp_maxP_C_value_var + [ - L_2_0_O_0 * C_0_0_O_0 ] = 0
+ num_Out_Sys_Var_constraint: num_Out_Sys_Var + [
+   - num_PE_Sys_Var * num_Out_PE_Var ] = 0
+ Out_Cost_Sys_Var_constraint: - 16 num_Out_Sys_Var + [
+   channel_Bandwidth_Var * Out_Cost_Sys_Var ] = 0
+Bounds
+ L_2_0_O_0 free
+ C_0_0_O_0 free
+ -infinity <= num_PE_Sys_Var <= 5.1380224e+07
+ num_Channels_Sys_Var >= 1
+ channel_Bandwidth_Var free
+ tmp_maxP_C_value_var free
+ num_Out_PE_Var >= 1
+ num_Out_Sys_Var free
+ -infinity <= Out_Cost_Sys_Var <= 2.639927418290176e+15
+Generals
+ L_2_0_O_0 C_0_0_O_0 num_PE_Sys_Var num_Channels_Sys_Var
+ channel_Bandwidth_Var tmp_maxP_C_value_var num_Out_PE_Var
+End

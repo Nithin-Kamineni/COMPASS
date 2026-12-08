@@ -53,11 +53,11 @@ Then they really built it: 20 nm DRAM, an HBM2-compatible stack, packaged next t
         v
  PIM-HBM die: in AB-PIM mode, each RD/WR command = "run next instruction in CRF"
         |
-        +--> PIM unit 0 (banks 0,1)   --+
-        +--> PIM unit 1 (banks 2,3)     +-- all 8 units of a pseudo-channel act in lock-step,
-        +--> ...                        |   each reading 256 bits from its own bank
-        +--> PIM unit 7 (banks 14,15) --+
+        +--> PIM unit 0 (Bank 0 / Bank 1)   --+
+        +--> ...                              +-- all 8 units of a pseudo-channel act in lock-step,
+        +--> PIM unit 7 (Bank 12 / Bank 13) --+   each reading 256 bits from one of its two banks
 ```
+(Bank labels as drawn in Fig 8(d). The paper only says each unit serves one EVEN and one ODD bank; it never lists the full bank-to-unit pairing.)
 
 **Key ideas by section:**
 - **§I–II, Fig 2 (pp. 43–45):** Why DNN layers like LSTM/GRU (matrix × vector), batch normalization and embedding lookups are memory-bound (level-1/level-2 BLAS) while convolutions are compute-bound (level-3 BLAS). How HBM2 is built: 4 DRAM dies on a buffer die, linked by TSVs; each die has 4 pseudo-channels × 4 bank groups × 4 banks. An HBM2 access moves 256 bits.
@@ -85,7 +85,77 @@ Then they really built it: 20 nm DRAM, an HBM2-compatible stack, packaged next t
 - **FP16 only**, tiny 32-entry instruction buffer, and a fence every 8 commands with today's processors.
 - **No ECC** yet (discussed as future work for an HBM3 generation). Data must bypass or be flushed from caches. GEMV needs the weight matrix rearranged in memory (PIM BLAS does this automatically).
 - **Weak/odd baselines:** the 11.2× GEMV partly reflects a poorly optimized vendor GEMV on the host. PROC-HBM×4 is estimated, not measured. Recommendation models weren't tested (they need far more capacity than HBM offers).
-- **Number mismatches to watch:** (1) Fig 10's tallest labeled GEMV bar is **8.9×** (labels 7.4, 8.9, 8.1, 8.7 for GEMV1–4), but the text and abstract say "up to 11.2×". The paper doesn't explain the gap. (2) The text says the GNMT encoder gains **6.2×**; the Fig 10 "Enc." bar is labeled **5.4×**. (3) The bandwidth gain is stated as up to **16×** (§III-A), **8×** in AB mode (§III-B), and **4×** (§VII-C, Table V: 1.229 TB/s vs. 307 GB/s). They describe different things (theoretical peak per bank count vs. bank-group timing vs. the built device), so say which one you mean. (4) The abstract's "3.5× for applications" is DS2; RNN-T's 5.3× in Fig 10 isn't discussed in the text.
+- **Number mismatches to watch:** (1) Fig 10's tallest labeled GEMV bar is **8.9×** (labels 7.4, 8.9, 8.1, 8.7 for GEMV1–4), but the text and abstract say "up to 11.2×". The paper doesn't explain the gap. (2) The text says the GNMT encoder gains **6.2×**; the Fig 10 "Enc." bar is labeled **5.4×**. (3) The bandwidth gain is stated as up to **16×** (§III-A), **8×** in AB mode (§III-B), and **4×** (§VII-C, Table V: 1.229 TB/s vs. 307 GB/s). They describe different things (theoretical peak per bank count vs. bank-group timing vs. the built device), so say which one you mean. (4) The abstract's "3.5× for applications" is DS2; RNN-T's 5.3× in Fig 10 isn't discussed in the text. (5) The GEMV microkernel is written two ways. §V-A text and Fig 7 say `MAC GRF_A, EVENBANK, GRF_A` (result in GRF_A). Fig 5(d) says `MAC(AAM) GRF_B, BANK, GRF_A` (result in GRF_B), and Table II says MAC results go to GRF_B only. Fig 5 and Table II agree with each other.
+
+## Facts the baselines need
+
+These facts are for the **HEUR** baseline (OptiPIM's "weight-parallel heuristic", COMPASS bib key `heur`). Section and figure numbers are this paper's unless marked "OptiPIM".
+
+### A. What this paper says about mapping GEMV
+The paper gives **no tiling algorithm and no weight-layout rule**. It only says:
+- "PIM BLAS APIs automatically rearrange data layout when the host processor brings weight matrix values to memory" (§VIII, Memory Interleaving and Data Layout).
+- The PIM preprocessor "maps associated operand data to memory space in a PIM-friendly way and generates PIM microkernel code" (§V-A).
+
+What it does give, step by step:
+1. **Mode.** The host enters AB mode, then AB-PIM mode (`PIM_OP_MODE` = 1). From then on every column command goes to the same row and column of all banks, in lock-step (§III-B, Fig 3).
+2. **Input vector into registers.** A WR command "pushes 256 bits to the write drivers or PIM registers of all the banks" (§III-A). So one WR broadcasts 16 FP16 values to every unit. §VII-D confirms that GEMV first writes "the vector to GRF registers ... with a DRAM column WR command" and then runs the MACs with RD commands.
+3. **Weights stay in the banks.** Each RD command reads 256 bits = 16 FP16 weights from the open row of the unit's bank (§III-A, §IV-B). The bank address is not in the instruction. It is the open row plus the column of the RD command (§IV-B).
+4. **Microkernel.** `MAC(AAM) GRF_B, BANK, GRF_A` then `JUMP -1, 7`, so 8 MACs per loop; `EXIT` ends it (Fig 5(d), Fig 7). Each MAC does, on 16 lanes, `GRF_B[j] += BANK[row, col] × GRF_A[i]`.
+5. **Register indices from the address (AAM).** As drawn in Fig 5(d): GRF_A index = the 3 lowest column-address bits. GRF_B index = the next 3 bits (lowest row-address bit + column bits 4–3). Fig 5(a) example: columns 0x4–0x7 use GRF_A[4..7] and add into GRF_B[0]; columns 0x8–0xB use GRF_A[0..3] and add into GRF_B[1].
+6. **Register capacity.** GRF_A and GRF_B have 8 × 256-bit registers each (§IV-A). So one load of GRF_A holds 8 × 16 = 128 input values, and GRF_B holds 8 × 16 = 128 partial-sum lanes (derived from the register sizes).
+7. **Ordering.** AAM tolerates reordering of only 8 commands (one per GRF register). The host must issue a barrier every 8 DRAM commands (§IV-C, §VII-B).
+8. **Host threads.** One thread group of 16 threads per pseudo-channel. Each thread issues 16 B; the group issues 8 RD commands × 32 B = 256 B to a contiguous region, then a barrier (§V-B, Fig 8(c)). 64 groups drive 64 pseudo-channels (4 stacks × 16) = 1,024 threads (Fig 8(d)).
+9. **Scope.** PIM is used for GEMV, ADD, MUL, ReLU, LSTM and BN (six TF custom ops, §V-A). Convolutions run on the host (compute-bound, §VII-B). At batch 4, plain HBM is faster than PIM-HBM (§VII-B).
+
+### B. How OptiPIM turned this into "Heur" (from `OptiPIM/paper_text.txt`)
+- **Rule (OptiPIM §6.4.1):** "divides the weight matrix into multiple tiles, where the tile size is set to match the number of SIMD lanes." It "distributes these weight matrix tiles in the order of bank, column, and row to fully exploit the parallelism of all-bank execution."
+- **Convolution extension (OptiPIM §6.4.1):** "we distribute the convolution filters in a similar way across different banks and load the corresponding input in the SIMD computation." OptiPIM §3.3 says this is "similar to Mapping 1 in Figure 2(c)" (weight-stationary, filters spread over SIMD lanes).
+- **Known weaknesses (OptiPIM §3.3):** it may not use all SIMD lanes when the matrix/filter is small or not perfectly factorizable. It ignores the parallelism-versus-replication trade-off.
+- **Worked example (OptiPIM §7.4, Fig 12(c), ResNet-50 Conv12, K=128, P=Q=28, C=128, R=S=3, stride 2):** Level 2 (PIM units) K=32. Level 1 (columns) K=4, P=28, Q=4. Level 0 (time) Q=7, C=128, R=3, S=3. Costs: input loading 3,784,704; computation 49,536; output reduction 14.
+- **Mismatch inside OptiPIM:** §7.4 text says Heur spreads filters over banks and columns "in the order of N, K, R, and S, without interleaving". Fig 12(c) instead puts K, P and Q at the spatial levels and R, S in time. Re-implement from §6.4.1 and check against Fig 12(c).
+- **OptiPIM's hardware is not this paper's hardware.** OptiPIM uses HBM2E: 32 banks/channel, 16 channels/stack, 1 kB rows, 256-bit DQ, 2 banks per NBU, 500 GB/s to host, FP16 (OptiPIM §6.2, Table 2).
+- COMPASS `main.tex` (Baseline Mappings, "Weight-Parallel Heuristic") follows OptiPIM §6.4.1 wording. Only its convolution sentence changes "across different banks" to "across subarrays".
+
+### C. Hardware parameters given in this paper
+| Item | Value | Where |
+|---|---|---|
+| Die organization | 4 pseudo-channels × 4 bank groups × 4 banks = 16 banks per pCH | §II-B |
+| pCHs per device | 16 (a rank of 4 dies shares the 16 pCHs) | §II-B, Table V |
+| Stack | 4 PIM dies (4 Gb) + 4 HBM dies (8 Gb) + buffer die = 6 GB | §VI |
+| PIM units | 1 per 2 banks (EVEN/ODD); 8 per pCH; 32 per PIM die | §IV-A, §VI, Table V |
+| PIM units per device | 128 (8 × 16 pCHs; derived) | Table V |
+| Access size | 256 bits (32 B) per column command per bank; 4,096 bits per all-bank command (16 banks) | §II-B, §III-A |
+| SIMD | 16 lanes, FP16; 16 multipliers + 16 adders, each 5 stages | §IV-A, Table IV |
+| Pipeline | 5 stages: fetch/decode, bank read, MULT, ADD, write-back | §IV-B |
+| CRF | 32 × 32-bit instructions | §IV-A, Table IV |
+| GRF | 16 × 256-bit (8 GRF_A for EVEN bank, 8 GRF_B for ODD bank) | §IV-A, Table IV |
+| SRF | 16 × 16-bit (8 SRF_M, 8 SRF_A), each value broadcast to 16 lanes | §IV-A, Table IV |
+| PIM clock | 250–300 MHz (4× slower than the bus) | §VI, Table IV |
+| Bus clock | 1.0–1.2 GHz | §VI, Table V |
+| Unit throughput | 9.6 GFLOPS at 300 MHz | Table IV |
+| Device throughput | ≈1.23 TFLOPS (128 × 9.6; derived, not stated here) | — |
+| Column timing | tCCD_S = 2 tCK, tCCD_L = 4 tCK; AB mode runs at tCCD_L, so effectively 8 of 16 banks per pCH | §III-B |
+| Other timing | "Same as HBM2" (no numbers) | Table V |
+| On-chip bandwidth | 1–1.229 TB/s per device = 1.2 Gbps × 64 bits per bank × 8 banks/pCH × 16 pCHs | §VI, Table V |
+| Off-chip bandwidth | 256–307.2 GB/s per device = 2.4 Gbps × 64 bits × 1 bank/pCH × 16 pCHs | §VI, Table V |
+| §III-B example | at 1.0 GHz: 128 GB/s per pCH for PIM (2 TB/s for 16 pCHs) vs 16 GB/s per pCH to the host | §III-B |
+| System | 4 stacks; 1.229 TB/s off-chip, 4.915 TB/s on-chip; host has 60 compute units at 1.725 GHz | §VI |
+| Area | PIM unit 0.712 mm², ≈200,000 gates; DRAM die 84.4 mm²; package 10.75 × 9.75 mm | §VI, Tables IV–V |
+| MAC energy/area | relative only (INT16 = 1): FP16 area 1.32, energy/op 1.21 | Table I |
+| Power | PIM-HBM draws 5.4% more power than HBM at 4× on-chip bandwidth | §VII-C, Fig 11 |
+| Energy | energy per bit transferred 3.5× lower; system energy efficiency 3.2× (DS2) | Abstract, §VII-C |
+| Config addresses | enter AB: ACT/PRE row 0x27ff of banks 0, 1, 8, 9; exit AB: row 0x2fff of banks 0, 1 | Fig 3 |
+
+### D. Not stated in the paper
+- The GEMV weight layout: which matrix rows/columns go to which bank, DRAM row and column. Only "PIM BLAS rearranges it".
+- How a matrix larger than one GRF_A load (128 inputs) or one DRAM row is tiled, and in what loop order.
+- How the 16 lane partial sums in GRF_B become output values (reduced in PIM or on the host), and how results are read back.
+- Any GEMM or convolution mapping on PIM (OptiPIM §3.3: "HBM-PIM does not illustrate how to map a convolution").
+- DRAM row size, columns per row, rows per bank, subarrays per bank.
+- Absolute HBM2 timing (tRCD, tRP, tRAS, tCL, tWR ...); only tCCD_S/tCCD_L are given.
+- Absolute energy numbers (pJ per ACT, per column access, per FP16 MAC, per bit of I/O).
+- PIM instruction latency in cycles, and the time cost of mode switches and barriers.
+- The pairing of all 16 banks to the 8 units (Fig 8(d) shows only Bank 0/1 and Bank 12/13).
 
 ## Figure / table guide
 Figure images: `Figures/Figure_NN.png`. Tables: text copy only (columns scrambled; values above).

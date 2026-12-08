@@ -21,9 +21,6 @@ Usage:
     --generations N       GA generations per run (default: 50)
     --restarts N          Independent GA restarts per alpha value (default: 3)
     --seed N              Base random seed (default: 0)
-    --mapping-framework   Cost driving GA selection: ALL (COMPASS, default), HEUR, ASIC, or PIMDL
-                           (see milp_analytical.py::pum_milp_objective). Reported latency/energy
-                           are always recomputed via COMPASS's true analytical model regardless.
     --out-dir PATH        Output directory (default: results_images/aggregate/<model>/)
     --skip-existing       Reuse a layer's per-layer CSV instead of re-running the GA for it
 """
@@ -110,13 +107,12 @@ def run_aggregate(
     alphas: List[float],
     cfg: GAConfig,
     restarts: int,
-    mapping_framework: str,
     out_dir: str,
     skip_existing: bool,
 ) -> List[Tuple[float, float, float]]:
     """
-    Core aggregate-sweep logic, reusable by other orchestrators (e.g.
-    aggregate_other_frameworks.py) without going through argparse/CLI.
+    Core aggregate-sweep logic, reusable by other orchestrators without going through
+    argparse/CLI.
 
     Returns the aggregate (alpha, total_latency, total_energy) list (may be
     empty if no alpha had feasible results across every layer). Also writes
@@ -143,7 +139,6 @@ def run_aggregate(
     progress_path = os.path.join(out_dir, "progress.txt")
 
     print(f"Model           : {model}  ({banks})")
-    print(f"Mapping fw      : {mapping_framework}")
     print(f"Layers found    : {len(mlir_files)}")
     print(f"Alpha sweep     : {[f'{a:.3f}' for a in alphas]}")
     print(f"GA settings     : pop={cfg.population}, gen={cfg.generations}, restarts={restarts}")
@@ -175,7 +170,7 @@ def run_aggregate(
                 print(f"  WARNING: architecture fields not populated for {layer_name}, skipping layer", flush=True)
                 continue
 
-            results = run_pareto_sweep(spec, cfg, alphas, restarts, arch, mapping_framework=mapping_framework)
+            results = run_pareto_sweep(spec, cfg, alphas, restarts, arch)
             write_layer_csv(csv_path, results)
 
         per_layer_results[layer_name] = {alpha: (latency, energy) for alpha, latency, energy in results}
@@ -255,11 +250,6 @@ def main() -> None:
     parser.add_argument("--generations", type=int, default=50, help="GA generations per run (default: 50)")
     parser.add_argument("--restarts", type=int, default=3, help="GA restarts per alpha value (default: 3)")
     parser.add_argument("--seed", type=int, default=0, help="Base random seed (default: 0)")
-    parser.add_argument(
-        "--mapping-framework", default="ALL", choices=["ALL", "HEUR", "ASIC", "PIMDL"],
-        help="Cost driving GA selection (default: ALL = COMPASS). Reported latency/energy "
-             "are always COMPASS's true analytical model regardless of this choice.",
-    )
     parser.add_argument("--out-dir", default=None, help="Output directory (default: results_images/aggregate/<model>/)")
     parser.add_argument(
         "--skip-existing", action="store_true",
@@ -295,7 +285,6 @@ def main() -> None:
         alphas=alphas,
         cfg=cfg,
         restarts=args.restarts,
-        mapping_framework=args.mapping_framework,
         out_dir=out_dir,
         skip_existing=args.skip_existing,
     )

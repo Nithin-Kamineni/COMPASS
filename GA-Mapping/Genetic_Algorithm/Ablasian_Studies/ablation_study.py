@@ -13,8 +13,7 @@ where:
   latency = mul_operations * mul_lat + red_operations * add_lat        (compute cycles)
              + (input_loadings + output_transmissions) * data_width
                / ((num_banks / 64) * 256)                              (I/O cycles)
-             ("ALL"/COMPASS formula; HEUR/ASIC/PIM-DL each use a different
-             latency formula — see compute_latency()'s framework branches)
+             ("ALL"/COMPASS formula)
 
 Both objectives are normalised by their individual optima before combining so that
 alpha is a true tradeoff parameter across different scales.
@@ -38,6 +37,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from dataclasses import replace
 import csv
 import os
 import random
@@ -92,8 +92,8 @@ def compute_energy_breakdown(
     snap: MilpAnalyticalSnapshot,
     spec: ProblemSpec,
     *,
-    in_loading_weight: float = 1.0,
-    out_trans_weight: float = 1.0,
+    in_loading_weight: float = 3.98,
+    out_trans_weight: float = 3.98,
 ) -> dict:
     """
     Energy using the 'ALL' mapping-framework formula, broken into its four terms.
@@ -121,18 +121,13 @@ def compute_energy_breakdown(
 def compute_energy(
     snap: MilpAnalyticalSnapshot,
     spec: ProblemSpec,
-    framework: str = "ALL",
     *,
-    in_loading_weight: float = 1.0,
-    out_trans_weight: float = 1.0,
+    in_loading_weight: float = 3.98,
+    out_trans_weight: float = 3.98,
 ) -> float:
     """
-    Energy, framework-dependent (trial-and-error knobs — edit freely):
-
-    "ALL" (COMPASS): input_loadings_energy + output_transmissions_energy + cost_mul + cost_add
-    "ASIC":          input_loadings_energy/1e2 + output_transmissions_energy + num_banks_used*1e-3
-    "HEUR":          cost_mul*1e2 + cost_add/1e3
-    "PIMDL":         input_loadings_energy*1e2 + output_transmissions_energy*1e3
+    Energy ("ALL" = our formula): input_loadings_energy + output_transmissions_energy
+    + cost_mul + cost_add. The re-weighted baseline variants were deleted in P6a-5.
     """
     dw = int(spec.data_width)
     num_banks_used = snap.num_banks
@@ -140,19 +135,12 @@ def compute_energy(
     output_transmissions_energy = snap.output_transmissions * out_trans_weight * dw
     cost_mul = snap.mul_operations * num_banks_used * spec.mul_energy
     cost_add = snap.red_operations * num_banks_used * spec.add_energy
-
-    if framework == "ASIC":
-        return input_loadings_energy / 1e2 + output_transmissions_energy + num_banks_used * 1e-3
-    if framework == "HEUR":
-        return cost_mul * 1e2 + cost_add / 1e3
-    if framework == "PIMDL":
-        return input_loadings_energy * 1e2 + output_transmissions_energy * 1e3
-    return input_loadings_energy + output_transmissions_energy + cost_mul + cost_add  # "ALL" (COMPASS)
+    return input_loadings_energy + output_transmissions_energy + cost_mul + cost_add
 
 
-def compute_latency(snap: MilpAnalyticalSnapshot, spec: ProblemSpec, framework: str = "ALL") -> float:
+def compute_latency(snap: MilpAnalyticalSnapshot, spec: ProblemSpec) -> float:
     """
-    Latency in cycles, framework-dependent (trial-and-error knobs — edit freely):
+    Latency in cycles (our formula; the re-weighted variants were deleted in P6a-5):
 
     Compute: mul_operations * mul_lat  +  red_operations * add_lat
     I/O:     (input_loadings + output_transmissions) * data_width
@@ -161,17 +149,11 @@ def compute_latency(snap: MilpAnalyticalSnapshot, spec: ProblemSpec, framework: 
     num_banks here is the hardware bank count (spec.num_banks); all PEs
     operate in parallel so total bandwidth = (num_banks/64) * bandwidth_per_pe.
 
-    "ALL" (COMPASS): compute + I/O, bandwidth_per_pe=256.
-    "ASIC":          I/O cycles only.
-    "HEUR":          compute cycles only.
-    "PIMDL":         compute + I/O, bandwidth_per_pe=512 (doubled).
     """
     dw = int(spec.data_width)
     num_pes = spec.num_banks / 64.0
 
     bandwidth_per_pe = 256.0
-    if framework == "PIMDL":
-        bandwidth_per_pe = 512.0
     total_bandwidth = num_pes * bandwidth_per_pe  # bits / cycle
 
     io_cycles = (snap.input_loadings + snap.output_transmissions) * dw / total_bandwidth
@@ -179,13 +161,7 @@ def compute_latency(snap: MilpAnalyticalSnapshot, spec: ProblemSpec, framework: 
         snap.mul_operations * spec.mul_lat + snap.red_operations * spec.add_lat
     )
 
-    if framework == "ASIC":
-        return io_cycles*2 + compute_cycles/2
-    if framework == "HEUR":
-        return compute_cycles*1.5+io_cycles/2
-    if framework == "PIMDL":
-        return compute_cycles/3 + io_cycles
-    return compute_cycles + io_cycles  # "ALL" (COMPASS) and "PIMDL"
+    return compute_cycles + io_cycles
 
 
 # ---------------------------------------------------------------------------
@@ -200,9 +176,8 @@ def evaluate_genome_ablation(
     energy_ref: float = 1.0,
     latency_ref: float = 1.0,
     *,
-    in_loading_weight: float = 1.0,
-    out_trans_weight: float = 1.0,
-    mapping_framework: str = "ALL",
+    in_loading_weight: float = 3.98,
+    out_trans_weight: float = 3.98,
 ) -> Tuple[float, Optional[float], Optional[float], Optional[float], Optional[float]]:
     """
     Evaluate one genome with the alpha-weighted objective.
@@ -211,57 +186,18 @@ def evaluate_genome_ablation(
     (PENALTY_FIT, None, None, None, None) if infeasible.
 
     Fitness = alpha * (rank_latency / latency_ref) + (1 - alpha) * (rank_energy / energy_ref),
-    where rank_energy/rank_latency are computed via compute_energy()/
-    compute_latency() with framework=mapping_framework — each framework
-    (HEUR/ASIC/PIMDL) has its own simple if-branch formula for both, used
-    only to drive GA selection.
-
-    The returned `energy`/`latency` are always computed with framework="ALL"
-    (COMPASS's true analytical model), regardless of mapping_framework — so
-    every framework's winning mapping is reported/plotted on the same
-    analytical model it was found under a different one.
+    where rank_energy/rank_latency are the cost model's energy and latency (the re-weighted
+    baseline rankings were deleted in P6a-5).
     """
-    triples, comb_prqs = decode_genome(spec, genome)
+    # rev1: energy and latency come from cost_model (the GA's model), E_data = 3.98 pJ/bit.
+    from Genetic_Algorithm.ga_optimizer import evaluate_full
 
-    if spec.kernel == "conv2d":
-        assert comb_prqs is not None
-        trace = build_conv2d_trace(
-            spec.problem, spec.dilation, spec.stride, triples, comb_prqs
-        )
-    else:
-        trace = build_gemm_trace(spec.problem, triples)
-
-    _k, _loops, ptags, dims, coeff_map = parse_trace_to_layout_inputs(trace)
-    m = get_spatial_hierarchy(ptags, dims)
-
-    if not m.legal:
+    ev = evaluate_full(spec, genome)
+    if not ev.feasible:
         return PENALTY_FIT, None, None, None, None
-
-    # Hardware constraint: spatial column usage cannot exceed the crossbar's
-    # physical column count. Without this check the GA can "cheat" by collapsing
-    # all L2 tiling factors to 1 (num_banks_used = 1), which trivially minimizes
-    # cost_mul/cost_add in compute_energy() but is not a realizable mapping.
-    if m.spatial_cols > arch.num_col:
-        return PENALTY_FIT, None, None, None, None
-
-    if spec.kernel == "conv2d":
-        snap = compute_conv2d_analytical(triples, arch, coeff_map)
-    else:
-        snap = compute_gemm_analytical(triples, arch)
-
-    total_num_in_col = snap.tmpnum_in_col + snap.tmpnum_fil_col + snap.tmpnum_out_col
-    if total_num_in_col * arch.data_width > snap.crossbar_rows_total:
-        return PENALTY_FIT, None, None, None, None
-
-    energy = compute_energy(snap, spec, framework="ALL",
-                            in_loading_weight=in_loading_weight,
-                            out_trans_weight=out_trans_weight)
-    latency = compute_latency(snap, spec, framework="ALL")
-
-    rank_energy = compute_energy(snap, spec, framework=mapping_framework,
-                                 in_loading_weight=in_loading_weight,
-                                 out_trans_weight=out_trans_weight)
-    rank_latency = compute_latency(snap, spec, framework=mapping_framework)
+    energy = ev.breakdown.total
+    latency = ev.breakdown.latency
+    rank_energy, rank_latency = energy, latency
 
     fitness = alpha * (rank_latency / latency_ref) + (1.0 - alpha) * (rank_energy / energy_ref)
     return fitness, latency, energy, rank_energy, rank_latency
@@ -278,13 +214,12 @@ def run_ga_ablation(
     arch: ArchAnalytical,
     energy_ref: float = 1.0,
     latency_ref: float = 1.0,
-    mapping_framework: str = "ALL",
 ) -> Tuple[Optional[float], Optional[float], Optional[float], Optional[float]]:
     """Run one GA with the alpha-weighted objective. Returns (latency, energy, rank_energy, rank_latency) of best."""
     rng = random.Random(cfg.seed)
     pop = [random_genome(spec, rng) for _ in range(cfg.population)]
     fit = [
-        evaluate_genome_ablation(spec, g, alpha, arch, energy_ref, latency_ref, mapping_framework=mapping_framework)[0]
+        evaluate_genome_ablation(spec, g, alpha, arch, energy_ref, latency_ref)[0]
         for g in pop
     ]
 
@@ -315,13 +250,13 @@ def run_ga_ablation(
 
         pop = new_pop[: cfg.population]
         fit = [
-            evaluate_genome_ablation(spec, g, alpha, arch, energy_ref, latency_ref, mapping_framework=mapping_framework)[0]
+            evaluate_genome_ablation(spec, g, alpha, arch, energy_ref, latency_ref)[0]
             for g in pop
         ]
 
     best_i = min(range(len(pop)), key=lambda i: fit[i])
     _, latency, energy, rank_energy, rank_latency = evaluate_genome_ablation(
-        spec, pop[best_i], alpha, arch, energy_ref, latency_ref, mapping_framework=mapping_framework
+        spec, pop[best_i], alpha, arch, energy_ref, latency_ref
     )
     return latency, energy, rank_energy, rank_latency
 
@@ -334,7 +269,6 @@ def _run_best_of_restarts(
     restarts: int,
     energy_ref: float = 1.0,
     latency_ref: float = 1.0,
-    mapping_framework: str = "ALL",
 ) -> Tuple[Optional[float], Optional[float], Optional[float], Optional[float]]:
     """Run GA multiple times and return (latency, energy, rank_energy, rank_latency) of the best restart."""
     best_fitness = float("inf")
@@ -356,7 +290,7 @@ def _run_best_of_restarts(
             seed=cfg.seed + r,
         )
         latency, energy, rank_energy, rank_latency = run_ga_ablation(
-            spec, cfg_r, alpha, arch, energy_ref, latency_ref, mapping_framework=mapping_framework
+            spec, cfg_r, alpha, arch, energy_ref, latency_ref
         )
         if rank_latency is not None and rank_energy is not None:
             fitness = alpha * (rank_latency / latency_ref) + (1.0 - alpha) * (rank_energy / energy_ref)
@@ -380,33 +314,24 @@ def run_pareto_sweep(
     alphas: List[float],
     restarts: int,
     arch: ArchAnalytical,
-    mapping_framework: str = "ALL",
 ) -> List[Tuple[float, float, float]]:
     """
     Two-phase Pareto sweep.
 
     Phase 1: Run alpha=0 (pure energy) and alpha=1 (pure latency) to establish
              normalisation references so that alpha is a true tradeoff weight.
-             Both references are taken in the *ranking* metric (rank_energy/
-             rank_latency: compute_energy()/compute_latency() with
-             framework=mapping_framework) so they're on the same scale as
-             what alpha actually blends against during search — not
-             COMPASS's true energy/latency, which would be a unit mismatch
-             for non-"ALL" frameworks.
     Phase 2: Sweep all alpha values using the normalised objectives.
 
     Returns a list of (alpha, latency, energy) tuples, where `latency` and
-    `energy` are always COMPASS's true compute_latency()/compute_energy()
-    (framework="ALL") regardless of mapping_framework — every framework's
-    winning mapping is reported on the same analytical model.
+    `energy` come from the cost model.
     """
     print("Phase 1: Computing normalisation references ...")
 
     print("  alpha=0.0  (pure energy optimisation) ...")
-    _, _, energy_ref, _ = _run_best_of_restarts(spec, cfg, 0.0, arch, restarts, mapping_framework=mapping_framework)
+    _, _, energy_ref, _ = _run_best_of_restarts(spec, cfg, 0.0, arch, restarts)
 
     print("  alpha=1.0  (pure latency optimisation) ...")
-    _, _, _, latency_ref = _run_best_of_restarts(spec, cfg, 1.0, arch, restarts, mapping_framework=mapping_framework)
+    _, _, _, latency_ref = _run_best_of_restarts(spec, cfg, 1.0, arch, restarts)
 
     if energy_ref is None or energy_ref <= 0.0:
         print("  Warning: no feasible solution for alpha=0; using energy_ref=1.0")
@@ -423,7 +348,7 @@ def run_pareto_sweep(
     results: List[Tuple[float, float, float]] = []
     for alpha in alphas:
         latency, energy, _rank_energy, _rank_latency = _run_best_of_restarts(
-            spec, cfg, alpha, arch, restarts, energy_ref, latency_ref, mapping_framework=mapping_framework
+            spec, cfg, alpha, arch, restarts, energy_ref, latency_ref
         )
         if latency is not None and energy is not None:
             results.append((alpha, latency, energy))
@@ -439,53 +364,6 @@ def run_pareto_sweep(
 # ---------------------------------------------------------------------------
 # RANDOM baseline: legality-only search, no energy/latency objective at all.
 # ---------------------------------------------------------------------------
-
-def run_random_points(
-    spec: ProblemSpec,
-    cfg: GAConfig,
-    arch: ArchAnalytical,
-    restarts: int,
-    generations: int,
-) -> List[Tuple[float, float]]:
-    """
-    Run `restarts` independent GA searches with only `generations` generations
-    and a legality-only fitness (FitnessWeights() default has w_milp_pum=0.0,
-    so every legal genome ties at fitness 0 — there's no real selection
-    pressure, just "find some legal genome by chance"). Each restart's winning
-    genome is recomputed through COMPASS's true compute_energy() and the
-    PIM-DL latency variant (compute_latency(..., framework="PIMDL") —
-    doubled-bandwidth full sum) per the chosen RANDOM baseline convention.
-
-    Returns one (latency, energy) point per restart that found a legal genome.
-    """
-    points: List[Tuple[float, float]] = []
-    for r in range(restarts):
-        cfg_r = GAConfig(
-            population=cfg.population,
-            generations=generations,
-            crossover_rate=cfg.crossover_rate,
-            mutation_rate=cfg.mutation_rate,
-            mutation_rate_start=cfg.mutation_rate_start,
-            tournament_k=cfg.tournament_k,
-            elite=cfg.elite,
-            immigration_rate=cfg.immigration_rate,
-            seed=cfg.seed + r,
-        )
-        genome, fit, trace, _m = run_ga(spec, cfg_r, FitnessWeights())
-        if fit >= PENALTY_FIT:
-            continue
-
-        triples, _combs = decode_genome(spec, genome)
-        if spec.kernel == "conv2d":
-            _k, _loops, _ptags, _dims, coeff_map = parse_trace_to_layout_inputs(trace)
-            snap = compute_conv2d_analytical(triples, arch, coeff_map)
-        else:
-            snap = compute_gemm_analytical(triples, arch)
-
-        points.append((compute_latency(snap, spec, framework="PIMDL"), compute_energy(snap, spec)))
-
-    return points
-
 
 # ---------------------------------------------------------------------------
 # Normalise and plot

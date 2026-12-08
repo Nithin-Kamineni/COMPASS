@@ -22,6 +22,11 @@ class ParsedLayerProblem:
     num_banks: int
     dilation: Tuple[int, int]
     stride: Tuple[int, int]
+    # Depthwise conv: problem is [N, K=channels, P, Q, C=1, R, S]; inputs depend on K.
+    depthwise: bool = False
+    # Both GEMM operands are activations (attention Q.K^T, A.V; D12): the "filter"
+    # operand is not a resident weight and is charged as an input every inference.
+    operands_are_activations: bool = False
 
 
 _TENSOR_4D = re.compile(
@@ -84,19 +89,22 @@ def parse_mlir_layer_file(path: str) -> ParsedLayerProblem:
         text = f.read()
 
     conv_lines = _extract_single_line_for_op(text, "linalg.conv_2d_nchw_fchw")
+    dw_lines = _extract_single_line_for_op(text, "linalg.depthwise_conv_2d_nchw_chw")
     matmul_lines = _extract_single_line_for_op(text, "linalg.matmul")
     batch_matmul_lines = _extract_single_line_for_op(text, "linalg.batch_matmul")
 
-    n_ops = len(conv_lines) + len(matmul_lines) + len(batch_matmul_lines)
+    n_ops = len(conv_lines) + len(dw_lines) + len(matmul_lines) + len(batch_matmul_lines)
     if n_ops != 1:
         raise ValueError(
-            "Expected exactly one of linalg.conv_2d_nchw_fchw, linalg.matmul, or "
-            f"linalg.batch_matmul in {path!r}; found conv={len(conv_lines)}, "
-            f"matmul={len(matmul_lines)}, batch_matmul={len(batch_matmul_lines)}"
+            "Expected exactly one of linalg.conv_2d_nchw_fchw, linalg.depthwise_conv_2d_nchw_chw, "
+            f"linalg.matmul, or linalg.batch_matmul in {path!r}; found conv={len(conv_lines)}, "
+            f"depthwise={len(dw_lines)}, matmul={len(matmul_lines)}, batch_matmul={len(batch_matmul_lines)}"
         )
 
     if conv_lines:
         return _parse_conv_line(conv_lines[0])
+    if dw_lines:
+        return _parse_depthwise_line(dw_lines[0])
     if matmul_lines:
         return _parse_matmul_line(matmul_lines[0])
     return _parse_batch_matmul_line(batch_matmul_lines[0])
@@ -144,6 +152,44 @@ def _parse_conv_line(line: str) -> ParsedLayerProblem:
         num_banks=num_banks,
         dilation=dilation,
         stride=stride,
+    )
+
+
+def _parse_depthwise_line(line: str) -> ParsedLayerProblem:
+    """``linalg.depthwise_conv_2d_nchw_chw``: input NxCxHxW, filter CxRxS, output NxCxPxQ.
+
+    Modelled as a convolution with K = C channels and one input channel per group
+    (problem [N, C, P, Q, 1, R, S], ``depthwise=True``)."""
+    m_attr = re.search(r"linalg\.depthwise_conv_2d_nchw_chw\s*\{([^}]*)\}", line)
+    if not m_attr:
+        raise ValueError("Malformed linalg.depthwise_conv_2d_nchw_chw (no attribute region)")
+    attr_block = m_attr.group(1)
+    num_banks = _parse_num_banks(attr_block)
+    stride = _parse_dense_pair(attr_block, "strides")
+    dilation = _parse_dense_pair(attr_block, "dilations")
+    m_ins = re.search(
+        r"ins\s*\([^:]*:\s*([^,]+),\s*([^)]+)\)\s*outs\s*\([^:]*:\s*([^)]+)\)",
+        line,
+    )
+    if not m_ins:
+        raise ValueError("Could not parse depthwise conv ins/outs tensor types")
+    t0, t1, t2 = m_ins.group(1).strip(), m_ins.group(2).strip(), m_ins.group(3).strip()
+    mm0, mm2 = _TENSOR_4D.search(t0), _TENSOR_4D.search(t2)
+    mm1 = _TENSOR_3D.search(t1)
+    if not (mm0 and mm1 and mm2):
+        raise ValueError("Depthwise conv expects 4D input/output and 3D filter")
+    N, C, _H, _W = (int(x) for x in mm0.groups())
+    Cf, R, S = (int(x) for x in mm1.groups())
+    N2, C2, P, Q = (int(x) for x in mm2.groups())
+    if not (N == N2 and C == Cf == C2):
+        raise ValueError(f"Depthwise shape mismatch: in C={C}, filter C={Cf}, out C={C2}")
+    return ParsedLayerProblem(
+        kernel="conv2d",
+        problem=[N, C, P, Q, 1, R, S],
+        num_banks=num_banks,
+        dilation=dilation,
+        stride=stride,
+        depthwise=True,
     )
 
 
@@ -212,4 +258,29 @@ def _parse_batch_matmul_line(line: str) -> ParsedLayerProblem:
         num_banks=num_banks,
         dilation=(1, 1),
         stride=(1, 1),
+        operands_are_activations=bool(
+            re.search(r"operands_are_activations\s*=\s*true", attr_block)
+        ),
     )
+
+
+_ORDER_PREFIX = re.compile(r"^(\d+)_")
+_ORDER_LAYER = re.compile(r"\.l(\d+)([a-z]?)\.")
+
+
+def layer_sort_key(path: str) -> Tuple[int, str]:
+    """Execution order of a layer file: ``NNN_name.mlir`` or ``*.l<i>[suffix].*.mlir``.
+
+    The optional one-letter suffix places an inserted layer (e.g. U-Net up-convolution
+    ``l9u``, BERT K/V projections ``l0k``, ``l0v``) right after layer ``i``.
+    """
+    import os
+
+    base = os.path.basename(path)
+    m = _ORDER_PREFIX.match(base)
+    if m:
+        return int(m.group(1)), ""
+    m = _ORDER_LAYER.search(base)
+    if m:
+        return int(m.group(1)), m.group(2)
+    raise ValueError(f"cannot infer layer order from file name {base!r}")

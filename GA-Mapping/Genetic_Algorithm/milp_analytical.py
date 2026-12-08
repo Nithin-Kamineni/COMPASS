@@ -30,10 +30,10 @@ class ArchAnalytical:
     sys_bandwidth: int
     data_width: int
     row_act: int
-    mul_lat: int
-    add_lat: int
-    mul_energy: int
-    add_energy: int
+    mul_lat: float
+    add_lat: float
+    mul_energy: float
+    add_energy: float
 
 
 def arch_from_dram_dict(d: Dict[str, Any]) -> ArchAnalytical:
@@ -43,10 +43,10 @@ def arch_from_dram_dict(d: Dict[str, Any]) -> ArchAnalytical:
         sys_bandwidth=int(d.get("SysBandWidth", d.get("PEBandWidth", 256))),
         data_width=int(d.get("dataWidth", 16)),
         row_act=int(d.get("rowAct", 0)),
-        mul_lat=int(d.get("mulLat", 0)),
-        add_lat=int(d.get("addLat", 0)),
-        mul_energy=int(d.get("mulEnergy", 0)),
-        add_energy=int(d.get("addEnergy", 0)),
+        mul_lat=float(d.get("mulLat", 0)),
+        add_lat=float(d.get("addLat", 0)),
+        mul_energy=float(d.get("mulEnergy", 0)),
+        add_energy=float(d.get("addEnergy", 0)),
     )
 
 
@@ -87,126 +87,75 @@ def _channels_for_pe_sys(num_pe_sys: int) -> int:
     return max(1, ceil(num_pe_sys / 16))
 
 
+def snapshot_from_counts(c, arch) -> MilpAnalyticalSnapshot:
+    """Legacy snapshot (print block / JSON fields) from ``cost_model.LayerCounts``.
+    ``arch`` is a ``cost_model.Hardware`` or an ``ArchAnalytical``."""
+    num_row = arch.num_row
+    num_col = arch.num_col
+    dw = arch.data_width
+    nchan = _channels_for_pe_sys(c.n_pe)
+    sysbw = getattr(arch, "sys_bandwidth", None) or getattr(arch, "ch_bw", 256)
+    ch_bw = nchan * sysbw
+    out_tx = float(c.n_pe * c.col_pe * c.out_col)
+    in_ld = float(c.n_pe * c.col_pe * c.in_col)
+    return MilpAnalyticalSnapshot(
+        num_banks=c.n_pe,
+        crossbar_rows_total=num_row,
+        crossbar_cols_total=num_col,
+        crossbar_cols_used=c.col_pe,
+        mul_operations=c.n_mult,
+        red_operations=c.n_red,
+        output_transmissions=out_tx,
+        input_loadings=in_ld,
+        tmpnum_in_col=c.in_col,
+        tmpnum_fil_col=c.fil_col,
+        tmpnum_out_col=c.out_col,
+        num_mul_col=c.n_mult,
+        num_col_pe=c.col_pe,
+        num_red_out_col=(c.n_red // c.out_col) if c.out_col else 0,
+        num_out_pe=c.col_pe * c.out_col,
+        num_in_pe=c.col_pe * c.in_col,
+        num_channels=nchan,
+        channel_bandwidth=int(ch_bw),
+        final_out_cost_var=out_tx * dw / float(ch_bw),
+        final_in_cost_var=in_ld * dw / float(ch_bw),
+    )
+
+
 def compute_conv2d_analytical(
     triples: Sequence[Tuple[int, int, int]],
     arch: ArchAnalytical,
-    CoeffMap: Dict[str, int]
+    combs: Sequence[int],
+    *,
+    problem: Sequence[int],
+    stride: Tuple[int, int],
+    dilation: Tuple[int, int],
+    depthwise: bool = False,
 ) -> MilpAnalyticalSnapshot:
+    """Counts of a conv mapping (rev1: delegates to ``cost_model.layer_counts``, which
+    implements the input-reuse function of Appendix A with stride and dilation).
+    ``combs`` = loop-order genes for (P, Q, R, S)."""
+    from .cost_model import layer_counts
+
     assert len(triples) == 7
-    L = [(t[2], t[1], t[0]) for t in triples]
-    N, K, P, Q, C, R, S = range(7)
-    l0 = [L[i][0] for i in range(7)]
-    l1 = [L[i][1] for i in range(7)]
-    l2 = [L[i][2] for i in range(7)]
-
-    num_mul_col = l0[N] * l0[K] * l0[P] * l0[Q] * l0[C] * l0[R] * l0[S]
-    num_col_pe = l1[N] * l1[K] * l1[P] * l1[Q] * l1[C] * l1[R] * l1[S]
-    num_pe_sys = l2[N] * l2[K] * l2[P] * l2[Q] * l2[C] * l2[R] * l2[S]
-
-    tmpnum_out_col = l0[N] * l0[P] * l0[Q] * l0[K]
-    tmpnum_fil_col = l0[K] * l0[R] * l0[S] * l0[C]
-
-    partial2 = CoeffMap['Coeff_P0'] * (l0[P] - 1) + CoeffMap['Coeff_R0'] * (l0[R] - 1)
-    partial3 = CoeffMap['Coeff_Q0'] * (l0[Q] - 1) + CoeffMap['Coeff_S0'] * (l0[S] - 1)
-    term2 = min(l0[P] * l0[R], partial2 * math.gcd(P, R) + 1)
-    term3 = min(l0[Q] * l0[S], partial3 * math.gcd(Q, S) + 1)
-    tmpnum_in_col = l0[N] * term2 * term3 * l0[C]   # Priority: need to correct
-
-    num_red_out_col = l0[R] * l0[S] * l0[C] - 1
-    red_operations = num_red_out_col * tmpnum_out_col
-
-    num_out_pe = num_col_pe * tmpnum_out_col
-    num_in_pe = num_col_pe * tmpnum_in_col
-    
-    crossbar_cols_used = num_col_pe
-
-    nchan = _channels_for_pe_sys(num_pe_sys)
-    ch_bw = nchan * arch.sys_bandwidth
-
-    output_transmissions = float(num_pe_sys * num_out_pe)
-    final_out_cost_var = output_transmissions * arch.data_width / float(ch_bw)
-
-    input_loadings = float(num_pe_sys * num_in_pe)
-    tmp_in_cost = input_loadings * arch.data_width / float(ch_bw)
-    final_in_cost_var = tmp_in_cost + float(tmpnum_in_col * arch.row_act)
-
-    return MilpAnalyticalSnapshot(
-        num_banks=num_pe_sys,
-        crossbar_rows_total=arch.num_row,
-        crossbar_cols_total=arch.num_col,
-        crossbar_cols_used=crossbar_cols_used,
-        mul_operations=num_mul_col,
-        red_operations=red_operations,
-        output_transmissions=output_transmissions,
-        input_loadings=input_loadings,
-        tmpnum_in_col=tmpnum_in_col,
-        tmpnum_fil_col=tmpnum_fil_col,
-        tmpnum_out_col=tmpnum_out_col,
-        num_mul_col=num_mul_col,
-        num_col_pe=num_col_pe,
-        num_red_out_col=num_red_out_col,
-        num_out_pe=num_out_pe,
-        num_in_pe=num_in_pe,
-        num_channels=nchan,
-        channel_bandwidth=ch_bw,
-        final_out_cost_var=final_out_cost_var,
-        final_in_cost_var=final_in_cost_var,
-    )
+    c = layer_counts("conv2d", problem, triples, combs, stride=stride, dilation=dilation,
+                     data_width=arch.data_width, depthwise=depthwise)
+    return snapshot_from_counts(c, arch)
 
 
 def compute_gemm_analytical(
     triples: Sequence[Tuple[int, int, int]],
     arch: ArchAnalytical,
+    problem: Optional[Sequence[int]] = None,
 ) -> MilpAnalyticalSnapshot:
+    from .cost_model import layer_counts
+
     assert len(triples) == 5
-    L = [(t[2], t[1], t[0]) for t in triples]
-    FN, FK, FP, FQ, FR = range(5)
-    l0 = [L[i][0] for i in range(5)]
-    l1 = [L[i][1] for i in range(5)]
-    l2 = [L[i][2] for i in range(5)]
-
-    num_mul_col = l0[FK] * l0[FN] * l0[FP] * l0[FQ] * l0[FR]
-    num_col_pe = l1[FN] * l1[FK] * l1[FP] * l1[FQ] * l1[FR]
-    num_pe_sys = l2[FN] * l2[FK] * l2[FP] * l2[FQ] * l2[FR]
-
-    tmpnum_out_col = l0[FP] * l0[FR] * l0[FN]
-    tmpnum_fil_col = l0[FR] * l0[FQ] * l0[FN]
-    num_red_out_col = l0[FQ] - 1
-    red_operations = num_red_out_col * tmpnum_out_col
-    tmpnum_in_col = l0[FQ] * l0[FP] * l0[FN]
-    num_out_pe = num_col_pe * tmpnum_out_col
-    num_in_pe = num_col_pe * tmpnum_in_col
-    crossbar_cols_used = num_col_pe
-    nchan = _channels_for_pe_sys(num_pe_sys)
-    ch_bw = nchan * arch.sys_bandwidth
-    output_transmissions = float(num_pe_sys * num_out_pe)
-    final_out_cost_var = output_transmissions * arch.data_width / float(ch_bw)
-    input_loadings = float(num_pe_sys * num_in_pe)
-    tmp_in_cost = input_loadings * arch.data_width / float(ch_bw)
-    final_in_cost_var = tmp_in_cost + float(tmpnum_in_col * arch.row_act)
-
-    return MilpAnalyticalSnapshot(
-        num_banks=num_pe_sys,
-        crossbar_rows_total=arch.num_row,
-        crossbar_cols_total=arch.num_col,
-        crossbar_cols_used=crossbar_cols_used,
-        mul_operations=num_mul_col,
-        red_operations=red_operations,
-        output_transmissions=output_transmissions,
-        input_loadings=input_loadings,
-        tmpnum_in_col=tmpnum_in_col,
-        tmpnum_fil_col=tmpnum_fil_col,
-        tmpnum_out_col=tmpnum_out_col,
-        num_mul_col=num_mul_col,
-        num_col_pe=num_col_pe,
-        num_red_out_col=num_red_out_col,
-        num_out_pe=num_out_pe,
-        num_in_pe=num_in_pe,
-        num_channels=nchan,
-        channel_bandwidth=ch_bw,
-        final_out_cost_var=final_out_cost_var,
-        final_in_cost_var=final_in_cost_var,
-    )
+    if problem is None:
+        problem = [t[0] * t[1] * t[2] for t in triples]
+    c = layer_counts("gemm", problem, triples, None, stride=(1, 1), dilation=(1, 1),
+                     data_width=arch.data_width)
+    return snapshot_from_counts(c, arch)
 
 
 def format_analytical_block(
@@ -252,8 +201,8 @@ def format_analytical_block(
 
 def pum_milp_objective(
     snap: MilpAnalyticalSnapshot,
-    mul_energy: int,
-    add_energy: int,
+    mul_energy: float,
+    add_energy: float,
     *,
     data_width: int,
     col_mul_weight: float = 1.0,
@@ -263,7 +212,6 @@ def pum_milp_objective(
     w_row_util: float = 1e5,
     w_col_util: float = 1e3,
     io_only: bool = False,
-    mapping_framework: str = "ALL",
 ) -> float:
     """
     Weighted PUM objective matching DataLayoutMILP cost breakdown (finalOutCostVar,
@@ -277,15 +225,6 @@ def pum_milp_objective(
     num_of_banks_used = snap.num_banks
     input_loadings_energy = snap.input_loadings * in_loading_weight * int(data_width)
     output_transmissions_energy = snap.output_transmissions * out_trans_weight * int(data_width)
-    if mapping_framework == "ASIC":
-        penalty += input_loadings_energy/1e2 + output_transmissions_energy + num_of_banks_used * 1e-3
-        if(num_of_banks_used > 262144*16):
-            return 1e18
-
-    if mapping_framework == "PIMDL":
-        penalty += input_loadings_energy*1e2 + output_transmissions_energy*1e3
-        if(num_of_banks_used > 262144*16):
-            return 1e18
 
     col_gap = abs(snap.crossbar_cols_used - snap.crossbar_cols_total)
     # penalty = col_gap * num_of_banks_used * w_col_util
@@ -300,14 +239,9 @@ def pum_milp_objective(
     cost_mul = snap.mul_operations * num_of_banks_used * mul_energy * col_mul_weight
     cost_add = snap.red_operations * num_of_banks_used * add_energy * col_add_weight
 
-    if mapping_framework == "ALL":
-        penalty += input_loadings_energy + output_transmissions_energy + cost_mul + cost_add
-
-    if mapping_framework == "HEUR":
-        penalty += cost_mul*1e2 + cost_add/1e3
-    
-    if mapping_framework == "TIME":
-        penalty += cost_mul*48411 + cost_add*2187
+    # The re-weighted "baseline" objectives (ASIC, HEUR, PIMDL, TIME) were deleted in P6a-5;
+    # the baselines are real methods now (Genetic_Algorithm/baselines/).
+    penalty += input_loadings_energy + output_transmissions_energy + cost_mul + cost_add
     # print(cost_mul, cost_add, input_loadings_energy, output_transmissions_energy, penalty)
     return float(penalty)
 

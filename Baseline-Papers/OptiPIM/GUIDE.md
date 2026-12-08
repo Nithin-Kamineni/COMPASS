@@ -159,3 +159,42 @@ Figure images: `Figures/Figure_NN.png`. Tables: text copy only.
 - **Codegen:** the final step that produces actual instructions.
 - **Prefill vs. decode (LLM):** processing the whole prompt at once vs. generating one token at a time.
 - **Stencil:** a computation where each point is updated from its neighbors (used in physics simulations).
+
+## Running OptiPIM as our baseline (session B, P5)
+
+**Tool.** OptiPIM's own code (GPL-3.0, commit `9be8f9a`) is cloned at `ESO/Baselines/OptiPIM/` (git-ignored, never copied into our package) and built on HiPerGator with `ESO/Baselines/optipim_build.sbatch` (pinned LLVM `39048b6`, system gcc 11, Gurobi 12.0.2). Our code only calls the `pim-opt` binary and reads its stdout:
+- `GA-Mapping/Genetic_Algorithm/baselines/optipim_run.py`: runs `pim-opt --data-layout-pass` on our single-layer MLIR files (`nn_models/<model>/single_layers/65536banks/`), one log per layer. `submit_optipim.sh` shards it as an sbatch array.
+- `GA-Mapping/Genetic_Algorithm/baselines/import_optipim.py`: parses the logs, converts to our genome, scores with our model. Tests: `GA-Mapping/tests/test_import_optipim.py`.
+
+**Settings, as published (their `test.sh`).** `--trans-coeff-method 4` (flexible indexing), `--target-device-type 0` (processing-using-memory, i.e. SIMDRAM), `--number-counting-method 0` (their input estimate), `--obj-method 0` (their cost), their `data/knobs.json` (all weights 1.0). One change: `--storage-method 2` (inputs, filters and outputs all stored in the column). That is the paper's SIMDRAM storage rule (§2.2) and our row constraint; their `test.sh` uses 0 (outputs not stored). Gurobi's 400 s time limit is theirs; a run that ends without a proven optimum is reported by `pim-opt` as "Skipping this run" and is recorded as **no optimal solution** (status `no_optimal`), never dropped; a layer with no log at all is recorded as `missing`.
+
+**ASIC (COSA) mode.** The paper's ASIC baseline (§6.4.3) is the same ILP with COSA's input counting and COSA's objective: `--number-counting-method 1 --obj-method 1` (`optipim_run --mode asic`).
+
+**HEUR mappings.** The repo ships its weight-parallel heuristic mappings as traces: `baseline_mappings/heuristic_{1,2}/{simdram,hbm}_baseline/<id>-32_banks-<net>-<layer>/0.trace` (368 layers each: AlexNet, VGG16, ResNet-50/152, UNet, BERT, ResNeXt-50; 32 banks; no MobileNet-V2 or EfficientNet-B0). `heuristic_2` differs from `heuristic_1` only in the loop order inside level 1. `import_optipim.trace_to_result` reads them (FC traces call K "H"). All 736 parse and all are expressible in our genome.
+
+**PIM-DL.** The repo has no PIM-DL (genetic algorithm) results or scripts (no `experiments_scripts/Fig_10`). Session C uses its own PIM-DL re-implementation (P6).
+
+**Two configurations.**
+| | `bank` (as evaluated in the paper) | `subarray` (paper Fig. 4c, right) |
+|---|---|---|
+| PIM unit | one bank | one 256-column subarray tile (our PE) |
+| Geometry given to OptiPIM | their `data/dram.json`: 8192 rows × 8192 columns | our `dram.json`: `numRow` × `numCol` (240 × 256 today) |
+| PUs per layer | banks on our chip (D2: 8 × 32 = 256) | subarrays on our chip (D2: 1,048,576) |
+| Conversion | needed (rule below) | none: OptiPIM's 3-level loop form is our genome |
+| Caveat | rows beyond one subarray need copies OptiPIM does not model | OptiPIM's channel model hard-codes 16 PUs per channel (`DataLayoutConv2D.cpp:503`, `DataLayoutFC.cpp:361`), so it over-estimates bandwidth when a PU is a subarray |
+
+**Bank → subarray conversion rule (for scoring bank-level mappings).** OptiPIM allocates banks; we model subarray tiles (256 × 256, D19).
+1. *Columns.* A bank-level PU uses `numColPE = ∏ L1` columns of a bank row. Split every level-1 factor `L1_d = a_d · b_d` so that `∏ a_d ≤ 256` with as many columns as possible (ties: first split in dimension order N, K, P, Q, C, R, S), and move `b_d` to level 2. The tiles of one subarray row run the same row command in lockstep (D19), so this moves no data: one bank-level PU becomes `∏ b_d` PEs.
+2. *Rows.* A bank-level column holds `H = (in + fil + out) · dataWidth` rows (up to 8192). Bit-serial compute needs both operands and the accumulator of every multiply in the subarray that computes (R_s usable rows = 15 values of 16 bits). If `H > R_s`, the column spans `v = ⌈H / R_s⌉` stacked subarrays (capacity used = compute PEs · v), and the computation pulls data in by inter-subarray row copies (LISA):
+   - the compute subarray keeps the values with the most uses; 2 value slots stay free as copy buffers;
+   - every use of any other value copies its 16 rows in; every update of a non-resident output copies it in and back (2 copies);
+   - uses per value: a filter value `n_mult / fil_col`, an input value `n_mult / in_col` (average), an output `n_mult / out_col` updates;
+   - the other values are placed in the stacked subarrays by decreasing use, 15 per subarray, so the most used are the fewest hops away;
+   - a row copy moves one full row of the PE (all 256 columns in lockstep) and costs LISA's published energy and latency for its hop distance (`dram.json` `substrates.majority.LISA_copy`: 0.09 / 0.12 / 0.17 µJ and 148.5 / 196.5 / 260.5 ns per 8 KB row for 1 / 7 / 15 hops, interpolated linearly, scaled per bit);
+   - copies of different PEs run concurrently up to the chip's concurrency, in waves beyond it, as for compute.
+   Example (ResNet-50 conv12, `bank`): 28 inputs, 4 filters, 28 outputs, 56 multiplies per column; 4 filters + 9 outputs resident; row copies per PE by hop 960 / 608 / 480 / 64; `e_intra` = 6.26 mJ of the layer's 13.3 mJ on SIM-DRAM; copy time 0.33 ms next to 3.06 ms of compute and I/O. Copying each overflow row only once (`e_intra_once_lower_bound`) would give 2.04 mJ. On MAGIC no published copy model exists; the per-bit cell write (0.0238 pJ) is charged as a lower bound and the copy latency is not reported.
+3. The temporal level (L0) and the comb index are kept; loop bounds of every dimension are preserved (tested). H is computed on OptiPIM's own bank-level triples and indexing. Combs 1 and 5 have a level-0 coefficient that depends on L2 or L1, so for them the converted genome's indexing differs slightly from OptiPIM's; such rows carry `indexing_preserved = false`.
+
+All but one OptiPIM-repo HEUR mapping need `v > 1` at R_s = 240, so rule 2 applies to them.
+
+**Comb order.** OptiPIM prints the indexing choice as `Conv2D_P, Conv2D_R, Conv2D_Q, Conv2D_S`. Our genome's four comb genes are applied by `coefficients.conv2d_coeff_triples` to P, Q, R, S in that order (the docstrings there say "P, R, Q, S", which is wrong). The importer maps by name and checks the printed level-0 coefficients.

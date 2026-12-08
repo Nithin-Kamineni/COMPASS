@@ -1,0 +1,108 @@
+{
+ "add10_MAJ-NOT": {
+  "mip": 5,
+  "mip_src": "MIP log test.sh.29594631_9.out"
+ },
+ "add11_MAJ-NOT": {
+  "mip": 6,
+  "mip_src": "MIP log test.sh.29594631_10.out"
+ },
+ "add12_MAJ-NOT": {
+  "mip": 6,
+  "mip_src": "MIP log test.sh.29594631_11.out"
+ },
+ "add13_MAJ-NOT": {
+  "mip": 7,
+  "mip_src": "MIP log test.sh.29594631_12.out"
+ },
+ "add14_MAJ-NOT": {
+  "mip": 6,
+  "mip_src": "MIP log test.sh.29594631_13.out"
+ },
+ "add15_MAJ-NOT": {
+  "mip": 7,
+  "mip_src": "MIP log test.sh.29594631_14.out"
+ },
+ "add16_MAJ-NOT": {
+  "mip": 7,
+  "mip_src": "paper Table 1",
+  "cone": 12,
+  "cone_src": "paper Table 1"
+ },
+ "add1_MAJ-NOT": {
+  "mip": 3,
+  "mip_src": "MIP log test.sh.28471438.out"
+ },
+ "add25_MAJ-NOT": {
+  "mip": 10,
+  "mip_src": "MIP log test.sh.29617661_1.out"
+ },
+ "add2_MAJ-NOT": {
+  "mip": 5,
+  "mip_src": "MIP log test.sh.29592613.out"
+ },
+ "add30_MAJ-NOT": {
+  "mip": 166,
+  "mip_src": "MIP log test.sh.29597343_2.out"
+ },
+ "add31_MAJ-NOT": {
+  "mip": 165,
+  "mip_src": "MIP log test.sh.29597343_1.out"
+ },
+ "add32_MAJ-NOT": {
+  "mip": 10,
+  "mip_src": "paper Table 1",
+  "cone": 14,
+  "cone_src": "paper Table 1"
+ },
+ "add3_MAJ-NOT": {
+  "mip": 5,
+  "mip_src": "MIP log test.sh.28471927.out"
+ },
+ "add4_MAJ-NOT": {
+  "mip": 5,
+  "mip_src": "MIP log test.sh.29593276.out"
+ },
+ "add5_MAJ-NOT": {
+  "mip": 5,
+  "mip_src": "MIP log test.sh.28471903.out"
+ },
+ "add6_MAJ-NOT": {
+  "mip": 5,
+  "mip_src": "MIP log test.sh.29593278.out"
+ },
+ "add7_MAJ-NOT": {
+  "mip": 5,
+  "mip_src": "MIP log test.sh.29594631_6.out"
+ },
+ "add8_MAJ-NOT": {
+  "mip": 5,
+  "mip_src": "MIP log test.sh.29594631_7.out"
+ },
+ "add9_MAJ-NOT": {
+  "mip": 5,
+  "mip_src": "MIP log test.sh.29594631_8.out"
+ },
+ "adder_16bit": {
+  "mip": 7,
+  "mip_src": "paper Table 1",
+  "cone": 28,
+  "cone_src": "paper Table 1"
+ },
+ "adder_32bit": {
+  "mip": 23,
+  "mip_src": "paper Table 1",
+  "cone": 42,
+  "cone_src": "paper Table 1"
+ },
+ "adder_3bit": {
+  "mip": 8,
+  "mip_src": "MIP log test.sh.28443061.out"
+ },
+ "mul16_MAJ-NOT": {
+  "mip": 16,
+  "mip_src": "paper Table 1",
+  "cone": 26,
+  "cone_src": "paper Table 1"
+ }
+}
