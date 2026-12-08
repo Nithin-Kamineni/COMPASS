@@ -22,9 +22,11 @@ On our chip (the mapping of PIM-DL's terms, our choices recorded in ``SETTINGS``
 * PIM-DL's memory row (one SIMD lane, ``parallel_for``) = our column; the bit-lines of one row
   (``for``, packed operands) = the rows of our column (L0). A block = our PE (256 x 256 array).
   Parallel loops = L2 x L1 (PEs x columns), folded loops = L0.
-* Candidate families. OUT (output-parallel): the filter taps and the input channels are folded
-  into the column (fold priority R, S, C for a convolution; Q, the reduction, for a GEMM), the
-  output loops N, K, P, Q run in parallel. IN (input-parallel): filter taps and output channels
+* Candidate families (Fig. 14a names four schemes: original output, output with fold, original
+  input, input with split). OUT (output-parallel): the filter taps and the input channels are
+  folded into the column (fold priority R, S, C for a convolution; Q, the reduction, for a GEMM),
+  the output loops N, K, P, Q run in parallel. OUTF ("Output w/ Fold", Fig. 3d: several outputs
+  per row): output positions are folded before the input channels (R, S, Q, P, C; GEMM P, Q). IN (input-parallel): filter taps and output channels
   folded (R, S, K; for a GEMM R, the output features), input channels in parallel. Degree j = 1..5
   folds prime factors in that priority (smallest first) while the column holds at most j/5 of the
   row budget; OUT-1 / IN-1 are the fully parallel layouts (FloatPIM's, NeuralCache's OUT-1).
@@ -52,11 +54,13 @@ DEGREES = 5
 ORDER_GENE = 2
 FOLD = {  # (kernel, family, depthwise) -> fold priority (genome dimension indices)
     ("conv2d", "OUT"): (5, 6, 4),   # R, S, C
+    ("conv2d", "OUTF"): (5, 6, 3, 2, 4),   # R, S, output positions Q, P, then C ("Output w/ Fold")
     ("conv2d", "IN"): (5, 6, 1),    # R, S, K
     ("gemm", "OUT"): (3,),          # Q (reduction)
+    ("gemm", "OUTF"): (2, 3),       # output rows P, then Q ("Output w/ Fold")
     ("gemm", "IN"): (4,),           # R (output features)
 }
-SETTINGS = {"families": "OUT (fold R,S,C | GEMM Q), IN (fold R,S,K | GEMM R)",
+SETTINGS = {"families": "OUT (fold R,S,C | GEMM Q), OUTF (fold R,S,Q,P,C | GEMM P,Q), IN (fold R,S,K | GEMM R)",
             "degrees": f"1..{DEGREES}: column holds <= j/{DEGREES} of the row budget",
             "parallel_split": "columns first (256), then PEs; prime factors in dimension order",
             "loop_order_gene": ORDER_GENE, "dp": "Alg. 1 MCKP over the chip's PEs (one tile); hybrid groups (Alg. 2) when the model does not fit",
@@ -110,7 +114,7 @@ def candidate(spec: ProblemSpec, family: str, degree: int) -> Optional[List[int]
 def candidates(spec: ProblemSpec) -> List[Tuple[str, List[int]]]:
     """Every distinct feasible candidate layout: [(label, genome)], e.g. ("OUT-3", g)."""
     out, seen = [], set()
-    for fam in ("OUT", "IN"):
+    for fam in ("OUT", "OUTF", "IN"):
         for j in range(1, DEGREES + 1):
             g = candidate(spec, fam, j)
             if g is not None and tuple(g) not in seen:
