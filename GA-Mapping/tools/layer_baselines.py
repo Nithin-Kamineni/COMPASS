@@ -167,7 +167,9 @@ def main():
         print(f"{len(jobs)} jobs, {len(todo)} not done")
         return
     i, n = (int(x) for x in a.task.split("/"))
-    mine = todo[i::n]
+    # slice the full job list (not ``todo``): array tasks start at different times, and a list of
+    # unfinished jobs would differ between them; finished jobs are skipped inside run_job
+    mine = [j for j in jobs[i::n] if j in todo]
     log(f"task {i}/{n}: {len(mine)} jobs on {a.procs} processes")
     with Pool(a.procs) as pool:
         for fn in pool.imap_unordered(_run, mine):
