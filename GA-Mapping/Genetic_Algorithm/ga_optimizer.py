@@ -10,6 +10,12 @@ Operators (rev1, P2; each one switchable in ``GAConfig`` and measured in bench/g
   initial population, F5 local search on the best individual, F6 annealed mutation, F7 fitness
   cache, F9 stall stopping rule, F10 graded penalty, F11 per-dimension uniform crossover,
   F12 NSGA-II (``run_nsga2``), F13 archive of non-dominated (energy, PEs) mappings.
+
+Weight-stationary passes (P3b, D20): with ``ProblemSpec.passes`` the genes of the weight-free
+dimensions (``cost_model.pass_dims``) index 4-tuples (L2, L1, L0, L3) from
+``divisors.enumerate_quads``; L3 counts passes. Repair resolves a PE violation first by moving an
+L2 factor of such a dimension into L3 (energy-neutral). Without ``passes`` the choice lists, the
+random draws and therefore every result are exactly the pre-P3b ones.
 """
 
 from __future__ import annotations
@@ -21,7 +27,9 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from .divisors import enumerate_triples
+import itertools
+
+from .divisors import enumerate_quads, enumerate_triples, get_all_divisors
 from .mlir_parser import parse_mlir_layer_file
 from .layout_metrics import (
     FitnessWeights,
@@ -94,13 +102,17 @@ class ProblemSpec:
     hw: Optional[cm.Hardware] = None
     objective: str = "energy"        # "energy" | "latency"
     pe_budget: Optional[int] = None  # PEs this layer may use (default: whole chip)
+    passes: bool = False             # P3b: L3 (passes) on the weight-free dims; see ``with_passes``
+    max_T: Optional[int] = None      # P3b: largest L3 per dimension (and T per layer); None = no limit
     # precomputed
     triple_choices: List[List[Tuple[int, int, int]]] = field(default_factory=list)
     triple_index: List[Dict[Tuple[int, int, int], int]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         if not self.triple_choices:
-            self.triple_choices = [enumerate_triples(b) for b in self.problem]
+            pd = cm.pass_dims(self.kernel) if self.passes else ()
+            self.triple_choices = [enumerate_quads(b, self.max_T) if i in pd else enumerate_triples(b)
+                                   for i, b in enumerate(self.problem)]
         for i, opts in enumerate(self.triple_choices):
             if not opts:
                 raise ValueError(f"No valid triples for bound index {i} value {self.problem[i]}")
@@ -110,6 +122,14 @@ class ProblemSpec:
     @property
     def n_order_genes(self) -> int:
         return 4 if self.kernel == "conv2d" else 0
+
+
+def with_passes(spec: "ProblemSpec", passes: bool, max_T: Optional[int] = None) -> "ProblemSpec":
+    """Rebuild the factor lists for passes on/off (P3b). ``max_T`` = None means no limit."""
+    if max_T is not None and int(max_T) < 1:
+        raise ValueError("max_T must be >= 1 or None")
+    return replace(spec, passes=bool(passes), max_T=None if max_T is None else int(max_T),
+                   triple_choices=[], triple_index=[])
 
 
 def genome_conv2d_length(n_dims: int) -> int:
@@ -167,9 +187,11 @@ class Evaluation:
 def evaluate_full(spec: ProblemSpec, genome: Sequence[int]) -> Evaluation:
     c = spec_counts(spec, genome)
     hw = spec.hw
-    v = cm.violations(c, hw, spec.pe_budget)
+    v = cm.violations(c, hw, spec.pe_budget, spec.max_T)
     b = cm.evaluate(c, hw)
     if spec.mapping_framework not in ("ALL", "", None):
+        if c.passes != 1:
+            raise ValueError("the legacy re-weighted objectives do not support passes (P3b)")
         obj = pum_milp_objective(
             snapshot_from_counts(c, hw), hw.e_mul, hw.e_add,
             data_width=hw.data_width, mapping_framework=spec.mapping_framework,
@@ -203,7 +225,10 @@ def evaluate_genome(
 
 
 def genome_trace(spec: ProblemSpec, genome: Sequence[int]) -> str:
+    """SimDRAM trace of the data layout. With passes (P3b) the layout is that of the T = 1
+    mapping (L2 x L3, L1, L0); the T passes run its PEs in T groups on the same PEs."""
     triples, combs = decode_genome(spec, genome)
+    triples = [(t[0] * t[3], t[1], t[2]) if len(t) == 4 else tuple(t) for t in triples]
     if spec.kernel == "conv2d":
         return build_conv2d_trace(spec.problem, spec.dilation, spec.stride, triples, combs)
     return build_gemm_trace(spec.problem, triples)
@@ -216,7 +241,8 @@ def genome_trace(spec: ProblemSpec, genome: Sequence[int]) -> str:
 class Fitness:
     """Memoized penalized fitness (F7). With ``archive=True`` it also keeps every feasible
     mapping that is non-dominated in (energy per inference, energy + one-time weight load,
-    PEs) - the per-layer archive the whole-model allocator chooses from (F13, P3)."""
+    PEs, latency) - the per-layer archive the whole-model allocator chooses from (F13, P3;
+    latency added in P3b, where mappings that differ only in T have equal energy)."""
 
     def __init__(self, spec: ProblemSpec, graded: bool = False, archive: bool = False):
         self.spec = spec
@@ -225,7 +251,7 @@ class Fitness:
         self.evals = 0          # distinct genomes evaluated
         self.calls = 0
         self.keep_archive = archive
-        # genome -> (e_total, e_total + e_filt_once, n_pe, latency, t_io, t_compute, e_filt, bits_filt)
+        # genome -> archive_point(...)
         self.archive: Dict[Tuple[int, ...], Tuple[float, ...]] = {}
 
     def __call__(self, g: Sequence[int]) -> float:
@@ -244,7 +270,8 @@ class Fitness:
 
 def archive_point(ev: "Evaluation") -> Tuple[float, ...]:
     """(energy, energy + weight load, PEs, latency, t_io, t_compute, weight-load energy,
-    weight bits on the host link per reload, weight bits written into the arrays per reload).
+    weight bits on the host link per reload, weight bits written into the arrays per reload,
+    passes T).
     Attention GEMMs have no resident weights: their second operand is already charged every
     inference (energy and I/O time), so their reload terms are 0."""
     b, c = ev.breakdown, ev.counts
@@ -254,7 +281,7 @@ def archive_point(ev: "Evaluation") -> Tuple[float, ...]:
         host_bits = float(cm._host_bits(c.bits_filt, c.unique_filt_bits, ev_hw(ev)))
         array_bits = float(c.bits_filt)
     return (b.total, b.total + b.e_filt_once, float(c.n_pe), b.latency, b.t_io, b.t_compute,
-            b.e_filt_once, host_bits, array_bits)
+            b.e_filt_once, host_bits, array_bits, float(c.passes))
 
 
 def ev_hw(ev: "Evaluation") -> cm.Hardware:
@@ -263,13 +290,13 @@ def ev_hw(ev: "Evaluation") -> cm.Hardware:
 
 def archive_add(archive: Dict[Tuple[int, ...], Tuple[float, ...]], k: Tuple[int, ...],
                 ev: "Evaluation") -> bool:
+    """Keep points non-dominated in (energy, energy + weight load, PEs, latency)."""
     p = archive_point(ev)
-    key = p[:3]
+    key = p[:4]
     for q in archive.values():
-        if q[0] <= key[0] and q[1] <= key[1] and q[2] <= key[2]:
+        if all(a <= b for a, b in zip(q[:4], key)):
             return False
-    for k2 in [k2 for k2, q in archive.items()
-               if key[0] <= q[0] and key[1] <= q[1] and key[2] <= q[2]]:
+    for k2 in [k2 for k2, q in archive.items() if all(a <= b for a, b in zip(key, q[:4]))]:
         del archive[k2]
     archive[k] = p
     return True
@@ -376,8 +403,8 @@ def factor_move(spec: ProblemSpec, genome: List[int], rng: random.Random) -> boo
         return False
     i = rng.choice(dims)
     t = list(spec.triple_choices[i][genome[i]])
-    dst = rng.randrange(3)
-    srcs = [j for j in range(3) if j != dst and t[j] > 1]
+    dst = rng.randrange(len(t))
+    srcs = [j for j in range(len(t)) if j != dst and t[j] > 1]
     if not srcs:
         return False
     rng.shuffle(srcs)
@@ -394,7 +421,7 @@ def factor_move(spec: ProblemSpec, genome: List[int], rng: random.Random) -> boo
 
 def _move_one(spec: ProblemSpec, genome: List[int], i: int, src: int, dst: int) -> bool:
     """Move the smallest prime factor of level ``src`` of dim ``i`` to level ``dst``
-    (levels indexed as in the triple: 0 = L2, 1 = L1, 2 = L0)."""
+    (levels indexed as in the tuple: 0 = L2, 1 = L1, 2 = L0, 3 = L3 passes)."""
     t = list(spec.triple_choices[i][genome[i]])
     if t[src] <= 1:
         return False
@@ -408,14 +435,28 @@ def _move_one(spec: ProblemSpec, genome: List[int], i: int, src: int, dst: int) 
 def repair(spec: ProblemSpec, genome: List[int], rng: random.Random, max_moves: int = 8) -> None:
     """F3: factor moves aimed at the violated constraint, up to ``max_moves``:
     rows (level 0 too large) -> move an L0 factor to L1 or L2; columns (L1 product too large)
-    -> move an L1 factor to L2 or L0; PEs (L2 product too large) -> move an L2 factor to L0/L1."""
+    -> move an L1 factor to L2 or L0; PEs (L2 product too large) -> move an L2 factor to L0/L1.
+    With passes (P3b) a PE violation is first resolved by moving an L2 factor of a weight-free
+    dimension into L3 (same energy, T grows), as long as T stays within ``max_T``."""
     for _ in range(max_moves):
         c = spec_counts(spec, genome)
-        v = cm.violations(c, spec.hw, spec.pe_budget)
+        v = cm.violations(c, spec.hw, spec.pe_budget, spec.max_T)
         if v.feasible:
             return
-        worst = max((v.row, "row"), (v.col, "col"), (v.pe, "pe"))[1]
+        worst = max((v.row, "row"), (v.col, "col"), (v.pe, "pe"), (v.t, "t"))[1]
         n = len(spec.problem)
+        if worst == "t":   # too many passes (max_T): move an L3 factor back to L2
+            cand = [i for i in cm.pass_dims(spec.kernel) if spec.triple_choices[i][genome[i]][3] > 1]
+            _move_one(spec, genome, rng.choice(cand), 3, 0)
+            continue
+        if worst == "pe" and spec.passes:
+            cand3 = [i for i in cm.pass_dims(spec.kernel)
+                     if spec.triple_choices[i][genome[i]][0] > 1
+                     and (spec.max_T is None or c.passes * prime_factors(
+                         spec.triple_choices[i][genome[i]][0])[0] <= spec.max_T)]
+            if cand3:
+                _move_one(spec, genome, rng.choice(cand3), 0, 3)
+                continue
         if worst == "row":
             src, dsts = 2, (1, 0)
         elif worst == "col":
@@ -450,9 +491,9 @@ def local_search(spec: ProblemSpec, g: List[int], fit: Fitness, rng: random.Rand
             return [c for c in range(6) if c != g[i]]
         t = spec.triple_choices[i][g[i]]
         out = set()
-        for s_ in range(3):
+        for s_ in range(len(t)):
             for p in set(prime_factors(t[s_])) if t[s_] > 1 else ():
-                for d_ in range(3):
+                for d_ in range(len(t)):
                     if d_ != s_:
                         u = list(t)
                         u[s_] //= p
@@ -507,6 +548,52 @@ def local_search(spec: ProblemSpec, g: List[int], fit: Fitness, rng: random.Rand
                     break
             if improved or fit.evals - start >= max_evals:
                 break
+    return best
+
+
+# ------------------------------------------------------------------------- #
+# Passes: T-variants of a mapping (P3b)                                      #
+# ------------------------------------------------------------------------- #
+
+def pass_variants(spec: ProblemSpec, genome: Sequence[int],
+                  max_T: Optional[int] = None) -> List[List[int]]:
+    """Every mapping that differs from ``genome`` only in how each weight-free dimension's
+    L2 x L3 product is split between L2 (PEs) and L3 (passes), with T <= ``max_T`` (default
+    ``spec.max_T``). All variants have the same energy per inference (cost_model, P3b); they
+    trade PEs and weight copies against compute time. Includes ``genome`` itself."""
+    if not spec.passes:
+        return [list(genome)]
+    max_T = spec.max_T if max_T is None else max_T
+    pd = cm.pass_dims(spec.kernel)
+    opts = []
+    for i in pd:
+        t = spec.triple_choices[i][genome[i]]
+        m = t[0] * t[3]
+        opts.append([(i, (m // x, t[1], t[2], x)) for x in get_all_divisors(m)
+                     if spec.max_T is None or x <= spec.max_T])
+    out = []
+    for combo in itertools.product(*opts):
+        T = math.prod(q[3] for _i, q in combo)
+        if max_T is not None and T > max_T:
+            continue
+        g = list(genome)
+        for i, q in combo:
+            g[i] = spec.triple_index[i][q]
+        out.append(g)
+    return out
+
+
+def normalize_passes(spec: ProblemSpec, genome: Sequence[int]) -> List[int]:
+    """The variant of ``genome`` (``pass_variants``) that fits ``spec.pe_budget`` with the
+    smallest latency (ties: fewer PEs, then fewer passes). Energy is unchanged."""
+    best, key = list(genome), None
+    for g in pass_variants(spec, genome):
+        ev = evaluate_full(spec, g)
+        if not ev.feasible:
+            continue
+        k = (ev.breakdown.latency, ev.counts.n_pe, ev.counts.passes)
+        if key is None or k < key:
+            best, key = g, k
     return best
 
 
@@ -606,6 +693,10 @@ def run_ga(
             if cfg.stall_generations and stall >= cfg.stall_generations and cur < PENALTY_FIT:
                 break
     best_i = min(range(len(pop)), key=lambda i: f[i])
+    if spec.passes and f[best_i] < PENALTY_FIT:
+        # same energy, smallest latency among the best mapping's L2/L3 splits
+        pop[best_i] = normalize_passes(spec, pop[best_i])
+        f[best_i] = fit(pop[best_i])
     if stats is not None:
         stats.evals = fit.evals
         stats.generations_run = gens_run

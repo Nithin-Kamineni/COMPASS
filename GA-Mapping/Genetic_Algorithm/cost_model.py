@@ -15,6 +15,20 @@ P, Q, R, S (comb 0..5, ``coefficients.comb_vectors``):
                                    columns of a PE execute them in lockstep, bit-serial SIMD)
     f(P,R,Q,S)  = tau_PR tau_QS    (Appendix A: input reuse, stride and dilation included)
 
+Weight-stationary passes (option B, D20, Phase P3b). The weight-free dimensions (``pass_dims``:
+N, P, Q of a convolution; K, P of a GEMM) may carry a fourth factor L3, the outermost level, as
+the 4-tuple (L2, L1, L0, L3). T = prod L3 is the number of passes: one group of N_PE PEs keeps
+its weights and processes T groups of outputs one after another, overwriting only its input and
+output rows. L3 slices the PE index of the layout with L2' = L3 x L2: the data layout is that of
+the T = 1 mapping (L2 L3, L1, L0) with the same loop orders, and pass t runs PEs
+t*L2 .. (t+1)*L2 - 1 of it on the same physical PEs. Because only N, P, Q (weight-free) are
+sliced, every pass needs the same weights. So per column everything above holds unchanged
+(rows, columns, N_mult, N_red; f uses the level-0 step of the (L2 L3, L1, L0) layout), and
+    N_in = T N_PE N_PE^col N_col^in D,   N_out = T N_PE N_PE^col N_col^out D   (same totals)
+    N_filt = N_PE N_PE^col N_col^filt D                                         (T times fewer)
+    compute energy x T,  t_compute = T x (one pass, in waves of concurrent PEs)
+With L3 = 1 (or plain triples) every quantity is today's, bit for bit.
+
 Depthwise convolutions (``depthwise=True``, problem [N, C, P, Q, 1, R, S]): each output channel
 reads its own input channel, so N_col^in also scales with K0. GEMM (problem [N, K=1, P, Q, R]:
 out[n,p,r] = sum_q A[n,p,q] B[n,q,r]) has no spatial reuse.
@@ -123,6 +137,34 @@ def load_hardware(path: str, substrate: str, num_row: Optional[int] = None,
 # Counts                                                                     #
 # ------------------------------------------------------------------------- #
 
+def pass_dims(kernel: str) -> Tuple[int, ...]:
+    """Genome indices of the weight-free dimensions that may carry passes (L3).
+    conv2d [N,K,P,Q,C,R,S] (depthwise [N,C,P,Q,1,R,S]): the filter column uses K/C, R, S, so N,
+    P, Q. GEMM [N,K=1,P,Q,R]: the filter column uses R, Q, N, so K and P."""
+    if kernel == "conv2d":
+        return (0, 2, 3)
+    if kernel == "gemm":
+        return (1, 2)
+    raise ValueError(kernel)
+
+
+def passes_of(kernel: str, triples: Sequence[Sequence[int]]) -> int:
+    """T = prod of L3 over the pass dimensions; 1 for plain triples. L3 > 1 on any other
+    dimension is an error (passes over K/C/R/S would change the weights between passes)."""
+    pd = pass_dims(kernel)
+    T = 1
+    for i, t in enumerate(triples):
+        if len(t) == 3:
+            continue
+        if len(t) != 4:
+            raise ValueError(f"factor tuple of length {len(t)}")
+        if t[3] != 1:
+            if i not in pd:
+                raise ValueError(f"L3 = {t[3]} on dimension {i}, which is not weight-free")
+            T *= int(t[3])
+    return T
+
+
 def alpha_level0(comb: int, L2: int, L1: int) -> int:
     """Step size of the level-0 index for loop order ``comb`` (Appendix A; matches
     ``coefficients.comb_vectors``: level-0 coefficient of combs 0..5)."""
@@ -154,8 +196,9 @@ class LayerCounts:
     unique_in_bits: int
     unique_out_bits: int
     unique_filt_bits: int
-    macs: int                # total MACs of the layer (check: n_mult * n_pe * col_pe)
+    macs: int                # total MACs of the layer (check: n_mult * n_pe * col_pe * passes)
     operands_are_activations: bool = False
+    passes: int = 1          # T = prod L3 over pass_dims (weight-stationary passes, P3b)
 
 
 def layer_counts(
@@ -170,12 +213,17 @@ def layer_counts(
     depthwise: bool = False,
     operands_are_activations: bool = False,
 ) -> LayerCounts:
-    """``triples[i] = (L2, L1, L0)``; ``combs`` = loop-order index for (P, Q, R, S) in genome
-    order (``genome[n:n+4]``), conv only."""
+    """``triples[i] = (L2, L1, L0)`` or ``(L2, L1, L0, L3)`` (L3 only on ``pass_dims``);
+    ``combs`` = loop-order index for (P, Q, R, S) in genome order (``genome[n:n+4]``), conv only.
+    L3 slices the L2 index (see the module docstring): the level-0 steps use L2 x L3, so every
+    per-column count equals that of the T = 1 mapping (L2 L3, L1, L0); only the PE count
+    (T times fewer) and the bits summed over PEs and passes change."""
     D = int(data_width)
+    T = passes_of(kernel, triples)
     l2 = [t[0] for t in triples]
     l1 = [t[1] for t in triples]
     l0 = [t[2] for t in triples]
+    l2_layout = [t[0] * (t[3] if len(t) == 4 else 1) for t in triples]  # L2 x L3
     n_pe = math.prod(l2)
     col_pe = math.prod(l1)
     n_mult = math.prod(l0)
@@ -183,10 +231,10 @@ def layer_counts(
         N, K, P, Q, C, R, S = range(7)
         assert combs is not None and len(combs) == 4
         cP, cQ, cR, cS = combs  # genome order is P, Q, R, S (coefficients.conv2d_coeff_triples)
-        aP = alpha_level0(cP, l2[P], l1[P])
-        aQ = alpha_level0(cQ, l2[Q], l1[Q])
-        aR = alpha_level0(cR, l2[R], l1[R])
-        aS = alpha_level0(cS, l2[S], l1[S])
+        aP = alpha_level0(cP, l2_layout[P], l1[P])
+        aQ = alpha_level0(cQ, l2_layout[Q], l1[Q])
+        aR = alpha_level0(cR, l2_layout[R], l1[R])
+        aS = alpha_level0(cS, l2_layout[S], l1[S])
         s_h, s_w = int(stride[0]), int(stride[1])
         d_h, d_w = int(dilation[0]), int(dilation[1])
         t_pr = tau(l0[P], l0[R], aP * s_h, aR * d_h)
@@ -216,6 +264,7 @@ def layer_counts(
     else:
         raise ValueError(kernel)
     reps = n_pe * col_pe
+    reps_t = reps * T        # (PE, column) slots over all passes; == reps when T = 1
     return LayerCounts(
         kernel=kernel,
         n_pe=n_pe,
@@ -226,14 +275,15 @@ def layer_counts(
         n_mult=n_mult,
         n_red=n_red,
         rows_needed=(in_col + fil_col + out_col) * D,
-        bits_in=reps * in_col * D,
-        bits_out=reps * out_col * D,
-        bits_filt=reps * fil_col * D,
+        bits_in=reps_t * in_col * D,
+        bits_out=reps_t * out_col * D,
+        bits_filt=reps * fil_col * D,      # weights stay over the passes: T times fewer copies
         unique_in_bits=unique_in * D,
         unique_out_bits=unique_out * D,
         unique_filt_bits=unique_filt * D,
         macs=macs,
         operands_are_activations=operands_are_activations,
+        passes=T,
     )
 
 
@@ -246,23 +296,27 @@ class Violations:
     pe: float    # relative excess over the chip's PEs (0 = within)
     col: float   # relative excess over columns per PE
     row: float   # relative excess over usable rows per PE
+    t: float = -1.0  # relative excess of the passes over max_T (P3b; -1 = no limit)
 
     @property
     def feasible(self) -> bool:
-        return self.pe <= 0 and self.col <= 0 and self.row <= 0
+        return self.pe <= 0 and self.col <= 0 and self.row <= 0 and self.t <= 0
 
     @property
     def total(self) -> float:
-        return max(0.0, self.pe) + max(0.0, self.col) + max(0.0, self.row)
+        return max(0.0, self.pe) + max(0.0, self.col) + max(0.0, self.row) + max(0.0, self.t)
 
 
-def violations(c: LayerCounts, hw: Hardware, pe_budget: Optional[int] = None) -> Violations:
-    """Eq. (con1)-(con3). ``pe_budget`` defaults to the whole chip (per-layer cap, P1)."""
+def violations(c: LayerCounts, hw: Hardware, pe_budget: Optional[int] = None,
+               max_T: Optional[int] = None) -> Violations:
+    """Eq. (con1)-(con3). ``pe_budget`` defaults to the whole chip (per-layer cap, P1).
+    ``max_T`` (P3b knob): at most that many passes per layer; None = no limit."""
     cap = hw.max_pe if pe_budget is None else int(pe_budget)
     return Violations(
         pe=c.n_pe / cap - 1.0,
         col=c.col_pe / hw.num_col - 1.0,
         row=c.rows_needed / hw.num_row - 1.0,
+        t=-1.0 if max_T is None else c.passes / int(max_T) - 1.0,
     )
 
 
@@ -283,6 +337,7 @@ class Breakdown:
     t_io: float                 # ns
     t_compute: float            # ns
     latency: float              # ns
+    passes: int = 1             # T (weight-stationary passes, P3b)
 
     def as_dict(self) -> Dict[str, float]:
         return asdict(self)
@@ -311,8 +366,12 @@ def evaluate(c: LayerCounts, hw: Hardware, *, intra_bits: int = 0, e_intra_bit: 
     # which finishes cross-column / cross-PE reductions.
     e_out = c.bits_out * hw.e_host_bit
     lanes = c.col_pe if hw.compute_per_active_column else hw.num_col
-    e_mul = float(c.n_mult) * c.n_pe * lanes * hw.e_mul
-    e_red = float(c.n_red) * c.n_pe * lanes * hw.e_add
+    # PE-passes: each of the T passes runs the same per-column sequence on N_PE PEs. The
+    # integer product n_pe * passes keeps the float result identical when a factor moves
+    # between L2 and L3, and identical to the pre-P3b model when T = 1.
+    pe_passes = c.n_pe * c.passes
+    e_mul = float(c.n_mult) * pe_passes * lanes * hw.e_mul
+    e_red = float(c.n_red) * pe_passes * lanes * hw.e_add
     e_intra = float(intra_bits) * e_intra_bit
     e_filt = _move_energy(c.bits_filt, c.unique_filt_bits, hw)
     if c.operands_are_activations:
@@ -328,10 +387,12 @@ def evaluate(c: LayerCounts, hw: Hardware, *, intra_bits: int = 0, e_intra_bit: 
         host_bits += _host_bits(c.bits_filt, c.unique_filt_bits, hw)
     nch = max(1, min(hw.num_channels, c.n_pe))
     t_io = host_bits / (nch * hw.ch_bw)
-    waves = math.ceil(c.n_pe / hw.concurrent_pes)
+    # Passes run one after another (no overlap: lockstep, D19, and the shared input rows); each
+    # pass runs its N_PE PEs in waves of the chip's concurrency.
+    waves = math.ceil(c.n_pe / hw.concurrent_pes) * c.passes
     t_compute = (c.n_mult * hw.l_mul + c.n_red * hw.l_add) * waves
     return Breakdown(
         e_in=e_in, e_out=e_out, e_mul=e_mul, e_red=e_red, e_intra=e_intra,
         e_act_operand=e_act_operand, e_filt_once=e_filt_once, total=total,
-        t_io=t_io, t_compute=t_compute, latency=t_io + t_compute,
+        t_io=t_io, t_compute=t_compute, latency=t_io + t_compute, passes=c.passes,
     )

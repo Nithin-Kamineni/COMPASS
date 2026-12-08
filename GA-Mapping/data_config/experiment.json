@@ -1,0 +1,26 @@
+{
+  "_doc": "Experiment knobs (P3b, plan page section 10). Hardware and energy values live in dram.json; everything else that an ablation changes lives here. Runners read this file through Genetic_Algorithm/config.py, a CLI flag overrides one field, and every result file records the resolved values plus the sha256 of this file and of dram.json. No runner declares its own default.",
+  "capacity_GiB": [8, 2],
+  "_capacity_GiB": "chip capacities to evaluate; the first is the headline. pesPerBank = GiB * 2^33 bits / (channels * banks * numRowPhysical * numCol) must be an integer (8 -> 4096, 2 -> 1024, D2)",
+  "passes": true,
+  "_passes": "weight-stationary passes (option B, D20). false = option A (no L3)",
+  "max_T": null,
+  "_max_T": "largest number of passes per layer; null = no limit",
+  "t_mode": "searched",
+  "_t_mode": "searched = T per layer chosen by the allocator; fixed = the smallest uniform T that fits (each layer uses its largest allowed T <= that value)",
+  "allocator_objective": "energy_then_latency",
+  "_allocator_objective": "energy_then_latency | latency_then_energy | edp | energy_under_latency",
+  "latency_limit_ns": null,
+  "_latency_limit_ns": "only for energy_under_latency",
+  "scheduler": "ESO",
+  "_scheduler": "whose reserved rows set our row budget (numRowPhysical - reserved_rows[substrate][scheduler])",
+  "reserved_rows": {
+    "magic": {"ESO": 16, "SIMPLEX": 24, "CONE": 58, "STAR": 70, "LOGIC": 58},
+    "majority": {"ESO": 16, "SIMPLEX": 92, "CONE": 26, "STAR": 72, "LOGIC": 192}
+  },
+  "_reserved_rows": "rows each logic scheduler keeps for intermediates, per substrate (moved unchanged from cli.py FRAMEWORK_OFFSETS_*)",
+  "budget_steps": 13,
+  "_budget_steps": "archive GA runs at PE budgets chip >> k, k = 0 .. budget_steps-1 (13: down to 128 PEs)",
+  "reload_mode": "pipelined",
+  "_reload_mode": "layer-group fallback for our method: pipelined (D4b) | sequential; baselines are always sequential (D14)"
+}
