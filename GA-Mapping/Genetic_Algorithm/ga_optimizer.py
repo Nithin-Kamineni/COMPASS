@@ -294,7 +294,13 @@ def ev_hw(ev: "Evaluation") -> cm.Hardware:
 def archive_add(archive: Dict[Tuple[int, ...], Tuple[float, ...]], k: Tuple[int, ...],
                 ev: "Evaluation") -> bool:
     """Keep points non-dominated in (energy, energy + weight load, PEs, latency)."""
-    p = archive_point(ev)
+    return archive_add_point(archive, k, archive_point(ev))
+
+
+def archive_add_point(archive: Dict[Tuple[int, ...], Tuple[float, ...]], k: Tuple[int, ...],
+                      p: Tuple[float, ...]) -> bool:
+    """``archive_add`` for a point computed elsewhere (``archive_point`` layout), e.g. a converted
+    baseline mapping that pays inter-subarray copies (baselines/import_optipim.rule2_point)."""
     key = p[:4]
     for q in archive.values():
         if all(a <= b for a, b in zip(q[:4], key)):
@@ -608,6 +614,20 @@ def normalize_passes(spec: ProblemSpec, genome: Sequence[int]) -> List[int]:
         if key is None or k < key:
             best, key = g, k
     return best
+
+
+def expand_archive(spec: ProblemSpec, merged: Dict[Tuple[int, ...], Tuple[float, ...]]) -> int:
+    """Add every pass variant of every archived mapping (P3b): same energy, other PE/latency.
+    Used by our archive runs (tools/fit_report.py) and the baseline harness alike. Returns the
+    number of feasible variants evaluated."""
+    n = 0
+    for g in list(merged):
+        for h in pass_variants(spec, g):
+            ev = evaluate_full(spec, h)
+            if ev.feasible:
+                archive_add(merged, tuple(h), ev)
+                n += 1
+    return n
 
 
 def method_archive(spec: ProblemSpec, genomes: Sequence[Sequence[int]],

@@ -555,3 +555,53 @@ if __name__ == "__main__":
     a = ap.parse_args()
     fn = import_heur if a.heur else import_dir
     print(fn(a.logs, a.level, a.arch, a.out, a.substrate, a.chip_pes), "records")
+
+
+# --------------------------------------- re-score through passes + allocator (P6a-4)
+# A converted bank-level mapping is not a plain point of our model: its column may spread over
+# v > 1 stacked subarrays (rule 2), legal only through the row copies of ``transfer_schedule``.
+# ``rule2_point`` scores one genome of such a mapping, or one of its pass variants, with the
+# current cost model plus those copies; ``rule2_archive`` applies the fairness rule of D20 (every
+# method gets the same pass loop: ``ga_optimizer.pass_variants``) and keeps the non-dominated
+# points, in the ``archive_point`` layout the allocator reads (``allocator.points_from_archive``).
+
+def rule2_point(spec, genome: Sequence[int], spread: int, copies: Dict, sub_cfg: Dict,
+                max_T: Optional[int] = None) -> Optional[Tuple[float, ...]]:
+    """(energy, energy + weight load, capacity PEs, latency, t_io, t_compute, weight-load energy,
+    weight host bits, weight array bits, T) of ``genome`` on ``spec`` (whole chip) with ``spread``
+    stacked subarrays per compute PE and ``copies`` = row copies per PE per pass by hop (str or int
+    keys). None when infeasible: columns, capacity (compute PEs x spread) or max_T exceeded, or
+    rows exceeded on a mapping that fits one subarray (spread = 1)."""
+    from .. import cost_model as cm
+    from ..ga_optimizer import spec_counts
+    hw = spec.hw
+    c = spec_counts(spec, genome)
+    v = cm.violations(c, hw, None, max_T if max_T is not None else spec.max_T)
+    cap_pes = c.n_pe * int(spread)
+    if v.col > 0 or v.t > 0 or cap_pes > hw.max_pe or (int(spread) == 1 and v.row > 0):
+        return None
+    b = cm.evaluate(c, hw)
+    cp = {int(h): float(n) for h, n in copies.items()}
+    e_intra, t_intra, _ = copy_cost(sub_cfg, hw, cp, c.n_pe, c.passes)
+    total = b.total + e_intra
+    if c.operands_are_activations:
+        host_bits = array_bits = 0.0
+    else:
+        host_bits = float(cm._host_bits(c.bits_filt, c.unique_filt_bits, hw))
+        array_bits = float(c.bits_filt)
+    return (total, total + b.e_filt_once, float(cap_pes), b.latency + t_intra, b.t_io,
+            b.t_compute + t_intra, b.e_filt_once, host_bits, array_bits, float(c.passes))
+
+
+def rule2_archive(spec, imports: Sequence[Dict], sub_cfg: Dict,
+                  max_T: Optional[int] = None) -> Dict[Tuple[int, ...], Tuple[float, ...]]:
+    """Non-dominated archive of every imported mapping (``{"genome", "spread", "copies"}``) and all
+    its pass variants. Genomes of option A (no passes) index the passes spec unchanged."""
+    from ..ga_optimizer import archive_add_point, pass_variants
+    arc: Dict[Tuple[int, ...], Tuple[float, ...]] = {}
+    for m in imports:
+        for h in pass_variants(spec, m["genome"], max_T):
+            p = rule2_point(spec, h, m["spread"], m["copies"], sub_cfg, max_T)
+            if p is not None:
+                archive_add_point(arc, tuple(h), p)
+    return arc

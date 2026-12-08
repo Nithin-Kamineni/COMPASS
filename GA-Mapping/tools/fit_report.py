@@ -3,6 +3,8 @@
 From GA-Mapping/:
     python3 tools/fit_report.py archive --shard 0/16 --procs 8 --out results_rev1/archives_p3b
     python3 tools/fit_report.py report --archives results_rev1/archives_p3b --json out.json > out.md
+    python3 tools/fit_report.py archive --method random_map --seed 0 \
+        --ours results_rev1/archives_p3b_ga1024 --out results_rev1/archives_random_map_s0
 
 Every knob comes from data_config/experiment.json (Genetic_Algorithm/config.py); ``--set k=v``
 overrides one knob (JSON value) and is recorded.
@@ -13,6 +15,10 @@ at PE budgets chip >> k, k = 0 .. budget_steps-1, keeping the non-dominated (ene
 weight load, PEs, latency) archive of all of them; with passes (P3b) every archived mapping is
 then expanded into its pass variants (same energy, fewer PEs, more time). Row budget =
 numRowPhysical - the rows our scheduler reserves.
+``archive --method <name>`` (P6a-6): a search baseline (``Genetic_Algorithm/baselines/<name>.py``)
+through the shared harness ``baselines/search_common.py`` instead of our GA: same shapes, spec,
+PE budgets and archive rule, equal budget = the ``evals`` of our archive file in ``--ours`` (D22).
+``--method ga`` (default) is our GA, unchanged.
 ``report``: allocate each model (allocator.plan_model: allocator_objective, t_mode, max_T) at
 every capacity; layer groups (fallback) with pipelined reload for ours and sequential reload
 (baselines, D14).
@@ -41,7 +47,7 @@ from Genetic_Algorithm.ga_optimizer import (  # noqa: E402
     with_passes,
 )
 from Genetic_Algorithm.mlir_parser import layer_sort_key  # noqa: E402
-from Genetic_Algorithm.ga_optimizer import archive_point, evaluate_full  # noqa: E402
+from Genetic_Algorithm.ga_optimizer import archive_point, evaluate_full, expand_archive  # noqa: E402
 
 ARCH = cfg.ARCH
 MODELS = ["alexnet", "vgg16", "resnet50", "resnet152", "mobilenet_v2", "efficientnet_b0", "unet", "bert"]
@@ -74,19 +80,6 @@ def unique_shapes(models=None):
             s = load_problem_mlir(f)
             shapes.setdefault(shape_key(s), f)
     return shapes
-
-
-def expand_archive(spec, merged):
-    """Add every pass variant of every archived mapping (P3b): same energy, other PE/latency."""
-    from Genetic_Algorithm.ga_optimizer import archive_add, evaluate_full
-    n = 0
-    for g in list(merged):
-        for h in pass_variants(spec, g):
-            ev = evaluate_full(spec, h)
-            if ev.feasible:
-                archive_add(merged, tuple(h), ev)
-                n += 1
-    return n
 
 
 def _ga_unit(args):
@@ -133,16 +126,49 @@ def archive_job(args, pool=None):
     return fn
 
 
+def method_job(args):
+    """Archive of one unique shape and substrate by a search baseline (P6a-6): the shared harness
+    at every PE budget with our evaluation count (D22). Same file format as ``archive_job``."""
+    key, path, sub, out, exp, method, seed, ours = args
+    from Genetic_Algorithm.baselines import search_common as sc
+    fn = os.path.join(out, sc.archive_name(key, sub))
+    if os.path.exists(fn):
+        return fn
+    spec = layer_spec(path, sub, exp)
+    mod = sc.load_method(method)
+    total = sc.our_evals(ours, key, sub)
+    log(f"{method} s{seed} {sub} {os.path.basename(path)}: budget {total} evals")
+    arc, info = sc.run_method(method, spec, total, int(exp["budget_steps"]), seed, log=log)
+    return sc.write_archive(
+        fn, key=key, layer=os.path.relpath(path, ROOT), sub=sub, archive=arc, evals=info["evals"],
+        seconds=info["seconds"],
+        settings=dict(method=method, objective=mod.OBJECTIVE, seed=seed, **mod.SETTINGS),
+        provenance=cfg.provenance(exp, spec.hw),
+        extra={"pass_variants_evaluated": info["pass_variants_evaluated"], "method": method,
+               "seed": seed, "budget": info["budget"], "budget_source": os.path.relpath(ours, ROOT),
+               "evals_per_budget": info["evals_per_budget"], "stopped_by": info["stopped_by"]})
+
+
 def cmd_archive(a):
     """F8: one archive per unique layer shape (shapes repeated across layers and models are
     searched once; ``report`` maps every layer to its shape's archive). Shard i/n takes every
-    n-th (shape, substrate) job; inside a job its GA runs use ``--procs`` processes."""
+    n-th (shape, substrate) job; inside a job our GA runs use ``--procs`` processes; a baseline
+    (``--method``) runs one job per process."""
     exp = experiment(a)
     shapes = unique_shapes(a.models.split(",") if a.models else None)
-    jobs = [(k, p, s, a.out, exp) for k, p in sorted(shapes.items()) for s in SUBSTRATES]
     i, n = (int(x) for x in a.shard.split("/"))
-    jobs = jobs[i::n]
     os.makedirs(a.out, exist_ok=True)
+    if a.method != "ga":
+        if not a.ours:
+            raise SystemExit("--method needs --ours (our archive directory: the budget, D22)")
+        jobs = [(k, p, s, a.out, exp, a.method, a.seed, a.ours)
+                for k, p in sorted(shapes.items()) for s in SUBSTRATES][i::n]
+        with Pool(a.procs) as pool:
+            for fn in pool.imap_unordered(method_job, jobs):
+                print(fn, flush=True)
+        return
+    jobs = [(k, p, s, a.out, exp) for k, p in sorted(shapes.items()) for s in SUBSTRATES]
+    jobs = jobs[i::n]
     with Pool(a.procs) as pool:
         for j in jobs:
             print(archive_job(j, pool), flush=True)
@@ -156,6 +182,15 @@ def load_archives(d, exp):  # noqa: C901
     arc = {}
     for fn in glob.glob(os.path.join(d, "*.json")):
         x = json.load(open(fn))
+        if "imports" in x:
+            # converted bank-level baseline mappings (OptiPIM, ASIC, HEUR; P6a-4): re-scored with
+            # the current cost model + their inter-subarray copies, then the same pass loop
+            from Genetic_Algorithm.baselines.import_optipim import rule2_archive
+            spec = layer_spec(os.path.join(ROOT, x["layer"]), x["substrate"], exp)
+            sub_cfg = json.load(open(ARCH))["substrates"][x["substrate"]]
+            arc[(x["key"], x["substrate"])] = al.points_from_archive(
+                rule2_archive(spec, x["imports"], sub_cfg, cfg.max_T(exp)))
+            continue
         rec = (x.get("provenance") or {}).get("experiment")
         if rec is None:
             if exp["passes"] or cfg.row_budget(exp, x["substrate"]) != LEGACY_ROWS:
@@ -280,6 +315,9 @@ def main():
     r.add_argument("--shard", default="0/1")
     r.add_argument("--procs", type=int, default=os.cpu_count())
     r.add_argument("--out", required=True)
+    r.add_argument("--method", default="ga", help="ga (ours) or a module of Genetic_Algorithm/baselines")
+    r.add_argument("--seed", type=int, default=0, help="baseline seed (--method only)")
+    r.add_argument("--ours", default="", help="our archive directory: equal budget (--method only)")
     p = sp.add_parser("report")
     p.add_argument("--archives", required=True)
     p.add_argument("--json", default="")
