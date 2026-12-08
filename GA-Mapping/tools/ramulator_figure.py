@@ -26,9 +26,9 @@ OUT = os.path.join(ROOT, "results_rev1", "ramulator")
 STYLE = {"Ours": ("#1f1f1f", "*"), "GAMMA": ("#257de0", "o"), "ARES": ("#f47230", "s"),
          "MEDEA": ("#00b894", "^"), "Random": ("#f2a600", "v"), "Timeloop": ("#ee7fac", "D"),
          "OptiPIM": ("#008a17", "P"), "CIMWise": ("#6a4ce2", "X"), "PIM-DL": ("#ec4647", "h")}
-KEYS = {"energy": ("en_a", "en_s", "Energy per layer (pJ)"),
-        "latency": ("lat_a", "lat_s", "Latency per layer (ns)"),
-        "EDP": ("edp_a", "edp_s", "EDP per layer (pJ·ns)")}
+KEYS = {"energy": ("en_a", "en_s", "energy (pJ)"),
+        "latency": ("lat_a", "lat_s", "latency (ns)"),
+        "EDP": ("edp_a", "edp_s", "EDP (pJ·ns)")}
 
 
 def pearson_r2(x, y):
@@ -69,8 +69,8 @@ def main(argv=None):
     ax.set_yscale("log")
     ax.set_xlim(lo, hi)
     ax.set_ylim(lo, hi)
-    ax.set_xlabel(f"Analytical model: {label[0].lower() + label[1:]}")
-    ax.set_ylabel(f"Ramulator 2 (cycle level): {label[0].lower() + label[1:]}")
+    ax.set_xlabel(f"Analytical {label} per layer")
+    ax.set_ylabel(f"Ramulator 2 {label} per layer")
     ax.grid(True, which="major", color="#e6e6e6", lw=0.4)
     ax.set_axisbelow(True)
     ax.text(0.04, 0.96, f"$R^2$ = {r2:.4f}\nmedian |err| = {med * 100:.1f}%\np95 |err| = {p95 * 100:.1f}%\n"
