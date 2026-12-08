@@ -32,6 +32,7 @@
 | 2b | **C2 — GA-family baselines** (P6b: GAMMA, ARES, MEDEA) | `Run session C2 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅ (harness merged into `rev1`) | read its pilot rows | ✅ merged into `main` 2026-12-08; pilot (ResNet-50 + EfficientNet-B0, seed 0) in `GA-Mapping/results_rev1/published/gap.md`; gate D26: latency only (ARES everywhere, all methods on ResNet-50 at 2 GiB) |
 | 2b | **C3 — Other baselines** (P6c: CIMWise SA, TriCIM allocator, PIM-DL, HEUR gap) | `Run session C3 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅, alongside C2 | read its pilot rows | ✅ merged into `main` 2026-12-08 (`033151b`); gate D26 cases accepted by you (latency only) |
 | 2c | **C4 — Runs** (P7 → P8) | `Run session C4 of CODE_IMPLEMENTATION_PLAN.md` | when C2, C3 and S are ✅ | pick the hardware config from its sweep table | ⬜ |
+| 2c | **C5 — Ramulator 2 check** (P7b: our model vs. cycle-level simulation, energy / latency / EDP) | `Run session C5 of CODE_IMPLEMENTATION_PLAN.md` | **now** (C2 ✅; alongside C4) | answer the C5 decisions (DC5-1 … DC5-5) | ⬜ |
 | 3 | **D — Paper** (P9 → P10 → P11) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | when C4 is ✅ | don't edit on overleaf.com while D runs; review the text diff | ⬜ |
 | — | **Resume** any session that stopped or ran out of context | the same line again | anytime | none | — |
 
@@ -61,6 +62,7 @@ The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-
 | **C2** | **P6b:** GAMMA, ARES (relabels R1.5's `pimdl` citation), MEDEA, each in its own `baselines/<name>.py` on the harness; pilot rows |
 | **C3** | **P6c:** CIMWise nested simulated annealing, TriCIM allocator (on our archives), PIM-DL (PACT'21), `heur.py` for the 107 layers without traces; pilot rows |
 | **C4** | **P7:** factorial (mapper × scheduler × substrate × seeds), hardware sweep, GA population/k ablation, NSGA-II fronts, pipelining check, `Results_rev1/SUMMARY.md`. **P8:** ReRAM endurance, MIP checker, 16-bit Table 1 re-runs, k/m rule |
+| **C5** | **P7b:** OptiPIM's Ramulator 2 PIM extension set to our hardware, converter from our genomes to its traces, weight-write commands, command-counter energy; sampled layer mappings of ours and the C2/C3 baselines; analytical vs. simulated latency, energy and EDP (refreshed Fig. 12) |
 | **D** | **P9:** one script per figure/table + PROVENANCE.md + release cleanup. **P10:** `main.tex` edits (REVISION_CHANGES_PLAN §3) + new name. **P11:** `rebuttal.tex` responses, latexdiff, build check |
 
 ---
@@ -638,6 +640,36 @@ Compute: about 15 CPU-h per search method per seed for all 119 shapes × 2 subst
 - [ ] ReRAM endurance: writes per row per inference; lifetime with and without rotating the freed rows.
 - [ ] MIP: `z` binary + `verify_schedule()` on all stored schedules (R3.1). D16a: 16-bit decomposition re-runs for Table 1. The rule-based k/m from netlist statistics, checked against existing logs (R2.5).
 - [ ] Output reuse between layers, if the layouts match (R2.2).
+
+## Phase P7b — Ramulator 2 check of the cost model (session C5) ⬜
+
+**Goal.** Re-validate the analytical cost model as it is now (after P3/P3b: input buffer, channel contention, weight reloads, passes) against a cycle-level simulator, for **latency, energy and EDP**, on the mappings the paper compares. It replaces the old Fig. 12 (D18), whose script and data are not in the repo and which checks a pre-P3 model. The mapping is the same in both; what is checked is whether our numbers for it are right. Main results stay analytical; the simulator is the check.
+
+**Simulator.** `Baselines/OptiPIM/simulator` = Ramulator 2.0 + OptiPIM's PIM extension (PIM commands SASEL/SARD/SAWR/BKRD/BKWR, `PimTrace` frontend, `SimDRAM` and `FIMDRAM` code generators). Its trace format is per-dimension (L2, L0, L1) bounds + the loop-order coefficient triple, i.e. **our genome** (our encoding came from OptiPIM), so the converter is direct. OptiPIM's own check (their Fig. 9, re-computed from `exp_results/fig9/`, 10,280 traces): SIMDRAM R² (log) 0.9999, median |error| 0.5 %, p95 3.5 %; HBM-PIM R² 0.984, median 3.4 %, p95 35 %.
+
+**No artificial variation.** The scatter shows whatever the simulator returns. Differences come only from effects our model does not have: refresh (AllBank refresh manager), FR-FCFS reordering, row-buffer conflicts, tFAW/tRRD activation limits, bank-group timing, and real contention on the channel bus. If the agreement comes out near-perfect, that is reported as is (with the reason), never perturbed.
+
+### Tasks
+- [ ] **C5-0 Build.** Clean build on a compute node (gcc 12, cmake 3.30); OptiPIM's two shipped configs run. (Build check 2026-12-08: see the status line below.)
+- [ ] **C5-1 Hardware = ours (DC5-2).** A Ramulator config generated from `data_config/dram.json` (channels, banks per channel, PEs per bank, rows/cols, capacity 8 and 2 GiB, channel bandwidth) and the cited timings in `dram.sources.md`; written by a script, its values recorded in each result file. The OptiPIM preset's tRC < tRAS + tRP (S14) is not used.
+- [ ] **C5-2 Converter.** `tools/ramulator_trace.py`: our genome (+ passes as extra outer iterations, + layer shape, stride, dilation) → `conv2d`/`fc` trace. Test: OptiPIM's own random traces round-trip through our genome unchanged; for 5 layers the simulator run is checked by hand (command counts = what the mapping implies).
+- [ ] **C5-3 Weight writes (DC5-3).** OptiPIM's SIMDRAM codegen emits nothing for weights ("Nothing for weight in SIMDRAM"): add weight-write instructions (host → bank WR bursts, then in-bank SAWR), so a baseline's per-layer reload (D27) and our pipelined reload are simulated, not added analytically. Off by a flag, so OptiPIM's original behaviour is reproducible; their Fig. 9 points re-run unchanged with the flag off as a regression test.
+- [ ] **C5-4 Energy from events (DC5-4).** Enable the `cmd_counter` plugin; energy = Σ (command count × per-command energy), the per-command energies being the same cited values our model uses (E_data 3.97 pJ/bit, activation 112 fJ/bit, compute per add, copy). EDP = simulated energy × simulated latency, against analytical energy × analytical latency.
+- [ ] **C5-5 Sample (DC5-5).** Mappings: ours + GAMMA, ARES, MEDEA, Random, Timeloop, OptiPIM, CIMWise, PIM-DL, on every unique shape of the pilot models (ResNet-50, EfficientNet-B0), 8 and 2 GiB, SIM-DRAM (DC5-1). Cache per shape × mapping × config fingerprint (rule 10). Long layers: full simulation if it finishes within the job limit, else OptiPIM's time-step sampling (`sim_timesteps`) with the extrapolation recorded per point (DC5-5).
+- [ ] **C5-6 Smoke.** One layer, ours + one baseline, both capacities, before the array (rule 3).
+- [ ] **C5-7 Array + report.** sbatch array on `rewetz-b`; `results_rev1/ramulator/check.md`: per metric (latency, energy, EDP) R² on log values, MAPE, median/p95 error, worst 10 points with the term that differs; **model-level**: baseline ÷ ours analytical vs. simulated for every pilot cell, and whether any D26 verdict changes sign. Figure data for a 3-panel log-log scatter (latency | energy | EDP, colour = method).
+- [ ] **C5-8** Review (rule 5), merge into `main`, tick here; hand the figure and one scoping sentence to session D (replaces D18's sentence).
+
+### Decisions for you (suggested option first)
+| # | Question | Options |
+|---|---|---|
+| DC5-1 | Which substrates are simulated? | **(a) SIM-DRAM only**; MAGIC stays analytical with one sentence (Ramulator models DRAM; there is no ReRAM crossbar timing model in it). (b) Also MAGIC, with ReRAM read/write/MAGIC-NOR timings put into the PIM device model from cited sources (a new device model, ~1 extra day, weaker as validation because we wrote it) |
+| DC5-2 | Which hardware in the simulator? | **(a) Ours** (from `dram.json`, cited timings), so the check validates the chip in the paper. (b) OptiPIM's HBM3 preset as shipped (comparable to their Fig. 9, but not our chip, and its tRC is inconsistent, S14) |
+| DC5-3 | Weight loading | **(a) Simulated** (C5-3): the D26 latency cases hinge on the reload term, so it is the term most worth checking. (b) Compute + I/O only in the simulator, reload added analytically (cheaper; the figure then checks less than the paper claims) |
+| DC5-4 | Energy source | **(a) Command counts from the simulator × our cited per-command energies** (event-accurate counts, same unit costs, so energy differences = counting differences). (b) Latency only, energy stays analytical (no EDP panel) |
+| DC5-5 | Size of the sample | **(a) All unique shapes of the 2 pilot models × 9 mappers × 2 capacities** (~2,000 simulations), with time-step sampling for long layers. (b) A smaller random sample (~300). (c) All 8 models later, after C4 |
+
+**Status (2026-12-08).** Planned; OptiPIM simulator build check submitted (job 54693780, scratch `scratch_c5/`).
 
 ## Phases P9–P11 — after the code (session D) ⬜
 P9: one script per figure and table, plus PROVENANCE.md and release cleanup. P10: `main.tex` edits from REVISION_CHANGES_PLAN §3. P11: rebuttal.tex responses, latexdiff, build check.
