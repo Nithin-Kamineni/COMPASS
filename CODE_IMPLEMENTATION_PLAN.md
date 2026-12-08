@@ -10,7 +10,7 @@
    ┌───────────────────────┐        ┌──────────────────────────────┐   ┌─────────────────────────────┐
    │ A, A2  GA + model     │──┐     │ C  "Baseline harness" P6a    │──►│ C2 "GA-family baselines"    │──┐
    │ B      baseline       │  ├────►│  re-score, MAGIC copy cost,  │   │  P6b GAMMA, ARES, MEDEA     │  │   ┌──────────────────┐   ┌──────────────┐
-   │        sources        │──┘     │  harness, Random, Timeloop,  │   └─────────────────────────────┘  ├──►│ C4 "Runs" P7, P8 │──►│ D  "Paper"   │
+   │        sources        │──┘     │  harness, Random, Timeloop,  │   └─────────────────────────────┘  ├──►│ C4 "Runs" P7, P8 │──►│ Z  "Paper"   │
    └───────────────────────┘        │  12-layer PILOT  ◄── YOU look│   ┌─────────────────────────────┐  │   │  full runs,      │   │  P9→P10→P11  │
                                     └──────────────────────────────┘──►│ C3 "Other baselines"        │──┤   │  hardware sweep  │   └──────────────┘
                                                                        │  P6c CIMWise SA, TriCIM,    │  │   └────────┬─────────┘
@@ -31,12 +31,14 @@
 | 2 | **S — Scheduler baseline** (P6d: MAPSIM) | `Run session S of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside C (touches only `MILP-Scheduling/` and `Baselines/MAPSIM/`) | none | ✅ (merged into `rev1` 2026-12-08, `7c19c9d`) |
 | 2b | **C2 — GA-family baselines** (P6b: GAMMA, ARES, MEDEA) | `Run session C2 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅ (harness merged into `rev1`) | read its pilot rows | ✅ merged into `main` 2026-12-08; pilot (ResNet-50 + EfficientNet-B0, seed 0) in `GA-Mapping/results_rev1/published/gap.md`; gate D26: latency only (ARES everywhere, all methods on ResNet-50 at 2 GiB) |
 | 2b | **C3 — Other baselines** (P6c: CIMWise SA, TriCIM allocator, PIM-DL, HEUR gap) | `Run session C3 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅, alongside C2 | read its pilot rows | ✅ merged into `main` 2026-12-08 (`033151b`); gate D26 cases accepted by you (latency only) |
-| 2c | **C4 — Runs** (P7 → P8) | `Run session C4 of CODE_IMPLEMENTATION_PLAN.md` | when C2, C3 and S are ✅ | pick the hardware config from its sweep table | ⬜ |
+| 2c | **C4 — Runs** (P7 → P8) | `Run session C4 of CODE_IMPLEMENTATION_PLAN.md` | when C2, C3 and S are ✅ | pick the hardware config from its sweep table | 🔄 running (2026-12-08): sweep submitted first (DC4-1); factorial waits for your pick |
 | 2c | **C5 — Ramulator 2 check** (P7b: our model vs. cycle-level simulation, energy / latency / EDP) | `Run session C5 of CODE_IMPLEMENTATION_PLAN.md` | **now** (C2 ✅; alongside C4) | look at the random-pool results (DC5-5) before the rest runs | ⬜ |
-| 3 | **D — Paper** (P9 → P10 → P11) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | when C4 is ✅ | don't edit on overleaf.com while D runs; review the text diff | ⬜ |
+| 2d | **D — MIP scheduler** (P8b: R3.1, R2.5, R3.7; 16-bit adder first) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | **now** (touches only `MILP-Scheduling/`, alongside C4/C5) | answer DD-1 … DD-4; look at the 16-bit adder results before other netlists run | ⬜ |
+| 2e | **Y — Results runs** (every result and ablation the paper still needs, ours and baselines) | `Run session Y of CODE_IMPLEMENTATION_PLAN.md` | after C4, C5 and D; **its list of runs comes from you** (not planned yet) | give the list of results-section runs | ⬜ |
+| 3 | **Z — Paper** (P9 → P10 → P11) | `Run session Z of CODE_IMPLEMENTATION_PLAN.md` | when Y is ✅ | don't edit on overleaf.com while Z runs; review the text diff | ⬜ |
 | — | **Resume** any session that stopped or ran out of context | the same line again | anytime | none | — |
 
-The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-07). **Since 2026-12-08 everything is merged into `main`** (rev1, rev1-A, -A2, -B, -C, -S; pushed to GitHub): new sessions (C2, C3, C4, D) branch from `main` and merge back into `main` (read `rev1` as `main` in the rules below). Cluster jobs up to 600 CPU-h are pre-approved (D11), so sessions submit them without asking.
+The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-07). **Since 2026-12-08 everything is merged into `main`** (rev1, rev1-A, -A2, -B, -C, -S; pushed to GitHub): new sessions (C2, C3, C4, C5, D, Y, Z) branch from `main` and merge back into `main` (read `rev1` as `main` in the rules below). Cluster jobs up to 600 CPU-h are pre-approved (D11), so sessions submit them without asking.
 
 > **⚠ Re-score before any comparison (2026-12-07).** `rev1` now charges compute energy per column: SIM-DRAM 3.15 pJ and MAGIC 1.97 pJ per 16-bit add, multiply = 16 adds, `E_data` = 3.97 pJ/bit (accepted by the user; sources in `GA-Mapping/data_config/dram.sources.md` §9). Every result scored before merge `9e30647` used the old energies and is stale: session B's `GA-Mapping/Results_rev1/optipim*/` and `optipim_heur/` files (OptiPIM, ASIC, HEUR), and session A's `results_rev1/archives/` + `fit_report.md` (replaced by `archives_v2/` + `fit_report_v2.md`). Sessions B and C re-score all baseline mappings with the current `cost_model` before P6/P7 use them, and every result file records the git hash it was scored with.
 
@@ -63,7 +65,9 @@ The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-
 | **C3** | **P6c:** CIMWise nested simulated annealing, TriCIM allocator (on our archives), PIM-DL (PACT'21), `heur.py` for the 107 layers without traces; pilot rows |
 | **C4** | **P7:** factorial (mapper × scheduler × substrate × seeds), hardware sweep, GA population/k ablation, NSGA-II fronts, pipelining check, `Results_rev1/SUMMARY.md`. **P8:** ReRAM endurance, MIP checker, 16-bit Table 1 re-runs, k/m rule |
 | **C5** | **P7b:** OptiPIM's Ramulator 2 PIM extension set to our hardware, converter from our genomes to its traces, weight-write commands, command-counter energy; sampled layer mappings of ours and the C2/C3 baselines; analytical vs. simulated latency, energy and EDP (refreshed Fig. 12) |
-| **D** | **P9:** one script per figure/table + PROVENANCE.md + release cleanup. **P10:** `main.tex` edits (REVISION_CHANGES_PLAN §3) + new name. **P11:** `rebuttal.tex` responses, latexdiff, build check |
+| **D** | **P8b:** MIP scheduler (R3.1 formulation + checker + proof, R2.5 k/m rule, R3.7 Table 2/3 + Fig. 11 re-runs), 16-bit adder first |
+| **Y** | All remaining result and ablation runs for the paper (list from you) |
+| **Z** | **P9:** one script per figure/table + PROVENANCE.md + release cleanup. **P10:** `main.tex` edits (REVISION_CHANGES_PLAN §3) + new name. **P11:** `rebuttal.tex` responses, latexdiff, build check |
 
 ---
 
@@ -126,7 +130,7 @@ An independent review subagent was given the code, not the session's conclusions
 
 | # | Finding / choice (flagged under rule 6) | Where | Affects |
 |---|---|---|---|
-| B-1 | **Two different papers are called "PIM-DL" (resolved 2026-12-07).** OptiPIM's "PIMDL" baseline (its ref. [65]) is Zhou et al., PACT'21 (bib `pimdlGA`). You uploaded it, and `Baseline-Papers/PIM-DL-PACT21/GUIDE.md` is written. Its GA (3000 generations; swap mutation; position crossover; population size and rates not stated) only places layers onto memory blocks and optimizes execution time. Per-layer layouts come from two dynamic programs (§IV-A/B). So OptiPIM's per-operator GA with a 1-hour cap is OptiPIM's adaptation, and P6's PIM-DL must say which of the two it follows. `Baseline-Papers/PIM-DL/` holds the other paper, Li et al., ASPLOS'24 (an exhaustive search, no GA). Separately, `main.tex` L751 describes the ASPLOS'24 Algorithm 1 but cites `\cite{pimdl}`, which is ARES in `references.bib` (session D) | PIM-DL-PACT21/, PIM-DL/, ARES/ GUIDE.md | P6 PIM-DL baseline, P10 citations |
+| B-1 | **Two different papers are called "PIM-DL" (resolved 2026-12-07).** OptiPIM's "PIMDL" baseline (its ref. [65]) is Zhou et al., PACT'21 (bib `pimdlGA`). You uploaded it, and `Baseline-Papers/PIM-DL-PACT21/GUIDE.md` is written. Its GA (3000 generations; swap mutation; position crossover; population size and rates not stated) only places layers onto memory blocks and optimizes execution time. Per-layer layouts come from two dynamic programs (§IV-A/B). So OptiPIM's per-operator GA with a 1-hour cap is OptiPIM's adaptation, and P6's PIM-DL must say which of the two it follows. `Baseline-Papers/PIM-DL/` holds the other paper, Li et al., ASPLOS'24 (an exhaustive search, no GA). Separately, `main.tex` L751 describes the ASPLOS'24 Algorithm 1 but cites `\cite{pimdl}`, which is ARES in `references.bib` (session Z) | PIM-DL-PACT21/, PIM-DL/, ARES/ GUIDE.md | P6 PIM-DL baseline, P10 citations |
 | B-2 | **OptiPIM runs at bank level, as in its paper.** At subarray level its code fails or misbehaves: (a) 46 layers end without an optimum, 41 of them "infeasible" because of its own variable bounds (IIS = channel/bandwidth chain); (b) it hard-codes 16 PUs per channel, so it spreads each layer over about 1M subarrays. Bank-level mappings are converted by the rule in `Baseline-Papers/OptiPIM/GUIDE.md` ("Bank → subarray"). Subarray-level results are kept as a check | `Results_rev1/optipim/SUMMARY.md` | P6 OptiPIM column |
 | B-3 | **Data movement between subarrays for the computation (bank-level conversion, rule 2; revised 2026-12-07 at your request).** A converted column taller than one subarray holds its most-used values in the compute subarray. Every use of any other value is a LISA row copy at its hop distance: [LISA] Table 1, 0.09/0.12/0.17 µJ and 148.5/196.5/260.5 ns per 8 KB row for 1/7/15 hops, now `substrates.majority.LISA_copy` in `dram.json`, `dram.sources.md` §8. Result on SIM-DRAM: copies are **59% of OptiPIM-bank's total energy** (per spread layer median 47%, range 18–78%), 59% for ASIC-bank and 90% for HEUR, and 11% / 18% / 47% of latency. The earlier "median 20%" counted each overflow row once; that count is kept only as `e_intra_once_lower_bound` and is 4.2× smaller. MAGIC has no published copy model: only the 0.0238 pJ/bit cell write is charged, as a lower bound (2% of energy), and its latency is not reported. Worked example: ResNet-50 conv12, in `Baseline-Papers/OptiPIM/GUIDE.md` and a unit test | dram.json, `Results_rev1/optipim/SUMMARY.md` | OptiPIM, ASIC, HEUR scores |
 | B-4 | **OptiPIM settings** are as published (its `test.sh`) except `--storage-method 2`, which keeps outputs in the column too (SIMDRAM's rule and ours). OptiPIM keeps its own Gurobi 400 s limit; a run without a proven optimum is recorded as `no_optimal`. Built with Gurobi 11.0.1 (the 12.0.2 module has no C++ API; the paper used 11.0.3) | `optipim_run.py` | — |
@@ -156,8 +160,8 @@ DBLP and Google Scholar block automated queries from the cluster, so do a 1-minu
 
 | Comment | Answered by | Code? | Gap / note | Closed by (evidence, filled in by sessions) |
 |---|---|---|---|---|
-| R1.1 name | P9/P10 | no | needs D17 | B (sources): `Baseline-Papers/COMPASS-R12/GUIDE.md` (what the other COMPASS does; the collision is name only). Rename: D |
-| R1.2, R1.6, R2.8 related work | P4 papers → P10 text | no | — | B (sources): "How it relates to our paper" in COMPASS-R12, MIREDO, Fast-OverlaPIM, PIMSYN GUIDEs; CoSA, OptiPIM, PIM-DL (B-1) GUIDEs. Text: D (P10) |
+| R1.1 name | P9/P10 | no | needs D17 | B (sources): `Baseline-Papers/COMPASS-R12/GUIDE.md` (what the other COMPASS does; the collision is name only). Rename: Z |
+| R1.2, R1.6, R2.8 related work | P4 papers → P10 text | no | — | B (sources): "How it relates to our paper" in COMPASS-R12, MIREDO, Fast-OverlaPIM, PIMSYN GUIDEs; CoSA, OptiPIM, PIM-DL (B-1) GUIDEs. Text: Z (P10) |
 | R1.3 GA not new | **P2** (factor-move, repair, measured table) | ✅ | — | A: P2 table (bench/ga_bench.py, 9,600+2,560 runs): constraint-directed factor-move repair (F3) cuts the worst run from +19.5% to +3.5%; free factor-move mutation (F2) helps only without repair. Open: paper text (D) A2: population sweep (1024 × 200, 2 restarts: 320/320 bench pairs at the best known; exhaustive check of 6 GEMM layers: GA finds the global optimum 12/12); niching knob F15 measured. |
 | R1.4 rolling horizon | P10 text | no | — | |
 | R1.5 citation | P10 | no | — | |
@@ -173,7 +177,7 @@ DBLP and Google Scholar block automated queries from the cluster, so do a 1-minu
 | R3.2 capacity | **P1/P3** (enforced, 8 or 2 GiB) | ✅ | — | A: per-layer cap + whole-model knapsack (`allocator.py`, `tests/test_allocator.py`); fit report `results_rev1/fit_report.md`. Result: 8 GiB kept (2 GiB fails) A2 (P3b): with passes all 8 models fit at 8 GiB and at 2 GiB, every model within 0.1% of its per-layer energy optimum; the 5 that reloaded save 13–30% energy and 5.6–21.7 GB of ReRAM writes per inference (`p3b_tables.md`). |
 | R3.3 energy model | **P1** cost model, **P3** weights-in-memory, **P6** shared scoring | ✅ | — | A (partial): one cost model (`cost_model.py`), E_data 3.98 everywhere, breakdown in every result JSON; baselines scored by it: C (P6) |
 | R3.4 factorial | **P6 + P7** | ✅ | — | B (partial): OptiPIM, ASIC and HEUR mappings for every layer, scored by `cost_model` (`Results_rev1/optipim*`); factorial: C S (partial): scheduler baseline MAPSIM on all 66 netlists, `MILP-Scheduling/Results_rev1/mapsim.md`; its row needs enter the factorial in C4 |
-| R3.5 operator coverage | **P1** depthwise/transposed, P3 attention (D12), P10 coverage table | ✅ | accuracy via D15 | A: depthwise (33 layers), transposed conv (4 U-Net layers), attention operands (D12), BERT K/V; tests `test_parsed_depthwise_and_transposed_layers`, `test_attention_operand_charged_per_inference`. Accuracy (D15): D |
+| R3.5 operator coverage | **P1** depthwise/transposed, P3 attention (D12), P10 coverage table | ✅ | accuracy via D15 | A: depthwise (33 layers), transposed conv (4 U-Net layers), attention operands (D12), BERT K/V; tests `test_parsed_depthwise_and_transposed_layers`, `test_attention_operand_charged_per_inference`. Accuracy (D15): Z |
 | R3.6 reproducibility | **P2** (stop rule, settings logged) + P7 (5 seeds) | ✅ | — | A (partial): seeds and all GA settings written into every result JSON (`ga`, `git`, `wall_seconds`); 10-seed spread in the P2 table; F9 stall rule available (`--stall-generations`). 5-seed runs: C |
 | R3.7 Fig. 11 | P8 (D16) + P9 re-plot | partial | needs D16 | |
 | R3.8 Pareto | **P2** NSGA-II + **P7** equal budget + all baselines | ✅ | — | A (partial): `run_nsga2` (F12). Fronts at equal budget: C (P7) A2: T trades crossbars and latency at equal energy; allocator objectives energy-then-latency (0.1% tolerance, D21), latency-then-energy, EDP, energy under a latency limit (`allocator.select`, brute-force tests). |
@@ -525,7 +529,7 @@ Every method's mappings are scored by `cost_model.py` under the same weights-in-
 ### P6b — GA-family baselines (session C2) ✅
 All three reuse our GA machinery (`run_ga`, `run_nsga2`) with **their** operators and settings swapped in, so the only difference from ours is the search method.
 - [x] **P6b-1 GAMMA** (Kao & Krishna ICCAD'20, `Baseline-Papers/GAMMA/`, code github.com/maestro-project/gamma, MIT). Genes per dimension = our triple/quad index (its (dimension, tile) pairs); its Reorder = our 4 loop-order genes; its parallel-dimension mutation = moving a factor between L2 and L1/L0. Operators: crossover that swaps tile sizes, tile mutation, parallel-dimension mutation, reorder. Growth and Aging (adding/removing a memory level) do not apply to our fixed levels; say so in the paper. Population 200, all rates 0.5 (published), elite as in its code. Objective energy (GAMMA supports energy, D23). Budget D22. Read its code for the exact operator definitions before writing ours.
-- [x] **P6b-2 ARES** (`Baseline-Papers/ARES/GUIDE.md`): GA with genes for loop binding and tile sizes; crossover swaps tile sizes; mutation changes tile, order and parallel dimension. **Fitness = latency** (ARES has no energy model, D23). Unstated settings (population, rates) = GAMMA's, recorded. Also note for session D: `main.tex` L751 `\cite{pimdl}` is ARES (R1.5), so the paper's "PIM-DL" description must become ARES or PIM-DL (PACT'21) consistently.
+- [x] **P6b-2 ARES** (`Baseline-Papers/ARES/GUIDE.md`): GA with genes for loop binding and tile sizes; crossover swaps tile sizes; mutation changes tile, order and parallel dimension. **Fitness = latency** (ARES has no energy model, D23). Unstated settings (population, rates) = GAMMA's, recorded. Also note for session Z: `main.tex` L751 `\cite{pimdl}` is ARES (R1.5), so the paper's "PIM-DL" description must become ARES or PIM-DL (PACT'21) consistently.
 - [x] **P6b-3 MEDEA** (`Baseline-Papers/MEDEA/GUIDE.md`): NSGA-II over (energy, latency, PEs) — extend `run_nsga2` from 2 to 3 objectives (a new function, `run_nsga2` itself stays as is for R3.8) with MEDEA's domain operators. Returns its whole front; the allocator picks (D23). Budget D22.
 - [x] **P6b-4** Pilot rows (P6a-9 tool), gate D26. Review (rule 5), merge, tick.
 
@@ -636,9 +640,25 @@ Compute: about 15 CPU-h per search method per seed for all 119 shapes × 2 subst
 
 - [ ] One-layer smoke job before each array; shard with `--shard i/n` on `rewetz-b`. Write `Results_rev1/SUMMARY.md` with one table per run.
 
+**Session C4 (2026-12-08), branch `rev1-C4`, worktree `../ESO_C4`.** Decisions (by you, 2026-12-08):
+
+| # | Question | Decision |
+|---|---|---|
+| DC4-1 | Order of sweep and factorial | **Sweep first**, you pick the hardware, then the factorial runs once at that configuration; GA ablation, pipelining check and P8 run while you decide |
+| DC4-2 | Compute scope | **Run the mappers mainly.** The MIP scheduler results for the adder/multiplier netlists stand (close to optimal): no MIP re-runs (D16a's Table 1 re-runs dropped); the scheduler factor of the factorial enters only through each scheduler's reserved rows |
+| DC4-3 | Rows of the imported baselines (OptiPIM, ASIC/CoSA, HEUR) | **They reserve the rows of the cell's scheduler** (256 − reserved data rows per subarray), as the original paper gave them CONE's rows; until now they used all 256 rows |
+
+Choices made in code (rule 6):
+
+| # | Choice | Why |
+|---|---|---|
+| C4-1 | Sweep baselines = TriCIM, PIM-DL, CIMWise (the three lowest-energy baselines against ours at the default, P6c); the others (1.26–8× ours) are not re-run per configuration; models ResNet-50 + EfficientNet-B0, seed 0 | DC4-1 (cheap sweep) |
+| C4-2 | A configuration keeps 32 banks/channel, 256 columns/PE, 409.6 bit/ns per channel (= one HBM2E or HBM3 channel) and the capacity (PEs per bank follow); rows 512: SIM-DRAM energy per add × rows/256 (bitline length, the scaling dram.json already applies to Ambit's 1024-row value), MAGIC per-cell values unchanged; MAGIC computes in every crossbar of a bank (as at the default) | physics of the existing dram.json derivations |
+| C4-3 | MAPSIM's reserved rows = its one-array intermediate rows for the 16-bit multiplier, the same rule that gives MIP 16 / CONE 26 (SIM-DRAM) and 16 / 58 (MAGIC) from Table 1: SIM-DRAM 67 (`mapsim.md`), MAGIC from ISCAS-85 c6288 (16×16 multiplier, NOR netlist in `MILP-Scheduling/data/MAGIC-NOR_iscas85/`) | Table 1 rule |
+
 ## Phase P8 — Optional (session C4) ⬜
 - [ ] ReRAM endurance: writes per row per inference; lifetime with and without rotating the freed rows.
-- [ ] MIP: `z` binary + `verify_schedule()` on all stored schedules (R3.1). D16a: 16-bit decomposition re-runs for Table 1. The rule-based k/m from netlist statistics, checked against existing logs (R2.5).
+- [ ] ~~MIP items~~ **moved to session D (P8b), 2026-12-08.** Was: MIP: `z` binary + `verify_schedule()` on all stored schedules (R3.1). D16a: 16-bit decomposition re-runs for Table 1. The rule-based k/m from netlist statistics, checked against existing logs (R2.5).
 - [ ] Output reuse between layers, if the layouts match (R2.2).
 
 ## Phase P7b — Ramulator 2 check of the cost model (session C5) ⬜
@@ -655,14 +675,16 @@ Compute: about 15 CPU-h per search method per seed for all 119 shapes × 2 subst
 - [ ] **C5-2 Converter.** `tools/ramulator_trace.py`: our genome (+ passes as extra outer iterations, + layer shape, stride, dilation) → `conv2d`/`fc` trace. Test: OptiPIM's own random traces round-trip through our genome unchanged; for 5 layers the simulator run is checked by hand (command counts = what the mapping implies).
 - [ ] **C5-3 Weight writes (DC5-3).** OptiPIM's SIMDRAM codegen emits nothing for weights ("Nothing for weight in SIMDRAM"): add weight-write instructions (host → bank WR bursts, then in-bank SAWR), so a baseline's per-layer reload (D27) and our pipelined reload are simulated, not added analytically. Off by a flag, so OptiPIM's original behaviour is reproducible; their Fig. 9 points re-run unchanged with the flag off as a regression test.
 - [ ] **C5-4 Energy from events (DC5-4).** Enable the `cmd_counter` plugin; energy = Σ (command count × per-command energy), the per-command energies being the same cited values our model uses (E_data 3.97 pJ/bit, activation 112 fJ/bit, compute per add, copy). EDP = simulated energy × simulated latency, against analytical energy × analytical latency.
+- [ ] **C5-4b Non-idealities R2.1 asks about (your request, 2026-12-08).** The reviewer names back-pressure, communication traffic and placement-dependent access times; the simulator is where they are shown. Each one is a real, cited mechanism that can be switched on/off, never a tuned noise term: **back-pressure** = finite controller read/write queues (Ramulator's queue sizes, FR-FCFS) stalling the host stream; **communication traffic** = channel-bus contention and turnaround (tWTR, tRTW), refresh (AllBank), tFAW/tRRD activation limits, bank conflicts from the address mapping; **placement-dependent access** = channel/bank position from the address mapper, and for MAGIC the tile H-tree distance (LerGAN, `dram.sources.md` §8) in our ReRAM device model. Report: per mechanism, its share of the simulated − analytical gap (all on vs. each off), on the C5-5 sample. **If the gap of a metric exceeds the agreed band (DC5-6), the analytical model gets an explicit, cited term for that mechanism** (and every result is re-scored), so analytical and simulated agree because both model it, not because the simulator was adjusted. The simulator settings stay at the device's published values.
 - [ ] **C5-5 Sample (DC5-5).** Mappings: ours + GAMMA, ARES, MEDEA, Random, Timeloop, OptiPIM, CIMWise, PIM-DL, on every unique shape of the pilot models (ResNet-50, EfficientNet-B0), 8 and 2 GiB, SIM-DRAM (DC5-1). Cache per shape × mapping × config fingerprint (rule 10). Long layers: full simulation if it finishes within the job limit, else OptiPIM's time-step sampling (`sim_timesteps`) with the extrapolation recorded per point (DC5-5).
 - [ ] **C5-6 Smoke.** One layer, ours + one baseline, both capacities, before the array (rule 3).
 - [ ] **C5-7 Array + report.** sbatch array on `rewetz-b`; `results_rev1/ramulator/check.md`: per metric (latency, energy, EDP) R² on log values, MAPE, median/p95 error, worst 10 points with the term that differs; **model-level**: baseline ÷ ours analytical vs. simulated for every pilot cell, and whether any D26 verdict changes sign. Figure data for a 3-panel log-log scatter (latency | energy | EDP, colour = method).
-- [ ] **C5-8** Review (rule 5), merge into `main`, tick here; hand the figure and one scoping sentence to session D (replaces D18's sentence).
+- [ ] **C5-8** Review (rule 5), merge into `main`, tick here; hand the figure and one scoping sentence to session Z (replaces D18's sentence).
 
 ### Decisions (decided by you, 2026-12-08)
 | # | Question | Decision |
 |---|---|---|
+| DC5-6 | Agreement band for C5-4b (open, suggested) | **Median |error| ≤ 5 %, p95 ≤ 15 % per metric** (OptiPIM's own HBM-PIM check: 3.4 % / 35 %); outside it → add the analytical term, as C5-4b says |
 | DC5-1 | Which substrates are simulated? | **SIM-DRAM and MAGIC.** MAGIC needs a ReRAM device model in the PIM extension (Ramulator has none): crossbar read/write and MAGIC-NOR timings from cited sources, each written into `dram.sources.md` (rule 9); the paper says this MAGIC model is ours, the SIM-DRAM one OptiPIM's |
 | DC5-2 | Which hardware in the simulator? | **Ours**, generated from `dram.json` + cited timings (C5-1) |
 | DC5-3 | Weight loading | **Simulated the way our design does it:** ours = weights resident, pipelined reload only into banks that are not computing (D14, D19), passes as in P3b; baselines = weights written before every layer (D27). Weight-write commands are added to the code generators (C5-3) |
@@ -671,7 +693,49 @@ Compute: about 15 CPU-h per search method per seed for all 119 shapes × 2 subst
 
 **Status (2026-12-08).** Decisions taken. **C5-0 build passes** (gcc 12.2 + cmake 3.30, clean copy, 1 min, no errors). Smoke on a hand-written 3×3 conv (64→64, 56×56): HBM-PIM config 7.23 M cycles, 37 s, 1 GB. SIMDRAM config: OOM at 8 GB; at 48 GB it caps the trace at 10 M of 66.6 M lines (OptiPIM's own limit, extrapolated by line count), 370 s, 8.6 GB; with time-step sampling (1,898 of 32,256 steps, extrapolated by step count) 136 s, 1.4 GB. Both extrapolations give 1.6510e9 cycles (0.001 % apart), so SIMDRAM runs use time-step sampling (~2 GB, ~2 min per layer), recorded per point. Scratch: `scratch_c5/`.
 
-## Phases P9–P11 — after the code (session D) ⬜
+## Phase P8b — MIP scheduler (session D) ⬜
+
+**Why (your decision, 2026-12-08).** R3.1 (formulation), R2.5 (k, m tuning) and R3.7 (Fig. 11, Tables 2 and 3) need scheduler code and re-runs; this **replaces DC4-2's "no MIP re-runs"** and P8's MIP line. Start with the **16-bit adder** (MAJ for SIM-DRAM, NOR for MAGIC): see whether runtime or peak memory improves, and build evidence a reviewer can check. Other netlists run only after you have looked at the 16-bit results. Worktree `../ESO_D`, branch `rev1-D`; only `MILP-Scheduling/` (and its results) is touched.
+
+**Table numbering (paper as compiled).** Table 1 = notation; **Table 2** (`tab:ablation`) = peak memory per decomposition step for MAJ adders (4/8/16/32-bit: 5/5/X/X monolithic, 38/55 partitioned, 12/12 overlapped, 7/10 look-ahead); **Table 3** (`tab:memory_comparison`) = ours vs. CONE for 16/32-bit adders and multipliers, MAGIC and SIM-DRAM, including the **32-bit multiplication row** that has no netlist (F8, D16). Fig. 11 = MIP runtime vs. adder width.
+
+### Tasks
+- [ ] **D-0 Reproduce.** Re-run the stored 16-bit adder configurations (monolithic with its time limit, partitioned, overlapped, look-ahead) from the current code; record peak memory, runtime, solver gap, node/edge counts (the paper says 201/291, the logs 200/306: settle it from the netlist file). This is the "before" row.
+- [ ] **D-1 Formulation = paper (R3.1).** `z` binary (`cat="Binary"`); `T = {0..|V|}` with `x_{i,0} = z_{i,0} = 0` (inputs 1); Eq. 5 as in the code; `z ≤ x`; inputs excluded from the memory sum; the output policy stated. Each equation in the paper gets the code line it corresponds to. Tests on the full-adder netlist of Fig. 3 (peak 4) and on 4-bit adders.
+- [ ] **D-2 Independent checker.** `verify_schedule(netlist, sequence)`: plain Python, no solver, replays the sequence (each node after its inputs; a value freed after its last use; outputs kept per the policy) and recomputes peak memory. Run on **every stored schedule**; a table column "verified". Mutation test: a swapped pair or a wrong peak is caught.
+- [ ] **D-3 Proof a reviewer can believe (DD-1).** (a) **Optimality certificates** where exact: 4/8-bit solved to gap 0, cross-checked by exhaustive search over topological orders (or a DP over live sets) on the small netlists. (b) **Lower bounds** for 16-bit: the solver's best bound from the monolithic run and a combinatorial bound (e.g. max over nodes of fan-in + 1, or a pebbling-style bound); report our peak against the bound. (c) **Functional replay:** emit the row-command sequence (SIMDRAM AAP/AP, MAGIC NOR/INV) from the schedule, execute it bit-level on random operands with exactly the reserved rows, and compare to integer addition (shows the schedule computes the adder correctly within that memory). (d) Schedules, logs, checker and replay go into the artifact (R2.9).
+- [ ] **D-4 k, m as options (R2.5).** `--k --frac --m --auto` in `OptimisationIterations.py`/`main.py` (today `K//2`, `5`, `min(200, …)` hard-coded; the paper says k = 100); fix the coarse-step bound `min(5, timeSteps - t)` (should use the remaining nodes); `netlist_stats()` + the structure rule (`k = clamp(4·W·⌈f̄⌉, 50, k_max)`, frac 0.5, `m = ⌈|V|/D⌉`). On the 16-bit adder: a grid (k ∈ {50,100,150,200} × frac ∈ {0.25,0.5,0.75} × m ∈ {1,3,5,10}), the rule against the grid best, and the grid's total CPU-h against one rule-based run (the tuning cost R2.5 asks for).
+- [ ] **D-5 Improve runtime / solution (rule 2: each change measured, kept only if better).** Candidates: ASAP/ALAP time windows (fix `x_{i,t} = 0` outside them: fewer binaries); warm start from CONE's or a greedy schedule (MIP start = an upper bound from second 0); symmetry breaking; solver settings (CPLEX emphasis, cuts); re-solving windows with the incumbent; an alternative solver (DD-2). Table: peak memory, runtime, gap, before → after, on MAJ and NOR 16-bit adders.
+- [ ] **D-6 Paper numbers (R3.7, D16).** Re-run Table 2's 16-bit column and Table 3's 16-bit rows with the final code; Fig. 11 runtimes from logs (one statement everywhere); the 32-bit multiplication row per DD-3. Write `MILP-Scheduling/Results_rev1/mip.md` with every number's log file.
+- [ ] **D-7** After you look at D-0…D-6 on the 16-bit adder: the same for the other netlists (4/8/32-bit adders, 16-bit multiplier, both logic styles), as far as you decide.
+- [ ] **D-8** Review (rule 5), merge into `main`, tick here, update the R2.5 / R3.1 / R3.7 coverage rows.
+
+### Decisions for you (suggested option first)
+| # | Question | Options |
+|---|---|---|
+| DD-1 | Which proof goes into the paper? | **(a) All of D-3:** checker + certificates for small netlists + lower bound and gap for 16-bit + functional replay, the last two in the paper, the rest in the artifact. (b) Checker + gap only (cheaper, weaker) |
+| DD-2 | Solvers | **(a) CPLEX (as now) + OR-Tools CP-SAT as a second solver** (free; its result also cross-checks CPLEX's). (b) CPLEX only |
+| DD-3 | Table 3's 32-bit multiplication row | **(a) Drop it** (D16; no netlist exists). (b) Synthesize a 32-bit multiplier netlist (MAJ and NOR) and run it (large; may not finish) |
+| DD-4 | Time limit per MIP window / monolithic run | **(a) As the stored logs** (comparable to the paper). (b) A new uniform limit, stated in the paper |
+
+## Phase Y — Results runs (session Y) ⬜
+
+The full list of runs comes from you (results section of the paper). Known requirements so far (moved here from C4/P7, 2026-12-08):
+- [ ] **R2.6 GA population / k-tournament ablation:** population {64…512} × k {2,3,5,8} × 5 seeds × 12 layers, at equal generations and at an equal evaluation budget (`--population`, `--tournament-k`, `bench/ga_bench.py` variants exist).
+- [ ] **R3.6 five seeds:** main results (ours and baselines) with seeds 0–4, median and spread.
+- [ ] **R3.8 equal-budget fronts:** NSGA-II (`run_nsga2`) for ours and every mapper at equal evaluation budget, 3 models, hypervolume against a common reference point.
+- [ ] **Gate D26 latency cases:** your decision on how to present them first; if shown, our allocator's latency-first and EDP objectives (`allocator.select`, D21) as extra rows next to energy-first, against ARES and the 2 GiB ResNet-50 cases.
+- [ ] **BERT in the baseline runs:** it was left out "for now" (P6a-4, pilot); the code handles attention layers (D12, `test_attention_operand_charged_per_inference`), so BERT joins every baseline run.
+- [ ] **R2.1 sensitivity sweep** (C4's hardware sweep, if kept) as a sensitivity table; the non-idealities themselves are C5-4b.
+- [ ] **R3.4 mapper × scheduler cells** at the reserved rows you choose (now: 16 for everyone = scheduler ESO; C4's `tools/factorial.py`).
+
+## Phases P9–P11 — after the code (session Z) ⬜
+
+**Known requirements for Z (2026-12-08):**
+- [ ] **R3.5 accuracy (D15):** no script; cite published INT16 results and state the bit-exactness argument (mapping and scheduling only reorder exact integer operations, so outputs equal an INT16 reference).
+- [ ] **R2.2 data-flow (write-up):** an "Execution model" paragraph + timeline figure: weights resident (allocator), pipelined reload into idle banks (D14, D19), weight-stationary passes (P3b), one input load and one output write per layer, no host traffic between operations inside a layer; output reuse between layers stated as a limitation / future work (P8 item not run).
+- [ ] **R2.1 text:** execution model (static command order from the controller; contention on channels, modelled), the C5 check including C5-4b's per-mechanism table, and the sensitivity table from Y.
+- [ ] **Gate D26 latency cases:** the text for whatever you decide in Y.
 P9: one script per figure and table, plus PROVENANCE.md and release cleanup. P10: `main.tex` edits from REVISION_CHANGES_PLAN §3. P11: rebuttal.tex responses, latexdiff, build check.
 
 ---
@@ -688,8 +752,8 @@ P9: one script per figure and table, plus PROVENANCE.md and release cleanup. P10
 | 6 | Picking the hardware config after seeing results can look like cherry-picking | The whole sweep goes into the paper as a sensitivity table (it also answers R2.1); the chosen config is the headline |
 | 7 | Weight reloads on ReRAM wear the cells | P3 reports reload writes; 8 GiB should avoid reloads |
 | 8 | Benchmarks on the login node can be killed | Rule 8: sbatch/srun |
-| 9 | `main.tex` lives in a separate Overleaf repo; web edits during session D cause merge conflicts | D pulls first; you don't edit on overleaf.com while D runs |
-| 10 | Figures with "COMPASS" drawn inside the image (`frameworkNew.png`, `MethadologyBlock.png`) | D redraws them if they come from scripts; if they were made by hand, D lists them for you |
+| 9 | `main.tex` lives in a separate Overleaf repo; web edits during session Z cause merge conflicts | Z pulls first; you don't edit on overleaf.com while Z runs |
+| 10 | Figures with "COMPASS" drawn inside the image (`frameworkNew.png`, `MethadologyBlock.png`) | Z redraws them if they come from scripts; if they were made by hand, Z lists them for you |
 | 11 | Hardware realism (your rule): 256×256 DRAM PEs; pipelined reload is not free | D19: a PE = a mat, and mats in a subarray run in lockstep; reloads go only to idle banks and share channel bandwidth (P3) |
 
 ## Cache levels — short answer
