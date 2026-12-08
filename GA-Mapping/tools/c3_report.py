@@ -36,6 +36,8 @@ from Genetic_Algorithm import allocator as al  # noqa: E402
 from Genetic_Algorithm.ga_optimizer import archive_add, evaluate_full, load_problem_mlir  # noqa: E402
 
 OUT = lb.OUT
+# what each method optimizes (ours: energy per layer, allocator D21), shown in every table row
+OBJECTIVE = {"CIMWise": "energy (+ weight load)", "PIM-DL": "energy (+ load when grouped)", "TriCIM": "energy"}
 log = fr.log
 
 
@@ -150,18 +152,19 @@ def write(exp, rows, models, beats):
     caps = exp["capacity_GiB"]
     L = ["# Session C3 baselines vs ours (P6c, gate D26)\n",
          f"Git `{cfg.git_hash()[:10]}`, dram.json sha256 `{cfg._sha(cfg.ARCH)[:12]}`. Ratio = baseline / ours "
-         "(> 1: ours better). Baselines as published (D27): no passes, no allocator of ours. BERT left out for now.\n",
+         "(> 1: ours better). Baselines as published (D27): no passes, no allocator of ours. BERT left out for now. "
+         "Ours optimizes energy (allocator: least latency within 0.1% of the least energy, D21).\n",
          "## Per layer (pilot): search quality, energy per inference and that mapping's latency\n",
          "CIMWise: 5 seeds at the equal budget (D22), median / worst / best; it minimizes energy + the layer's weight load (it reloads every layer), the table shows energy per inference without the load for both. PIM-DL: deterministic (its "
          "least-energy candidate layout). Latency of ours = the allocator's choice for the layer alone (8 GiB).\n",
-         "| Method | Layer | Substrate | Seeds | Energy median | Energy worst | Energy best | Latency median | Latency worst | Latency best |",
-         "|---|---|---|---|---|---|---|---|---|---|"]
+         "| Method | Objective | Layer | Substrate | Seeds | Energy median | Energy worst | Energy best | Latency median | Latency worst | Latency best |",
+         "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
         e, l = r["energy"], r["latency"]
         if not e:
-            L.append(f"| {r['method']} | {r['layer']} | {_sub(r['substrate'])} | 0 | - | - | - | - | - | - |")
+            L.append(f"| {r['method']} | {OBJECTIVE[r['method']]} | {r['layer']} | {_sub(r['substrate'])} | 0 | - | - | - | - | - | - |")
             continue
-        L.append(f"| {r['method']} | {r['layer']} | {_sub(r['substrate'])} | {len(e)} | {st.median(e):.3f} | {max(e):.3f} | "
+        L.append(f"| {r['method']} | {OBJECTIVE[r['method']]} | {r['layer']} | {_sub(r['substrate'])} | {len(e)} | {st.median(e):.3f} | {max(e):.3f} | "
                  f"{min(e):.3f} | {st.median(l):.3f} | {max(l):.3f} | {min(l):.3f} |")
     L.append("\n## Per model, as published\n")
     L.append("CIMWise: own mapping per layer, weights loaded before every layer, every inference. PIM-DL: its DP "
@@ -170,8 +173,8 @@ def write(exp, rows, models, beats):
              "Ours: whole model resident, passes, allocator (`p3b_ga1024`).\n")
     for meth in ("CIMWise", "PIM-DL", "TriCIM"):
         L.append(f"\n### {meth}\n")
-        L.append("| Model | Substrate | " + " | ".join(f"{g:g} GiB: energy | {g:g} GiB: latency | {g:g} GiB: mode" for g in caps) + " |")
-        L.append("|---|---|" + "---|---|---|" * len(caps))
+        L.append("| Model | Substrate | Objective | " + " | ".join(f"{g:g} GiB: energy | {g:g} GiB: latency | {g:g} GiB: mode" for g in caps) + " |")
+        L.append("|---|---|---|" + "---|---|---|" * len(caps))
         for m in lb.MODELS:
             for s in fr.SUBSTRATES:
                 cells = []
@@ -187,7 +190,7 @@ def write(exp, rows, models, beats):
                     else:
                         cells += [f"{b['energy'] / o['energy']:.2f}", f"{b['latency'] / o['latency']:.2f}",
                                   b.get("mode", "per layer, reload")]
-                L.append(f"| {m} | {_sub(s)} | " + " | ".join(cells) + " |")
+                L.append(f"| {m} | {_sub(s)} | {OBJECTIVE[meth]} | " + " | ".join(cells) + " |")
     L.append("\n## Gate D26: cases where a baseline beats ours\n")
     if not beats:
         L.append("None: every ratio is >= 1.")

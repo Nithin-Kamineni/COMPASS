@@ -80,10 +80,11 @@ def out_path(method, sub, key, seed=None, gib=None):
     return os.path.join(OUT, method, f"s{seed}", f"{gib:g}GiB", sc.archive_name(key, sub))
 
 
-def all_jobs(method, exp):
+def all_jobs(method, exp, models=None):
+    models = models or MODELS
     pilot = {fr.shape_key(load_problem_mlir(p)): p for p in pb.pilot_paths()
-             if os.path.relpath(p, os.path.join(ROOT, "nn_models")).split(os.sep)[0] not in EXCLUDE}
-    shapes = fr.unique_shapes(MODELS)
+             if os.path.relpath(p, os.path.join(ROOT, "nn_models")).split(os.sep)[0] in models}
+    shapes = fr.unique_shapes(models)
     if method == "pimdl":
         return [(method, k, p, s, None, None) for k, p in sorted(shapes.items()) for s in fr.SUBSTRATES]
     jobs = []
@@ -161,9 +162,11 @@ def main():
     ap.add_argument("--method", required=True)
     ap.add_argument("--task", default="0/1")
     ap.add_argument("--procs", type=int, default=os.cpu_count())
+    ap.add_argument("--models", default="", help="comma-separated subset (default: every non-BERT model), "
+                    "e.g. resnet50,efficientnet_b0 for quick rounds while methods change")
     a = ap.parse_args()
     exp = cfg.load_experiment()
-    jobs = all_jobs(a.method, exp)
+    jobs = all_jobs(a.method, exp, a.models.split(",") if a.models else None)
     todo = [j for j in jobs if not os.path.exists(out_path(j[0], j[3], j[1], j[5], j[4]))]
     if a.cmd == "jobs":
         print(f"{len(jobs)} jobs, {len(todo)} not done")
