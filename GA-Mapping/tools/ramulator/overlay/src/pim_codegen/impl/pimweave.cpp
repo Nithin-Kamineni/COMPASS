@@ -1,0 +1,308 @@
+// [C5 PimWeave] Code generator for checking the PIMWeave analytical cost model (session C5, P7b).
+//
+// Input: one OptiPIM descriptor block (conv2d / gemm) written by GA-Mapping/tools/ramulator_trace.py
+// for ONE processing element (PE = one 256x256 mat): the first parallel block has bound 1 (PE 0),
+// the temporal block holds the passes (L3) and the in-column steps (L0), the last parallel block the
+// columns of the PE (L1). Index strides come from "Stride_<D>" lines (the genome's loop order), so the
+// data each column touches at each step is enumerated by OptiPIM's own layout code, independently of
+// the analytical counts. Extra keys: "PEs: <number of PEs of the layer>".
+//
+// What is simulated: channel 0 of the chip with all of its banks. PEs are spread over the channels
+// first (PE p -> channel p mod n_ch, n_ch = min(chip_channels, PEs)), then over the banks of a
+// channel; a bank holds `pes_per_row` PEs side by side in one DRAM row (a PE = `lanes_per_pe`
+// bitlines = one column of `dq` bits when dq = 256); the PEs of a bank beyond one row are later
+// waves, executed one after the other in the same subarray (no subarray-level parallelism, Decision
+// A-3). Every PE runs the same command at the same time (lockstep, D19), so all channels behave like
+// channel 0 and energy counts are multiplied by n_ch outside the simulator.
+//
+// Commands (all through the controller's priority buffer, so each bank keeps program order):
+//   host -> bank buffer   : WR bursts of dq bits to a buffer row (unique bits of the tensor / n_ch)
+//   buffer -> PE rows     : BKWR, one per PE per bit-row of every new value in the PE's columns
+//   compute               : one BKRD per row-wide AAP (OptiPIM's emulation: alternating rows, so every
+//                           operation pays PRE + ACT + SASEL); `mul_aaps` per multiply and `add_aaps`
+//                           per accumulation (SIMDRAM Table 5 counts, the same as the analytical model)
+//   PE rows -> host       : RD, one per PE per bit-row of every finished output
+//
+// phase = "load": the one-time host transfer of the unique inputs and (weight_load = true) the weight
+//                 load (host WR of unique weights + BKWR of every stored copy), D27 baselines.
+// phase = "steps": the in-layer steps. Steps (and, if one step is too large, waves) are sampled to stay
+//                 under inst_budget; the scale factor is printed and applied outside the simulator.
+// Printed statistics start with "PW " (parsed by tools/ramulator_check.py).
+
+#include <unordered_set>
+#include <cmath>
+
+#include "simdram.h"
+
+using namespace Ramulator;
+
+namespace PIM {
+
+class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
+  RAMULATOR_REGISTER_IMPLEMENTATION(IPimCodeGen, PimWeaveCodeGen, "PimWeave", "CodeGen for checking the PIMWeave cost model.")
+
+  private:
+    std::string m_phase;
+    bool m_weight_load;
+    int m_chip_channels, m_mul_aaps, m_add_aaps, m_lanes_per_pe;
+    long m_inst_budget;
+    long m_n_pe = 1;
+    bool m_depthwise = false;
+
+    // physical placement in channel 0
+    int m_banks = 1, m_pes_per_row = 1, m_n_ch = 1, m_rows_sub = 512, m_buf_sub = 0;
+    long m_pes_ch = 1;
+    std::vector<long> m_slots;   // PEs per bank
+    std::vector<int> m_waves;    // waves per bank
+    int m_max_waves = 1;
+
+    AddrVec_t bank_addr(int b, int sub, int row, int col) {
+      AddrVec_t a(m_dram->m_levels.size(), 0);
+      int n_pch = m_dram->m_organization.count[m_dram->m_levels("pseudochannel")];
+      int n_bg = m_dram->m_organization.count[m_dram->m_levels("bankgroup")];
+      a[m_dram->m_levels("channel")] = 0;
+      a[m_dram->m_levels("pseudochannel")] = b % n_pch;
+      a[m_dram->m_levels("bankgroup")] = (b / n_pch) % n_bg;
+      a[m_dram->m_levels("bank")] = b / (n_pch * n_bg);
+      a[m_dram->m_levels("subarray")] = sub;
+      a[m_dram->m_levels("row")] = row % m_rows_sub;
+      a[m_dram->m_levels("column")] = col;
+      return a;
+    }
+
+    // PEs of bank b in wave w
+    long pes_in(int b, int w) {
+      long n = m_slots[b] - (long)w * m_pes_per_row;
+      if (n < 0) return 0;
+      return std::min<long>(n, m_pes_per_row);
+    }
+
+    // one BKWR (to_host = false) or RD (to_host = true) per PE for each of `bitrows` bit-rows
+    long emit_rows(std::vector<Trace>& ins, int bitrows, int row_base, bool to_host, int w_lo, int w_step, bool emit) {
+      long n = 0;
+      for (int bit = 0; bit < bitrows; bit++) {
+        for (int w = w_lo; w < m_max_waves; w += w_step) {
+          long kmax = 0;
+          for (int b = 0; b < m_banks; b++) kmax = std::max(kmax, pes_in(b, w));
+          for (long k = 0; k < kmax; k++) {
+            for (int b = 0; b < m_banks; b++) {
+              if (k >= pes_in(b, w)) continue;
+              n++;
+              if (emit) ins.push_back({to_host ? "priority-read" : "bank-write",
+                                        bank_addr(b, 0, row_base + w * 64 + bit, (int)k)});
+            }
+          }
+        }
+      }
+      return n;
+    }
+
+    long emit_compute(std::vector<Trace>& ins, int ops, int w_lo, int w_step, bool emit) {
+      long n = 0;
+      int D = m_dram->m_organization.m_pe_bits;
+      for (int w = w_lo; w < m_max_waves; w += w_step) {
+        for (int op = 0; op < ops; op++) {
+          for (int b = 0; b < m_banks; b++) {
+            if (w >= m_waves[b]) continue;
+            n++;
+            if (emit) ins.push_back({"bank-read", bank_addr(b, 0, w * 64 + 32 + (op % D), 0)});
+          }
+        }
+      }
+      return n;
+    }
+
+    long emit_host_writes(std::vector<Trace>& ins, long count, long keep_every, bool emit) {
+      long n = 0;
+      int ncol = m_dram->m_organization.count[m_dram->m_levels("column")];
+      for (long k = 0; k < count; k++) {
+        if (k % keep_every) continue;
+        n++;
+        if (emit) {
+          int b = (int)(k % m_banks);
+          ins.push_back({"priority-write", bank_addr(b, m_buf_sub, 0, (int)((k / m_banks) % ncol))});
+        }
+      }
+      return n;
+    }
+
+  public:
+    void init() override {
+      m_phase = param<std::string>("phase").default_val("steps");
+      m_weight_load = param<bool>("weight_load").default_val(false);
+      m_chip_channels = param<int>("chip_channels").default_val(8);
+      m_mul_aaps = param<int>("mul_aaps").required();
+      m_add_aaps = param<int>("add_aaps").required();
+      m_lanes_per_pe = param<int>("lanes_per_pe").default_val(256);
+      m_inst_budget = param<long>("inst_budget").default_val(4000000);
+      m_alloc_method = "pimweave";
+      m_bank_buffer = true;
+      m_sim_timesteps = -1;
+      m_single_bank_opt = true;   // infer the columns of PE 0 only
+    }
+
+    void setup(IFrontEnd* frontend, IMemorySystem* memory_system) override {
+      IPimCodeGen::setup(frontend, memory_system);
+    }
+
+    void codegen(Layout* layout, std::vector<Trace>& ins) override {
+      auto& org = m_dram->m_organization;
+      int D = org.m_pe_bits;
+      int dq = org.dq;
+      m_banks = org.count[m_dram->m_levels("pseudochannel")] * org.count[m_dram->m_levels("bankgroup")]
+              * org.count[m_dram->m_levels("bank")];
+      int ncol = org.count[m_dram->m_levels("column")];
+      m_rows_sub = org.count[m_dram->m_levels("row")];
+      m_buf_sub = org.count[m_dram->m_levels("subarray")] - 1;
+      if (dq != m_lanes_per_pe) throw ConfigurationError("PimWeave needs dq == lanes_per_pe (one column = one PE)");
+      m_pes_per_row = ncol;
+      if (layout->m_spatial_banks != 1) throw ConfigurationError("PimWeave expects the PE block bound to be 1 (PE 0)");
+
+      long col_pe = layout->m_spatial_cols;
+      long T = layout->m_sequential_steps;
+      m_n_ch = (int)std::min<long>(m_chip_channels, m_n_pe);
+      m_pes_ch = (m_n_pe + m_n_ch - 1) / m_n_ch;
+      m_slots.assign(m_banks, m_pes_ch / m_banks);
+      for (int b = 0; b < (int)(m_pes_ch % m_banks); b++) m_slots[b]++;
+      m_waves.assign(m_banks, 0);
+      m_max_waves = 0;
+      for (int b = 0; b < m_banks; b++) {
+        m_waves[b] = (int)((m_slots[b] + m_pes_per_row - 1) / m_pes_per_row);
+        m_max_waves = std::max(m_max_waves, m_waves[b]);
+      }
+
+      // ---- counting pass over every step: which data are new in the PE's columns -------------
+      int nt = layout->n_tensors, ot = layout->m_output_tensor, wt = layout->m_weight_tensor;
+      int it = -1;
+      for (int i = 0; i < nt; i++) if (i != ot && i != wt) it = i;
+      std::vector<std::vector<std::unordered_set<long>>> seen(nt, std::vector<std::unordered_set<long>>(col_pe));
+      std::vector<uint8_t> in_new(T, 0), out_new(T, 0), acc(T, 0);
+      long acc_cols = 0, mults = 0;
+      for (long tid = 0; tid < T; tid++) {
+        layout->infer_layout((int)tid);
+        layout->m_bank_tensor_idx.assign(layout->m_bank_tensor_idx.size(),
+                                         std::vector<std::unordered_map<int, int>>(nt));  // not used here; bound memory
+        for (long c = 0; c < col_pe; c++) {
+          for (int i = 0; i < nt; i++) {
+            long h = layout->m_pim_tensors[i][c][0].get_hash(layout->m_bounds[i]);
+            bool fresh = seen[i][c].insert(h).second;
+            if (i == it && fresh) in_new[tid] = 1;
+            if (i == ot) { if (fresh) out_new[tid] = 1; else { acc[tid] = 1; acc_cols++; } }
+          }
+          mults++;
+        }
+      }
+      auto colstat = [&](int i, long& mx, long& sum) {
+        mx = 0; sum = 0;
+        for (long c = 0; c < col_pe; c++) { mx = std::max<long>(mx, seen[i][c].size()); sum += seen[i][c].size(); }
+      };
+      long in_mx, in_sum, w_mx, w_sum, o_mx, o_sum;
+      colstat(it, in_mx, in_sum); colstat(wt, w_mx, w_sum); colstat(ot, o_mx, o_sum);
+      long in_events = 0, out_events = 0, acc_steps = 0;
+      std::vector<uint8_t> out_done(T, 0);
+      for (long t = 0; t < T; t++) {
+        in_events += in_new[t];
+        acc_steps += acc[t];
+        out_done[t] = (t == T - 1) || out_new[t + 1];
+        out_events += out_done[t];
+      }
+
+      // unique tensor sizes (values), from the problem
+      long uniq_in = 0, uniq_w = 0, uniq_out = 0;
+      if (layout->m_kernel == "conv") {
+        auto* cl = static_cast<ConvLayout*>(layout);
+        auto& p = cl->m_problem_dims;  // N K P Q C R S
+        long H = (long)(p[2] - 1) * cl->m_Wstride + (long)(p[5] - 1) * cl->m_Wdialation + 1;
+        long W = (long)(p[3] - 1) * cl->m_Hstride + (long)(p[6] - 1) * cl->m_Hdialation + 1;
+        uniq_in = (long)p[0] * (m_depthwise ? p[1] : p[4]) * H * W;
+        uniq_w = (long)p[1] * p[4] * p[5] * p[6];
+        uniq_out = (long)p[0] * p[1] * p[2] * p[3];
+      } else {
+        auto* gl = static_cast<GemmLayout*>(layout);
+        auto& p = gl->m_problem_dims;  // N H P Q R
+        uniq_in = (long)p[0] * p[1] * p[2] * p[3];
+        uniq_w = (long)p[0] * p[1] * p[3] * p[4];
+        uniq_out = (long)p[0] * p[1] * p[2] * p[4];
+      }
+      long host_in = (uniq_in * D / m_n_ch + dq - 1) / dq;
+      long host_w = (uniq_w * D / m_n_ch + dq - 1) / dq;
+
+      std::cout << "PW n_pe " << m_n_pe << "\nPW col_pe " << col_pe << "\nPW total_steps " << T
+                << "\nPW n_ch " << m_n_ch << "\nPW pes_ch " << m_pes_ch << "\nPW banks " << m_banks
+                << "\nPW pes_per_row " << m_pes_per_row << "\nPW max_waves " << m_max_waves
+                << "\nPW in_col_max " << in_mx << "\nPW in_col_sum " << in_sum
+                << "\nPW fil_col_max " << w_mx << "\nPW fil_col_sum " << w_sum
+                << "\nPW out_col_max " << o_mx << "\nPW out_col_sum " << o_sum
+                << "\nPW mults_col_sum " << mults << "\nPW acc_col_sum " << acc_cols
+                << "\nPW in_events " << in_events << "\nPW out_events " << out_events << "\nPW acc_steps " << acc_steps
+                << "\nPW uniq_in " << uniq_in << "\nPW uniq_w " << uniq_w << "\nPW uniq_out " << uniq_out
+                << "\nPW host_wr_in " << host_in << "\nPW host_wr_w " << host_w << std::endl;
+
+      if (m_phase == "load") {
+        long n_bk = m_weight_load ? emit_rows(ins, (int)(w_mx * D), 0, false, 0, 1, false) : 0;
+        long total = host_in + (m_weight_load ? host_w : 0) + n_bk;
+        long f = std::max<long>(1, (total + m_inst_budget - 1) / m_inst_budget);
+        // thin the weight copies by whole waves (keeps the bank interleaving), and the host bursts by
+        // the same ratio, so the kept stream has the same mix as the full one
+        int wstep = (int)std::min<long>(f, std::max(1, m_max_waves));
+        long waves_kept = 0;
+        for (int w = 0; w < m_max_waves; w += wstep) waves_kept++;
+        long fh = (f == 1) ? 1 : std::max<long>(1, std::lround((double)m_max_waves / std::max<long>(1, waves_kept)));
+        if (f > 1 && wstep == m_max_waves) fh = f;   // one wave only: thin host bursts by f
+        long kept = emit_host_writes(ins, host_in, fh, true);
+        long nb = 0;
+        if (m_weight_load) {
+          kept += emit_host_writes(ins, host_w, fh, true);
+          nb = emit_rows(ins, (int)(w_mx * D), 0, false, 0, wstep, true);
+          kept += nb;
+        }
+        std::cout << "PW load_bkwr_total " << n_bk << "\nPW load_bkwr_sim " << nb << "\nPW load_wave_step " << wstep
+                  << "\nPW load_host_step " << fh << "\nPW load_total " << total << "\nPW load_sim " << kept
+                  << "\nPW load_scale " << (double)total / std::max<long>(1, kept) << std::endl;
+        return;
+      }
+
+      // ---- steps phase ---------------------------------------------------------------------------
+      long per_wave_ops = (long)m_mul_aaps + m_add_aaps;
+      long rows_io = 2L * D * m_pes_ch;                 // worst case BKWR + RD of one step
+      long per_step = per_wave_ops * [&]{ long s = 0; for (int b = 0; b < m_banks; b++) s += m_waves[b]; return s; }() + rows_io;
+      long step_stride = 1, wave_step = 1;
+      if (per_step > m_inst_budget) {
+        step_stride = T;  // one step only (step 0 has new inputs and starts outputs)
+        wave_step = (int)std::min<long>(m_max_waves, (per_step + m_inst_budget - 1) / m_inst_budget);
+      } else {
+        long steps_fit = std::max<long>(1, m_inst_budget / per_step);
+        step_stride = std::max<long>(1, (T + steps_fit - 1) / steps_fit);
+      }
+      long sim_steps = 0, waves_sim = 0;
+      for (int w = 0; w < m_max_waves; w += wave_step) waves_sim++;
+      long cnt_bkwr = 0, cnt_rd = 0, cnt_bkrd = 0;
+      for (long tid = 0; tid < T; tid += step_stride) {
+        sim_steps++;
+        if (in_new[tid]) cnt_bkwr += emit_rows(ins, D, 128, false, 0, wave_step, true);
+        cnt_bkrd += emit_compute(ins, m_mul_aaps + (acc[tid] ? m_add_aaps : 0), 0, wave_step, true);
+        if (out_done[tid]) cnt_rd += emit_rows(ins, D, 192, true, 0, wave_step, true);
+      }
+      double scale = (double)T / sim_steps * (double)m_max_waves / waves_sim;
+      std::cout << "PW step_stride " << step_stride << "\nPW sim_steps " << sim_steps
+                << "\nPW wave_step " << wave_step << "\nPW waves_sim " << waves_sim
+                << "\nPW sim_bkwr " << cnt_bkwr << "\nPW sim_rd " << cnt_rd << "\nPW sim_bkrd " << cnt_bkrd
+                << "\nPW step_scale " << scale << std::endl;
+    }
+
+    void codegen_kernel(std::vector<std::vector<std::string>> tokens_list, std::vector<Trace>& instructions) override {
+      std::string kernel_string = tokens_list[0][0];
+      for (auto& tk : tokens_list) {
+        if (tk.size() >= 2 && tk[0].rfind("PEs", 0) == 0) m_n_pe = std::stol(tk[1]);
+        if (tk.size() >= 2 && tk[0].rfind("Depthwise", 0) == 0) m_depthwise = std::stoi(tk[1]) != 0;
+      }
+      Layout* kernel_layout = nullptr;
+      if (kernel_string == "conv2d") kernel_layout = IPimCodeGen::codegen_conv2d(tokens_list);
+      else if (kernel_string == "gemm") kernel_layout = IPimCodeGen::codegen_gemm(tokens_list);
+      else throw ConfigurationError("PimWeave: unknown kernel {}", kernel_string);
+      codegen(kernel_layout, instructions);
+      delete kernel_layout;
+    }
+};
+
+}       // namespace PIM

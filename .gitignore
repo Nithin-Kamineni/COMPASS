@@ -39,3 +39,7 @@ Thumbs.db
 # Paper (separate git repo: Nithin-Kamineni/ACM-TODAES-2026-COMPASS)
 Overleaf/
 Baselines/OptiPIM/
+
+# Ramulator build for session C5 (rebuilt by tools/ramulator/build.sh)
+GA-Mapping/tools/ramulator/sim/
+GA-Mapping/results_rev1/ramulator/runs/
