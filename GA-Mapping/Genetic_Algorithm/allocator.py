@@ -321,6 +321,8 @@ def select(layers: Sequence[Sequence[Point]], cap: int, objective: str = "energy
                 break                       # solver tolerance: no strictly cheaper point left
             if best is None or e * l < best[0]:
                 best = (e * l, ch)
+            if e <= 0:
+                break
             eps = e * (1 - EDP_STEP)
         return None if best is None else best[1]
     raise ValueError(objective)
@@ -407,8 +409,11 @@ def plan_model(layers: Sequence[Sequence[Point]], hw: cm.Hardware, pipelined: bo
             latency=sum(p.latency for p in pts), latency_sequential=sum(p.latency for p in pts),
             passes=[p.passes for p in pts], fixed_T=tu,
         )
+    # fallback (does not fit even with the fewest-PE points): layer groups; each layer takes its
+    # point with the least energy + reload (D4), so t_mode / objective do not apply here
     cand, idx = restrict(layers, max_T)
     plan = _plan_groups(cand, hw, pipelined, cap)
+    plan.notes.append(f"layer-group fallback: t_mode={t_mode!r} and objective={objective!r} not applied")
     plan.choice = [idx[l][j] for l, j in enumerate(plan.choice)]
     plan.passes = [layers[l][j].passes for l, j in enumerate(plan.choice)]
     return plan

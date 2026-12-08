@@ -28,6 +28,7 @@ from Genetic_Algorithm.ga_optimizer import (  # noqa: E402
 from dataclasses import replace  # noqa: E402
 
 from test_passes import REF_COMMIT, sample_layers, spec_for  # noqa: E402
+from Genetic_Algorithm.ga_optimizer import load_problem_mlir  # noqa: E402
 
 BENCH_LAYERS = [  # four of bench/ga_bench.py's 32 layers: conv 3x3 / 1x1, VGG conv, GEMM
     "resnet50/single_layers/65536banks/layerinfo.resnet50.l13.conv13.linalg.mlir",
@@ -223,3 +224,38 @@ def test_method_archive_takes_option_a_genomes():
             e = evaluate_full(b, g)
             key = (e.breakdown.total, e.breakdown.total + e.breakdown.e_filt_once, e.counts.n_pe, e.breakdown.latency)
             assert any(all(x <= y for x, y in zip(v[:4], key)) for v in arc.values())
+
+
+def test_normalize_never_raises_energy_on_attention():
+    """Review finding (rule 5): attention GEMMs lose energy with more passes; normalize_passes
+    must not trade that energy for latency."""
+    paths = [p for p in sample_layers(None) if "bert" in p]
+    rng = random.Random(3)
+    att = [p for p in paths if load_problem_mlir(p).operands_are_activations][:3]
+    assert att
+    for path in att + paths[:2]:
+        s = spec_for(path, "magic", passes=True)
+        for _ in range(20):
+            g = random_genome(s, rng)
+            repair(s, g, rng)
+            ev = evaluate_full(s, g)
+            if not ev.feasible:
+                continue
+            h = normalize_passes(s, g)
+            eh = evaluate_full(s, h)
+            assert eh.fitness <= ev.fitness * (1 + 1e-12)
+            assert eh.breakdown.latency <= ev.breakdown.latency or eh.fitness < ev.fitness
+
+
+def test_factor_move_and_local_search_with_max_T():
+    from Genetic_Algorithm.ga_optimizer import Fitness, factor_move, local_search
+    rng = random.Random(1)
+    for path in sample_layers(8):
+        s = spec_for(path, "magic", passes=True, max_T=2)
+        for _ in range(300):
+            g = random_genome(s, rng)
+            factor_move(s, g, rng)
+            assert all(0 <= g[i] < len(s.triple_choices[i]) for i in range(len(s.problem)))
+        g = random_genome(s, rng)
+        repair(s, g, rng)
+        local_search(s, g, Fitness(s, graded=True), rng, 200)

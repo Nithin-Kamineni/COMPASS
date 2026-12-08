@@ -14,6 +14,9 @@ import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 TARGET = os.path.join(ROOT, "Genetic_Algorithm", "cost_model.py")
+GA = os.path.join(ROOT, "Genetic_Algorithm", "ga_optimizer.py")
+AL = os.path.join(ROOT, "Genetic_Algorithm", "allocator.py")
+TESTS = ["tests/test_passes.py", "tests/test_encoding_passes.py", "tests/test_allocator.py"]
 
 MUTANTS = {
     "a: T missing in bits_in": ("bits_in=reps_t * in_col * D", "bits_in=reps * in_col * D"),
@@ -26,6 +29,15 @@ MUTANTS = {
     "f: GEMM passes on N instead of K": ('if kernel == "gemm":\n        return (1, 2)',
                                          'if kernel == "gemm":\n        return (0, 2)'),
     "g: T applied to unique input bits": ("unique_in_bits=unique_in * D,", "unique_in_bits=unique_in * D * T,"),
+    # added after the review (rule 5): the GA and allocator parts
+    "h: normalize_passes trades energy for latency": (
+        ("if not ev.feasible or ev.fitness > f0 * (1 + 1e-12):\n            continue\n"
+         "        k = (ev.fitness, ev.breakdown.latency,",
+         "if not ev.feasible:\n            continue\n        k = (ev.breakdown.latency,"), GA),
+    "i: pass_variants ignores max_T": (("        if max_T is not None and T > max_T:\n            continue\n", ""), GA),
+    "j: fixed T keeps every T": (("            js = [j for j in js if c[j].passes == t_use]", "            js = js"), AL),
+    "k: slack filter keeps only each layer's minimum": (
+        ("if getattr(p, attr) - mins[l] <= slack + tol]", "if getattr(p, attr) - mins[l] <= tol]"), AL),
 }
 
 
@@ -37,24 +49,28 @@ def write_atomic(path: str, text: str) -> None:
 
 
 def main() -> int:
-    original = open(TARGET, encoding="utf-8").read()
-    h0 = hashlib.sha256(original.encode()).hexdigest()
+    originals = {f: open(f, encoding="utf-8").read() for f in (TARGET, GA, AL)}
+    h0 = {f: hashlib.sha256(t.encode()).hexdigest() for f, t in originals.items()}
     results = []
     try:
-        for name, (old, new) in MUTANTS.items():
+        for name, spec in MUTANTS.items():
+            (old, new), target = (spec, TARGET) if isinstance(spec[0], str) else spec
+            original = originals[target]
             if original.count(old) != 1:
                 results.append((name, "NOT APPLIED (pattern not found once)"))
                 continue
-            write_atomic(TARGET, original.replace(old, new))
-            r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider",
-                                "tests/test_passes.py"], cwd=ROOT, capture_output=True, text=True)
+            write_atomic(target, original.replace(old, new))
+            r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"] + TESTS,
+                               cwd=ROOT, capture_output=True, text=True)
             caught = r.returncode != 0
             first = next((ln for ln in r.stdout.splitlines() if ln.startswith("FAILED")), "")
             results.append((name, f"caught ({first})" if caught else "NOT CAUGHT"))
-            write_atomic(TARGET, original)
+            write_atomic(target, original)
     finally:
-        write_atomic(TARGET, original)
-    assert hashlib.sha256(open(TARGET, encoding="utf-8").read().encode()).hexdigest() == h0
+        for f, t in originals.items():
+            write_atomic(f, t)
+    for f in originals:
+        assert hashlib.sha256(open(f, encoding="utf-8").read().encode()).hexdigest() == h0[f]
     for name, res in results:
         print(f"{name}: {res}")
     ok = all(r.startswith("caught") for _n, r in results)

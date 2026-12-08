@@ -31,10 +31,10 @@ def load_experiment(path: Optional[str] = None, overrides: Optional[Dict[str, An
     path = path or EXPERIMENT
     with open(path, "r", encoding="utf-8") as f:
         raw = json.load(f)
-    exp = {k: copy.deepcopy(raw[k]) for k in KNOBS}
     missing = [k for k in KNOBS if k not in raw]
     if missing:
         raise KeyError(f"{path}: missing knobs {missing}")
+    exp = {k: copy.deepcopy(raw[k]) for k in KNOBS}
     for k, v in (overrides or {}).items():
         if k not in KNOBS:
             raise KeyError(f"unknown knob {k!r}")

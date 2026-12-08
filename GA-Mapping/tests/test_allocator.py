@@ -212,7 +212,12 @@ def test_max_T_and_fixed_T_equal_brute_force():
         chf, tu = al.solve_model(layers, cap, t_mode="fixed", solver="dp")
         want = None
         for t in sorted({p.passes for c in layers for p in c}):
-            r, _i = al.restrict(layers, None, t)
+            r = []                       # independent of al.restrict
+            for c in layers:
+                ts = {p.passes for p in c}
+                below = [x for x in ts if x <= t]
+                tu = max(below) if below else min(ts)
+                r.append([p for p in c if p.passes == tu])
             bb = brute_obj(r, cap, "energy_then_latency")
             if bb is not None:
                 want = (t, bb[0])

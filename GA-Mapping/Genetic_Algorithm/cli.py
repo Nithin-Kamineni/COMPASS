@@ -724,6 +724,9 @@ def main(argv: list[str] | None = None) -> int:
                 elif os.path.isfile(default_arch):
                     spec = apply_arch_from_file(spec, default_arch, args.framework_map, hw_overrides)
                 # P3b knobs: chip capacity (per-layer PE cap) and passes
+                if spec.hw is None:
+                    print("ERROR: no hardware loaded (dram.json not found)", file=sys.stderr)
+                    return 1
                 _hw = _config.hw_for_capacity(spec.hw, exp["capacity_GiB"][0], arch_path or default_arch)
                 spec = replace(spec, hw=_hw, num_banks=_hw.max_pe)
                 if exp["passes"]:

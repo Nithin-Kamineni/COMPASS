@@ -415,7 +415,10 @@ def factor_move(spec: ProblemSpec, genome: List[int], rng: random.Random) -> boo
             take *= p
         t[s] //= take
         t[dst] *= take
-    genome[i] = spec.triple_index[i][tuple(t)]
+    j = spec.triple_index[i].get(tuple(t))
+    if j is None:          # L3 above max_T: not in the choice list
+        return False
+    genome[i] = j
     return True
 
 
@@ -498,7 +501,9 @@ def local_search(spec: ProblemSpec, g: List[int], fit: Fitness, rng: random.Rand
                         u = list(t)
                         u[s_] //= p
                         u[d_] *= p
-                        out.add(spec.triple_index[i][tuple(u)])
+                        j = spec.triple_index[i].get(tuple(u))
+                        if j is not None:      # None: L3 above max_T
+                            out.add(j)
         return list(out)
 
     genes = list(range(len(g)))
@@ -585,13 +590,18 @@ def pass_variants(spec: ProblemSpec, genome: Sequence[int],
 
 def normalize_passes(spec: ProblemSpec, genome: Sequence[int]) -> List[int]:
     """The variant of ``genome`` (``pass_variants``) that fits ``spec.pe_budget`` with the
-    smallest latency (ties: fewer PEs, then fewer passes). Energy is unchanged."""
+    smallest latency (ties: fewer PEs, then fewer passes) among those whose objective is not
+    worse than ``genome``'s. For weight layers every variant has the same energy; attention
+    GEMMs store their stationary activation T times fewer, so more passes can lower energy there
+    and a variant with fewer passes may cost more (it is then not taken)."""
+    e0 = evaluate_full(spec, genome)
+    f0 = e0.fitness
     best, key = list(genome), None
     for g in pass_variants(spec, genome):
         ev = evaluate_full(spec, g)
-        if not ev.feasible:
+        if not ev.feasible or ev.fitness > f0 * (1 + 1e-12):
             continue
-        k = (ev.breakdown.latency, ev.counts.n_pe, ev.counts.passes)
+        k = (ev.fitness, ev.breakdown.latency, ev.counts.n_pe, ev.counts.passes)
         if key is None or k < key:
             best, key = g, k
     return best
