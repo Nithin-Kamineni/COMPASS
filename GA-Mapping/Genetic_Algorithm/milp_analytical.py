@@ -212,7 +212,6 @@ def pum_milp_objective(
     w_row_util: float = 1e5,
     w_col_util: float = 1e3,
     io_only: bool = False,
-    mapping_framework: str = "ALL",
 ) -> float:
     """
     Weighted PUM objective matching DataLayoutMILP cost breakdown (finalOutCostVar,
@@ -226,11 +225,6 @@ def pum_milp_objective(
     num_of_banks_used = snap.num_banks
     input_loadings_energy = snap.input_loadings * in_loading_weight * int(data_width)
     output_transmissions_energy = snap.output_transmissions * out_trans_weight * int(data_width)
-    if mapping_framework == "ASIC":
-        penalty += input_loadings_energy/1e2 + output_transmissions_energy + num_of_banks_used * 1e-3
-
-    if mapping_framework == "PIMDL":
-        penalty += input_loadings_energy*1e2 + output_transmissions_energy*1e3
 
     col_gap = abs(snap.crossbar_cols_used - snap.crossbar_cols_total)
     # penalty = col_gap * num_of_banks_used * w_col_util
@@ -245,14 +239,9 @@ def pum_milp_objective(
     cost_mul = snap.mul_operations * num_of_banks_used * mul_energy * col_mul_weight
     cost_add = snap.red_operations * num_of_banks_used * add_energy * col_add_weight
 
-    if mapping_framework == "ALL":
-        penalty += input_loadings_energy + output_transmissions_energy + cost_mul + cost_add
-
-    if mapping_framework == "HEUR":
-        penalty += cost_mul*1e2 + cost_add/1e3
-    
-    if mapping_framework == "TIME":
-        penalty += cost_mul*48411 + cost_add*2187
+    # The re-weighted "baseline" objectives (ASIC, HEUR, PIMDL, TIME) were deleted in P6a-5;
+    # the baselines are real methods now (Genetic_Algorithm/baselines/).
+    penalty += input_loadings_energy + output_transmissions_energy + cost_mul + cost_add
     # print(cost_mul, cost_add, input_loadings_energy, output_transmissions_energy, penalty)
     return float(penalty)
 

@@ -24,7 +24,14 @@
       "E_add_pJ_per_lane": 1.9748,
       "_L_add": "162 gates x 1.3 ns (MAGIC NOR, Kvatinsky TCAS-II'14); output cells initialised in bulk",
       "computePerActiveColumn": true,
-      "E_intra_pJ_per_bit": 0.0238,
+      "E_intra_pJ_per_bit": 0.18895,
+      "_E_intra": "Copy of one bit between two crossbars of a tile (D24; dram.sources.md section 8): source row -> tile bus -> eDRAM buffer write -> eDRAM read -> tile bus -> destination cell write = 2 x 0.01519 (ISAAC bus 7 mW / 1.2 GHz / 384 bit) + 2 x 0.06738 (ISAAC eDRAM 20.7 mW / 1.2 GHz / 256 bit) + 0.0238 (SET, FloatPIM). Sensing of the source row is not published and is left out. Used only for converted bank-level baselines; our mappings never copy",
+      "intraCopy": {
+        "_doc": "Latency of one crossbar-to-crossbar row copy (D24): the row crosses the tile memory bus twice (to and from the eDRAM buffer) at 384 bit / 0.833 ns = 460.8 bit/ns per tile (ISAAC Table I, W7), shared by the PEs of the tile that copy at the same time, then a 2.2 ns row write (W8)",
+        "bus_bits_per_ns": 460.8,
+        "bus_crossings": 2,
+        "row_write_ns": 2.2
+      },
       "arrayWrite": {
         "_doc": "Writing weight copies from the tile buffer into crossbar rows (P3b A2-6; dram.sources.md section 10). Bits reach the crossbars over the tile memory bus: 384 bits per cycle at 1.2 GHz = 460.8 bit/ns ([ISAAC] Table I, M7; PUMA 384 bits at 1 GHz, M8). A crossbar row write takes 2 cycles x 1.1 ns ([FLOATPIM] Sec. 4.1, Sec. 7.1) and crossbars have their own row drivers ([FLOATPIM] Sec. 4.4), so the bus is the limit.",
         "row_bits": 384,

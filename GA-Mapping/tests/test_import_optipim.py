@@ -284,5 +284,47 @@ class TestTransferSchedule(unittest.TestCase):
         self.assertGreater(r["breakdown"]["e_intra"], r["e_intra_once_lower_bound"])
 
 
+class TestMagicCopyCost(unittest.TestCase):
+    """D24 (P6a-2): MAGIC crossbar-to-crossbar copies over the tile buffer path."""
+
+    def setUp(self):
+        self.cfg = json.loads(Path(ARCH).read_text())["substrates"]["magic"]
+        self.hw = apply_arch_from_file(load_problem_mlir(str(CONV)), ARCH, "magic").hw
+
+    def test_energy_value_is_the_derived_path(self):
+        # 2 x ISAAC bus (7 mW / 1.2 GHz / 384 bit) + 2 x ISAAC eDRAM (20.7 mW / 1.2 GHz / 256 bit)
+        # + FloatPIM SET 23.8 fJ
+        want = 2 * 7 / 1.2 / 384 + 2 * 20.7 / 1.2 / 256 + 0.0238
+        self.assertAlmostEqual(self.cfg["E_intra_pJ_per_bit"], want, places=5)
+
+    def test_hand_computed_two_crossbar_column(self):
+        """Column of in 10 + fil 4 + out 4 = 18 values (288 rows): 2 crossbars of 240 rows (15
+        values). 40 MACs: uses per value out 2*40/4 = 20, fil 40/4 = 10, in 40/10 = 4. 13 values
+        stay (2 copy buffers): 4 outputs, 4 filters, 5 inputs; the other 5 inputs are 1 hop away
+        and each use copies 16 rows: 5 x 4 x 16 = 320 row copies per PE.
+        1024 PEs over 256 tiles = 4 per tile on the bus: a row copy takes
+        2 x 256 x 4 / 460.8 + 2.2 ns. Energy = 320 x 256 bit x 1024 PEs x 0.18895 pJ/bit."""
+        from types import SimpleNamespace
+        copies = imp.transfer_schedule(SimpleNamespace(in_col=10, fil_col=4, out_col=4, n_mult=40), 240, 16)
+        self.assertEqual(copies, {1: 320.0})
+        e, t, _ = imp.copy_cost(self.cfg, self.hw, copies, 1024)
+        self.assertAlmostEqual(e, 320 * 256 * 1024 * 0.18895, delta=1e-9 * e)
+        self.assertAlmostEqual(t, 320 * (2 * 256 * 4 / 460.8 + 2.2))
+        # T passes on T times fewer PEs: same energy, T times the per-pass copy time
+        e2, t2, _ = imp.copy_cost(self.cfg, self.hw, copies, 512, passes=2)
+        self.assertAlmostEqual(e2, e, delta=1e-9 * e)
+        self.assertAlmostEqual(t2, 2 * 320 * (2 * 256 * 2 / 460.8 + 2.2))
+
+    def test_real_layer_magic_has_finite_copy_latency(self):
+        log = GA_ROOT / "Results_rev1/optipim/bank/resnet50/layerinfo.resnet50.l12.conv12.linalg.log"
+        if not log.exists():
+            self.skipTest("OptiPIM logs not present")
+        r = imp.score(imp.parse_log(log.read_text()), str(CONV), ARCH, "magic")
+        n = sum(r["intra_row_copies_per_pe"].values())
+        self.assertAlmostEqual(r["breakdown"]["e_intra"], n * 256 * r["compute_pes"] * 0.18895,
+                               delta=1e-9 * r["breakdown"]["e_intra"])
+        self.assertTrue(math.isfinite(r["t_intra_ns"]) and r["t_intra_ns"] > 0)
+
+
 if __name__ == "__main__":
     unittest.main()

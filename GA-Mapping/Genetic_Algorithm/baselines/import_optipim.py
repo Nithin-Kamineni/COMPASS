@@ -236,6 +236,40 @@ def lisa_interp(hops: Sequence[float], vals: Sequence[float], h: float) -> float
     return vals[-1] + slope * (h - hops[-1])
 
 
+def copy_cost(sub_cfg: Dict, hw, copies: Dict[int, float], pes: int,
+              passes: int = 1) -> Tuple[float, float, Dict[int, float]]:
+    """Energy (pJ) and time (ns) of the rule-2 row copies of one layer: ``copies`` = row copies
+    per PE per pass by hop distance (``transfer_schedule``), ``pes`` = compute PEs per pass,
+    ``passes`` = T. Returns (e_intra, t_intra, pJ per bit by hop).
+
+    One row copy moves one row of one PE (all its columns, lockstep). PEs copy concurrently up to
+    the chip's concurrency (the same waves cost_model uses for compute), passes one after another.
+      DRAM (``LISA_copy``): the published LISA row energy / latency for the hop distance, energy
+        per bit = row energy / its 8 KB row, applied to our PE rows.
+      MAGIC (``intraCopy``, D24): ``E_intra_pJ_per_bit`` per bit; a row copy crosses the tile bus
+        ``bus_crossings`` times, the bus is shared by the PEs of the tile copying at once (the
+        layer's PEs spread evenly over the chip's tiles = banks), then ``row_write_ns``.
+    """
+    row = hw.num_col                                   # one row of one PE (lockstep columns)
+    lisa = sub_cfg.get("LISA_copy")
+    waves = math.ceil(pes / hw.concurrent_pes)
+    if lisa:                                           # DRAM: LISA row copy, per hop
+        rb = lisa["row_bits"]
+        e_copy = {h: lisa_interp(lisa["hops"], lisa["energy_uJ_per_row"], h) * 1e6 / rb
+                  for h in copies}                     # pJ per bit
+        t_copy = {h: lisa_interp(lisa["hops"], lisa["latency_ns"], h) for h in copies}
+    else:                                              # MAGIC: tile-buffer copy path (D24)
+        ic = sub_cfg["intraCopy"]
+        tiles = hw.num_channels * hw.banks_per_channel
+        per_tile = math.ceil(min(pes, hw.concurrent_pes) / tiles)
+        t_row = ic["bus_crossings"] * row * per_tile / ic["bus_bits_per_ns"] + ic["row_write_ns"]
+        e_copy = {h: float(sub_cfg["E_intra_pJ_per_bit"]) for h in copies}
+        t_copy = {h: t_row for h in copies}
+    e_intra = sum(n * row * pes * e_copy[h] for h, n in copies.items()) * passes
+    t_intra = sum(n * t_copy[h] for h, n in copies.items()) * waves * passes
+    return e_intra, t_intra, e_copy
+
+
 def bank_to_subarray(res: OptiPIMResult, layer, sub_rows: int, sub_cols: int) -> SubarrayMapping:
     """Apply the bank -> subarray rule (module docstring) to one bank-level mapping."""
     l2 = [t[0] for t in res.triples]
@@ -338,24 +372,9 @@ def score(res: OptiPIMResult, mlir_path: str, arch_json: str, substrate: str = "
     # Computation-driven inter-subarray copies (rule 2). Counts on the bank-level column.
     copies = (transfer_schedule(counts_for(res, res.triples, layer), hw.num_row, hw.data_width)
               if sm.vertical_spread > 1 else {})
-    pe_row_bits = hw.num_col                          # one row of one PE (lockstep columns)
-    lisa = sub_cfg.get("LISA_copy")
-    if lisa:                                          # DRAM: LISA row copy, per hop
-        row_bits = lisa["row_bits"]
-        e_copy = {h: lisa_interp(lisa["hops"], lisa["energy_uJ_per_row"], h) * 1e6 / row_bits
-                  for h in copies}                    # pJ per bit
-        t_copy = {h: lisa_interp(lisa["hops"], lisa["latency_ns"], h) for h in copies}
-    else:                                             # no published copy model (MAGIC)
-        e_copy = {h: float(sub_cfg["E_intra_pJ_per_bit"]) for h in copies}
-        t_copy = {h: float("nan") for h in copies}
-    e_intra = sum(n * pe_row_bits * sm.compute_pes * e_copy[h] for h, n in copies.items())
-    e_once = sm.intra_bits * (e_copy.get(1) if lisa and copies else
+    e_intra, t_intra, e_copy = copy_cost(sub_cfg, hw, copies, sm.compute_pes)
+    e_once = sm.intra_bits * (e_copy.get(1) if sub_cfg.get("LISA_copy") and copies else
                               float(sub_cfg.get("E_intra_pJ_per_bit", 0.0)))
-    # Copies of one PE run one row at a time; PEs copy concurrently up to the chip's
-    # concurrency (the same waves cost_model uses for compute). Energy per bit is the
-    # LISA row energy divided by its row width (8 KB), applied to our PE rows.
-    waves = math.ceil(sm.compute_pes / hw.concurrent_pes)
-    t_intra = sum(n * t_copy[h] for h, n in copies.items()) * waves
     b = replace(b, e_intra=e_intra, total=b.total + e_intra)
     rec.update(genome=genome, triples=[list(t) for t in sm.triples],
                compute_pes=sm.compute_pes, vertical_spread=sm.vertical_spread,

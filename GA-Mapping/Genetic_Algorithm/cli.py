@@ -22,25 +22,10 @@ from dataclasses import replace
 # minus that number (config.row_budget). Moved there unchanged in P3b.
 FRAMEWORK_ORDER = ["ESO", "SIMPLEX", "CONE", "STAR", "LOGIC"]
 
-# Mapping framework sweep configuration.
-# Each entry in MAPPING_FRAMEWORK_LST is a valid --mapping-framework value.
-# MAPPING_FRAMEWORK_TO_PIM maps each mapping framework to the PIM framework
-# (ESO / CONE / ...) whose num_row offset is applied when building the sweep job.
-MAPPING_FRAMEWORK_LST = ["ASIC", "ALL", "HEUR", "PIMDL", "TIME"]
-MAPPING_FRAMEWORK_TO_PIM = {
-    "ALL":   "ESO",   # ALL uses the ESO row budget
-    "ASIC":  "CONE",  # remaining three use CONE row budget
-    "HEUR":  "CONE",
-    "PIMDL": "CONE",
-    "TIME":  "ESO",
-}
-
-# MAPPING_FRAMEWORK_TO_PIM = {
-#     "ALL":   "ESO",   # ALL uses the ESO row budget
-#     "ASIC":  "ESO",  # remaining three use CONE row budget
-#     "HEUR":  "ESO",
-#     "PIMDL": "ESO",
-# }
+# The re-weighted mapping-framework sweep (ASIC / HEUR / PIMDL / TIME objectives and the
+# --mapping-framework option) was deleted in P6a-5: the baselines are real methods now
+# (Genetic_Algorithm/baselines/). The cli runs our objective ("ALL") at the ESO row budget;
+# its result paths keep the "ALL__ESO" folder name.
 
 # sub_str_lst = ["008","038","044","035","047","050"]
 # sub_str_lst = ["005","039"]
@@ -136,17 +121,6 @@ def main(argv: list[str] | None = None) -> int:
         type=float,
         default=0.3,
         help="Mutation rate at generation 0 (F6: linear anneal to --mutation)",
-    )
-    p.add_argument(
-        "--mapping-framework",
-        type=str,
-        default="",
-        help=(
-            "Comma-separated mapping frameworks to sweep over "
-            "(ASIC, HEUR, PIMDL, ALL). "
-            "Default (empty): run all four. "
-            "Example: --mapping-framework ASIC,HEUR"
-        ),
     )
     p.add_argument(
         "--immigration",
@@ -286,23 +260,6 @@ def main(argv: list[str] | None = None) -> int:
             frameworks_to_run.append(fw)
     else:
         frameworks_to_run = list(FRAMEWORK_ORDER)
-
-    # ------------------------------------------------------------------ #
-    # Resolve mapping frameworks to sweep (ASIC / ALL / HEUR / PIMDL)    #
-    # --mapping-framework accepts a comma-separated list; empty = all.    #
-    # ------------------------------------------------------------------ #
-    raw_mfw = args.mapping_framework.strip().upper()
-    if raw_mfw:
-        mapping_frameworks_to_run = []
-        for mfw in raw_mfw.split(','):
-            mfw = mfw.strip()
-            if mfw not in MAPPING_FRAMEWORK_LST:
-                p.error(
-                    f"--mapping-framework values must be in {MAPPING_FRAMEWORK_LST}, got {mfw!r}"
-                )
-            mapping_frameworks_to_run.append(mfw)
-    else:
-        mapping_frameworks_to_run = list(MAPPING_FRAMEWORK_LST)
 
     from . import config as _config
     exp = _config.load_experiment(
@@ -474,7 +431,6 @@ def main(argv: list[str] | None = None) -> int:
                 print(
                     f"=== {extra_tags.get('sweep_type','sweep')}={label}  "
                     f"numRow={spec_run.num_row}  map={args.framework_map}  "
-                    f"mapping_framework={spec_run.mapping_framework}  "
                     f"json={json_out_path} ==="
                 )
 
@@ -790,43 +746,30 @@ def main(argv: list[str] | None = None) -> int:
                     for fw in frameworks_to_run
                 ]
 
-            # --- (B) Mapping-framework sweep (ASIC / ALL / HEUR / PIMDL) -- #
-            # Each mapping framework maps to a PIM framework for num_row, and
-            # spec.mapping_framework is set accordingly.
+            # --- (B) Our objective at the ESO row budget (the re-weighted
+            # mapping-framework sweep was deleted in P6a-5). Result paths keep
+            # the "ALL" / "ALL__ESO" names.
             if args.no_arch or spec_to_arch_analytical(spec) is None:
-                # No arch → single fallback job, mapping framework from first
-                # entry in the list (or leave as-is if list is empty).
-                fallback_mfw = mapping_frameworks_to_run[0] if mapping_frameworks_to_run else "ALL"
-                fallback_spec = replace(spec)
-                fallback_spec.mapping_framework = fallback_mfw
-                mfw_sweep_jobs = [(None, fallback_spec, default_json_out, {})]
+                mfw_sweep_jobs = [(None, replace(spec), default_json_out, {})]
             else:
                 mapping_results_dir = (
                     "Mapping_Results_SIMDRAM"
                     if map_style == "majority"
                     else "Mapping_Results_MAGIC"
                 )
-                mfw_sweep_jobs = []
-                for mfw in mapping_frameworks_to_run:
-                    pim_fw = MAPPING_FRAMEWORK_TO_PIM[mfw]   # ESO or CONE
-                    num_row_for_mfw = fw_rows(pim_fw)
-                    spec_mfw = with_num_row(spec, num_row_for_mfw)
-                    if mfw != "ALL" and spec_mfw.passes:   # legacy re-weighted objectives: no passes
-                        spec_mfw = with_passes(spec_mfw, False)
-                    spec_mfw.mapping_framework = mfw          # assign mapping framework
-                    mfw_sweep_jobs.append((
-                        mfw,
-                        spec_mfw,
-                        os.path.join(
-                            here, mapping_results_dir, mfw,
-                            "Main_GA_Analytical_Performance.json",
-                        ),
-                        {
-                            "sweep_type": "mapping_framework",
-                            "mfw_iter": mfw,
-                            "pim_framework": pim_fw,
-                        },
-                    ))
+                mfw_sweep_jobs = [(
+                    "ALL",
+                    with_num_row(spec, fw_rows("ESO")),
+                    os.path.join(
+                        here, mapping_results_dir, "ALL",
+                        "Main_GA_Analytical_Performance.json",
+                    ),
+                    {
+                        "sweep_type": "mapping_framework",
+                        "mfw_iter": "ALL",
+                        "pim_framework": "ESO",
+                    },
+                )]
 
             # -------------------------------------------------------------- #
             # Execute both sweeps                                              #

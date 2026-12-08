@@ -182,7 +182,24 @@ These values are used only to score converted bank-level baseline mappings (Opti
 | dram.json key | Value | Source / status |
 |---|---|---|
 | `substrates.majority.LISA_copy` | 0.09 / 0.12 / 0.17 µJ and 148.5 / 196.5 / 260.5 ns per 8 KB row (65,536 bits) for 1 / 7 / 15 hops | Published: D10, [LISA] Table 1 (LISA-RISC). Linear interpolation between the table points, linear extrapolation beyond 15 hops. Energy is applied per bit to our 256-bit PE rows. |
-| `substrates.magic.E_intra_pJ_per_bit` | 0.0238 | **Lower bound.** Only the write of the destination cell (E_set 23.8 fJ, M4). No published per-bit read or tile-bus energy exists (M7/M8 give power only), and no copy latency. |
+| `substrates.magic.E_intra_pJ_per_bit` | **0.18895** (session C, P6a-2, D24, 2026-12-08; was the 0.0238 lower bound) | **Derived** from published values only, for the full tile-buffer copy path (table below). Sensing of the source row is not published and is left out, so the value is still a lower bound on the real path. |
+| `substrates.magic.intraCopy` | 2 bus crossings at 460.8 bit/ns per tile + 2.2 ns row write | **Derived** (table below). Per row copy of one PE: `2 × 256 bit × (PEs of the tile copying at once) / 460.8 bit/ns + 2.2 ns`; the bus is shared by the layer's PEs in that tile, spread evenly over the chip's 256 tiles. |
+
+**MAGIC inter-crossbar copy, per bit (D24).** Path: source row → tile bus → eDRAM buffer write → eDRAM read → tile bus → destination cell write.
+
+| Term | Value (pJ/bit) | Source |
+|---|---|---|
+| tile bus, ×2 | 2 × 0.01519 | [ISAAC] Table I: eDRAM-to-IMA bus 384 wires, 7 mW, tile at 1.2 GHz → 7 mW / 1.2 GHz / 384 bit (M7, W7) |
+| eDRAM buffer write + read, ×2 | 2 × 0.06738 | [ISAAC] Table I: eDRAM buffer 20.7 mW, 256-bit bus, 1.2 GHz → 20.7 mW / 1.2 GHz / 256 bit (M7; one access per cycle, the upper bound noted in M7) |
+| destination cell write | 0.0238 | E_set 23.8 fJ, [FLOATPIM] (M2, M4) |
+| **sum** | **0.18895** | 8× the former lower bound |
+
+Latency per row copy: 2 × 256 bit / 460.8 bit/ns = 1.11 ns per PE on the bus (W7), plus the 2.2 ns row write (W8, [FLOATPIM] Sec. 4.1 + Sec. 7.1).
+
+**Literature search (≤ 30 min, 2026-12-08), for a published per-bit inter-crossbar copy energy.** None found: no paper we could read prints the energy of copying a row between two ReRAM crossbars. Printed values that exist are for copies **inside one array** or are not per bit, so D24's "use a published value if it is larger" does not apply:
+- Singh et al., "In-Memory Mirroring: Cloning Without Reading", VLSI-SoC 2024 (arXiv 2407.02921, Sec. V.C, Table II): read + write-back copy ≈ 18–23 pJ per bit, in-array clone ≈ 10 pJ per bit. Device-level JART VCM simulation of a single cell with a 20 pJ SET (our device model: 23.8 fJ, FloatPIM), same crossbar, no bus or buffer; not comparable to our device constants.
+- Sun et al., Micromachines 15(6):770, 2024, Table 6: IMPLY peer movement 0.235 pJ per operation, inside one array (PSpice).
+- RACER (MICRO'21), FloatPIM (ISCA'19, "N+1 cycles for N-bit transfer", no energy), Du Nguyen et al. DTIS'17 (1–3 fJ per bit at a 5 nm memristor node), Marinella et al. JETCAS'18 (1 MB read 208 nJ / write 676 nJ, communication per bit not stated), IMP ASPLOS'18 and PUMA (power only): no per-bit inter-crossbar copy energy.
 
 ## 9. Compute energy per lane (rev1, 2026-12-07; replaces the E_mul/E_add rows of section 7)
 

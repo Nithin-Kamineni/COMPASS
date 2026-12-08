@@ -41,11 +41,7 @@ from .trace_simdram import (
     build_gemm_trace,
     parse_trace_to_layout_inputs,
 )
-from .milp_analytical import (
-    ArchAnalytical,
-    pum_milp_objective,
-    snapshot_from_counts,
-)
+from .milp_analytical import ArchAnalytical
 from . import cost_model as cm
 
 
@@ -113,7 +109,6 @@ class ProblemSpec:
     use_row_proxy: bool = False
     """If set, CLI may merge limits from this JSON (see ``load_problem_json`` ``arch`` key)."""
     arch_json_path: Optional[str] = None
-    mapping_framework: str = "ALL"  # "ASIC", "HEUR", "PIMDL", "TIME", or "ALL"
     hw: Optional[cm.Hardware] = None
     objective: str = "energy"        # "energy" | "latency"
     pe_budget: Optional[int] = None  # PEs this layer may use (default: whole chip)
@@ -204,14 +199,7 @@ def evaluate_full(spec: ProblemSpec, genome: Sequence[int]) -> Evaluation:
     hw = spec.hw
     v = cm.violations(c, hw, spec.pe_budget, spec.max_T)
     b = cm.evaluate(c, hw)
-    if spec.mapping_framework not in ("ALL", "", None):
-        if c.passes != 1:
-            raise ValueError("the legacy re-weighted objectives do not support passes (P3b)")
-        obj = pum_milp_objective(
-            snapshot_from_counts(c, hw), hw.e_mul, hw.e_add,
-            data_width=hw.data_width, mapping_framework=spec.mapping_framework,
-        )
-    elif spec.objective == "latency":
+    if spec.objective == "latency":
         obj = b.latency
     else:
         obj = b.total
