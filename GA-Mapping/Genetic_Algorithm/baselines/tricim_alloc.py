@@ -67,6 +67,8 @@ import math
 import random
 from typing import Dict, List, Optional, Sequence, Tuple
 
+from .. import cost_model as cm
+
 NAME = "TriCIM"
 OBJECTIVE = "energy"
 ALPHA = 0.2
@@ -244,7 +246,7 @@ def group_alloc(mins, macs, cap):
 
 
 def load_time(p, hw, pes):
-    banks = max(1, math.ceil(pes / hw.pes_per_bank))
+    banks = cm.weight_load_banks(pes, hw)
     return p.bits_filt / (hw.num_channels * hw.ch_bw) + p.array_bits / (banks * hw.array_write_bw_per_bank)
 
 

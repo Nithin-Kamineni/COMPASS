@@ -40,6 +40,8 @@
   "_budget_steps": "archive GA runs at PE budgets chip >> k, k = 0 .. budget_steps-1 (13: down to 128 PEs)",
   "reload_mode": "pipelined",
   "_reload_mode": "layer-group fallback for our method: pipelined (D4b) | sequential; baselines are always sequential (D14)",
+  "weight_load_banks": "spread",
+  "_weight_load_banks": "Banks that write a D27 baseline's weight copies before each layer (user decision 2026-12-08, session C5): spread = the banks its PEs occupy under the compute placement (concurrentPEsPerBank per bank, all banks first; what the Ramulator check simulates); packed = ceil(PEs / pesPerBank), the pre-C5 rule, which writes a layer of <= 4096 PEs through one bank and gave baselines a longer load (C5 pool: their latency 21-27% above the simulator). MAGIC is unchanged (4096 concurrent PEs per tile)",
   "ramulator": {
     "inst_budget": 4000000,
     "refresh": false,

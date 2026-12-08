@@ -149,7 +149,7 @@ def mckp(layers: Sequence[Sequence[Tuple[int, float, float]]], cap: int) -> Opti
 def load_time(hw: cm.Hardware, host_bits: float, array_bits: float, pes: int) -> float:
     """Sequential weight load of ``pes`` PEs (the same terms as tools/compare_baselines.py): the
     host link over all channels, then the copies written by the banks the PEs occupy."""
-    banks = max(1, math.ceil(pes / hw.pes_per_bank))
+    banks = cm.weight_load_banks(pes, hw)
     return host_bits / (hw.num_channels * hw.ch_bw) + array_bits / (banks * hw.array_write_bw_per_bank)
 
 

@@ -54,7 +54,7 @@ def load_time(c: cm.LayerCounts, hw: cm.Hardware) -> float:
     if c.operands_are_activations:
         return 0.0
     host = cm._host_bits(c.bits_filt, c.unique_filt_bits, hw)
-    banks = max(1, math.ceil(c.n_pe / hw.pes_per_bank))
+    banks = cm.weight_load_banks(c.n_pe, hw)
     return host / (hw.num_channels * hw.ch_bw) + c.bits_filt / (banks * hw.array_write_bw_per_bank)
 
 

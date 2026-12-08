@@ -237,3 +237,19 @@ def test_attention_operand_charged_per_inference():
     b = cm.evaluate(c, hw())
     assert b.e_filt_once == 0.0 and b.e_act_operand > 0
     assert b.total == pytest.approx(b.e_in + b.e_out + b.e_mul + b.e_red + b.e_act_operand)
+
+
+def test_weight_load_banks_knob():
+    """C5: a baseline's weight copies are written by the banks its PEs occupy (spread, default) or by
+    ceil(PEs / pes_per_bank) banks (packed, pre-C5)."""
+    from dataclasses import replace
+    from Genetic_Algorithm import cost_model as cm
+    import os
+    arch = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data_config", "dram.json")
+    hw = cm.load_hardware(arch, "majority")
+    assert hw.weight_load_banks in ("spread", "packed")
+    sp, pk = replace(hw, weight_load_banks="spread"), replace(hw, weight_load_banks="packed")
+    assert cm.weight_load_banks(6272, pk) == 2 and cm.weight_load_banks(6272, sp) == 196   # 32 PEs per bank
+    assert cm.weight_load_banks(10 ** 6, sp) == 256 and cm.weight_load_banks(1, sp) == 1
+    mg = replace(cm.load_hardware(arch, "magic"), weight_load_banks="spread")
+    assert cm.weight_load_banks(6272, mg) == cm.weight_load_banks(6272, replace(mg, weight_load_banks="packed"))

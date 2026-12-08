@@ -50,7 +50,7 @@ def layer_cost(r, sub, gib):
     t_load = 0.0
     if not c.operands_are_activations:
         host = cm._host_bits(c.bits_filt, c.unique_filt_bits, hw)
-        banks = max(1, math.ceil(r["capacity_pes"] / hw.pes_per_bank))
+        banks = cm.weight_load_banks(r["capacity_pes"], hw)
         t_load = host / (hw.num_channels * hw.ch_bw) + c.bits_filt / (banks * hw.array_write_bw_per_bank)
     return e, r["latency_with_intra_ns"] + t_load
 

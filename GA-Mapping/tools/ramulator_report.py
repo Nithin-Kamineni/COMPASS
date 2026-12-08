@@ -88,6 +88,13 @@ def main(argv=None):
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
     rs = load_runs(a.runs)
+    # analytical side re-scored with the current cost model and knobs (the simulation does not
+    # depend on them), so a knob change (e.g. weight_load_banks) needs no new simulation
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    from ramulator_points import Points, analytical
+    P = Points()
+    for r in rs:
+        r["analytical"] = analytical(P.spec_for(r), r["genome"], r["weight_load"])
     rows = []
     for r in rs:
         an, sm = r["analytical"], r["sim"]

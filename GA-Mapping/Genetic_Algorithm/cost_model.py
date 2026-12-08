@@ -47,6 +47,7 @@ Reported separately (D5):
 from __future__ import annotations
 
 import json
+import os
 import math
 from dataclasses import dataclass, asdict, field
 from typing import Dict, Optional, Sequence, Tuple
@@ -83,6 +84,12 @@ class Hardware:
     # its arrays (layer-group reload, P3b A2-6; dram.json substrates.*.arrayWrite). None = not
     # modelled (only hand-built test hardware).
     array_write_bw_per_bank: Optional[float] = None
+    # Banks that write a baseline layer's weight copies before it runs (D27 load time; knob
+    # experiment.json "weight_load_banks", session C5): "spread" = the banks its PEs occupy when
+    # placed as the compute assumes (concurrent_pes_per_bank PEs per bank, every bank first);
+    # "packed" = ceil(PEs / pes_per_bank), the pre-C5 rule (a layer of <= pes_per_bank PEs writes
+    # through one bank, although its compute runs on many).
+    weight_load_banks: str = "spread"
 
     @property
     def max_pe(self) -> int:
@@ -96,6 +103,21 @@ class Hardware:
         d = asdict(self)
         d["num_row"] = int(num_row)
         return Hardware(**d)
+
+
+def weight_load_banks(pes: int, hw: "Hardware") -> int:
+    """Banks writing the weight copies of a layer of ``pes`` PEs (see ``Hardware.weight_load_banks``)."""
+    if hw.weight_load_banks == "packed":
+        return max(1, math.ceil(pes / hw.pes_per_bank))
+    if hw.weight_load_banks == "spread":
+        return max(1, min(hw.num_channels * hw.banks_per_channel, math.ceil(pes / hw.concurrent_pes_per_bank)))
+    raise ValueError(f"weight_load_banks = {hw.weight_load_banks!r} (spread | packed)")
+
+
+def _experiment_knob(name: str):
+    p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data_config", "experiment.json")
+    with open(p, "r", encoding="utf-8") as f:
+        return json.load(f)[name]
 
 
 def load_hardware(path: str, substrate: str, num_row: Optional[int] = None,
@@ -130,6 +152,7 @@ def load_hardware(path: str, substrate: str, num_row: Optional[int] = None,
         input_buffer=bool(d.get("inputBuffer", False)),
         array_write_bw_per_bank=(float(s["arrayWrite"]["row_bits"]) / float(s["arrayWrite"]["ns_per_row"])
                                  if "arrayWrite" in s else None),
+        weight_load_banks=str(_experiment_knob("weight_load_banks")),
     )
     if overrides:
         for k, v in overrides.items():

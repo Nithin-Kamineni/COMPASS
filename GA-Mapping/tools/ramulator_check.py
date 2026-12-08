@@ -62,8 +62,7 @@ def code_fingerprint():
     for f in ("ramulator_check.py", "ramulator_trace.py", os.path.join("ramulator", "make_config.py")):
         h.update(_ast_hash(os.path.join(ROOT, "tools", f)).encode())
     h.update(_tree_hash(OVERLAY).encode())
-    h.update(_code_hash("Genetic_Algorithm.cost_model").encode())
-    return h.hexdigest()
+    return h.hexdigest()      # the cost model is not an input of the simulation (report re-scores)
 
 
 def _ast_hash(path):
@@ -160,7 +159,7 @@ def run_point(pt, spec, budget, refresh=False, out_dir=None, variants=("all",)):
     out_dir = out_dir or os.path.join(OUT, "runs")
     os.makedirs(out_dir, exist_ok=True)
     fn = os.path.join(out_dir, f"{point_id(pt)}_{pt['gib']}.json")
-    fp = hashlib.sha256(json.dumps([code_fingerprint(), budget, refresh, pt["analytical"], list(variants)],
+    fp = hashlib.sha256(json.dumps([code_fingerprint(), budget, refresh, point_id(pt), list(variants)],
                                    sort_keys=True, default=str).encode()).hexdigest()
     if os.path.exists(fn):
         try:
