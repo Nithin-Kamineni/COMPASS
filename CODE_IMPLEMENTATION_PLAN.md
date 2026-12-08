@@ -669,7 +669,7 @@ Compute: about 15 CPU-h per search method per seed for all 119 shapes × 2 subst
 | DC5-4 | Energy source | **Command counts × our cited per-command energies**; latency, energy and EDP are each reported (separate panels) |
 | DC5-5 | Size of the sample | **First a random pool of layers** (seeded, stratified over pilot models, layer kinds and mappers, ~100–200 simulations); you look at the results and the process, and only then the remaining layers are run |
 
-**Status (2026-12-08).** Planned; OptiPIM simulator build check submitted (job 54693780, scratch `scratch_c5/`).
+**Status (2026-12-08).** Decisions taken. **C5-0 build passes** (gcc 12.2 + cmake 3.30, clean copy, 1 min, no errors). Smoke on a hand-written 3×3 conv (64→64, 56×56): HBM-PIM config 7.23 M cycles, 37 s, 1 GB. SIMDRAM config: OOM at 8 GB; at 48 GB it caps the trace at 10 M of 66.6 M lines (OptiPIM's own limit, extrapolated by line count), 370 s, 8.6 GB; with time-step sampling (1,898 of 32,256 steps, extrapolated by step count) 136 s, 1.4 GB. Both extrapolations give 1.6510e9 cycles (0.001 % apart), so SIMDRAM runs use time-step sampling (~2 GB, ~2 min per layer), recorded per point. Scratch: `scratch_c5/`.
 
 ## Phases P9–P11 — after the code (session D) ⬜
 P9: one script per figure and table, plus PROVENANCE.md and release cleanup. P10: `main.tex` edits from REVISION_CHANGES_PLAN §3. P11: rebuttal.tex responses, latexdiff, build check.
