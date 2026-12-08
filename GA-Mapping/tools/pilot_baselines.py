@@ -127,7 +127,10 @@ def cmd_report(a):
     methods = a.methods.split(",")
     log("loading our archives")
     ours = fr.load_archives(os.path.join(ROOT, a.ours), exp)
-    pilot = [(fr.shape_key(load_problem_mlir(p)), p) for p in pilot_paths()]
+    skip = set(a.exclude.split(",")) - {""}
+    models = [m for m in MODELS if m not in skip]
+    pilot = [(fr.shape_key(load_problem_mlir(p)), p) for p in pilot_paths()
+             if os.path.relpath(p, os.path.join(ROOT, "nn_models")).split(os.sep)[0] not in skip]
     hw8 = {s: fr.layer_spec(pilot[0][1], s, exp).hw for s in fr.SUBSTRATES}
     rows, beats, model_jobs = [], [], []
     for m in methods:
@@ -157,7 +160,7 @@ def cmd_report(a):
                         beats.append(dict(method=m, layer=r["layer"], substrate=s, seed=seed,
                                           energy_ratio=e, latency_ratio=l))
         # model totals (seed 0)
-        for model in MODELS:
+        for model in models:
             for s in fr.SUBSTRATES:
                 keys = [(fr.shape_key(load_problem_mlir(f)), s) for f in fr.model_layers(model)]
                 if not all(kk in arcs[0] for kk in keys):
@@ -176,20 +179,21 @@ def cmd_report(a):
     with Pool(a.procs) as pool:
         for who, model, s, gib, out in pool.imap_unordered(_model_plan, uniq):
             plans[(who, model, s, gib)] = out
-    write_gap(a, exp, methods, rows, beats, plans)
+    write_gap(a, exp, methods, rows, beats, plans, models)
 
 
 def _sub(s):
     return "MAGIC" if s == "magic" else "SIM-DRAM"
 
 
-def write_gap(a, exp, methods, rows, beats, plans):
+def write_gap(a, exp, methods, rows, beats, plans, models):
     L = ["# Pilot gap table (P6a-9, gate D26)\n",
          f"Git `{cfg.git_hash()[:10]}`, dram.json sha256 `{cfg._sha(cfg.ARCH)[:12]}`, ours `{a.ours}`. "
          "Baseline / ours (> 1: ours better). Energy: least-energy archived point. Latency: the "
          "allocator's choice for the layer alone on the 8 GiB chip (least latency within "
          f"{exp['energy_tolerance']:g} of the least energy). Over 5 seeds: median / worst (largest) / "
-         "best (smallest). Budget = our evaluation count (D22).\n"]
+         "best (smallest). Budget = our evaluation count (D22)."
+         + (f" Excluded for now: {a.exclude}." if a.exclude else "") + "\n"]
     for m in methods:
         L.append(f"\n## {m}\n")
         L.append("| Layer | Substrate | Seeds | Energy median | Energy worst | Energy best | Latency median | "
@@ -205,7 +209,7 @@ def write_gap(a, exp, methods, rows, beats, plans):
         L.append("")
         L.append("| Model | Substrate | " + " | ".join(f"{g:g} GiB: E ratio | {g:g} GiB: latency ratio" for g in exp["capacity_GiB"]) + " |")
         L.append("|---|---|" + "---|---|" * len(exp["capacity_GiB"]))
-        for model in MODELS:
+        for model in models:
             for s in fr.SUBSTRATES:
                 cells = []
                 for g in exp["capacity_GiB"]:
@@ -253,6 +257,7 @@ def main():
         q.add_argument("--ours", default=OURS)
         q.add_argument("--procs", type=int, default=os.cpu_count())
         q.add_argument("--models", default="")
+        q.add_argument("--exclude", default="", help="models left out of the report, e.g. bert")
         if name == "run":
             q.add_argument("--task", default="0/1")
     a = ap.parse_args()

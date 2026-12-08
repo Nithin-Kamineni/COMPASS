@@ -9,4 +9,4 @@
 ml python/3.10
 export ESO_ILP_TIME_LIMIT_S=${ESO_ILP_TIME_LIMIT_S:-120}
 echo "[$(date +%T)] rescore report on $(hostname), ILP cap ${ESO_ILP_TIME_LIMIT_S} s" >&2
-python3 -u tools/rescore_imports.py report --procs 32
+python3 -u tools/rescore_imports.py report --procs 32 "$@"

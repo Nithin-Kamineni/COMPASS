@@ -188,7 +188,7 @@ def write_report(a, exp, res, per_layer, cover, models):
          f"MAGIC: tile-buffer path, D24), all pass variants (D20), allocator `{exp['allocator_objective']}` "
          f"(tolerance {exp['energy_tolerance']}), baselines sequential reload (D14), ours "
          f"`{exp['reload_mode']}`. Ratios are baseline / ours on the layers the baseline covers "
-         f"(> 1: ours better).\n"]
+         f"(> 1: ours better). Models: {', '.join(models)}.\n"]
     for m in a.methods.split(","):
         L.append(f"\n## {LABEL[m]}\n")
         L.append("| Model | Substrate | Layers covered | " + " | ".join(
