@@ -216,8 +216,8 @@ def test_max_T_and_fixed_T_equal_brute_force():
             for c in layers:
                 ts = {p.passes for p in c}
                 below = [x for x in ts if x <= t]
-                tu = max(below) if below else min(ts)
-                r.append([p for p in c if p.passes == tu])
+                u = max(below) if below else min(ts)
+                r.append([p for p in c if p.passes == u])
             bb = brute_obj(r, cap, "energy_then_latency")
             if bb is not None:
                 want = (t, bb[0])
