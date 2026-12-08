@@ -180,7 +180,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     from ramulator_points import Points
     P = Points()
-    exp = P.exp["ramulator"]
+    exp = P.rcfg
     pool = json.load(open(a.pool))["points"]
     i, n = map(int, a.shard.split("/"))
     mine = pool[i::n]

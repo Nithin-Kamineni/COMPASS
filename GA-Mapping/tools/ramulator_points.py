@@ -64,6 +64,9 @@ class Points:
 
     def __init__(self, exp=None):
         self.exp = exp or cfg.load_experiment()
+        # the C5 block is read directly: config.load_experiment keeps only the GA/allocator knobs,
+        # whose values are fingerprinted elsewhere and must not change with the Ramulator settings
+        self.rcfg = json.load(open(cfg.EXPERIMENT))["ramulator"]
         self._ours_arc = None
         self._plans = {}
 

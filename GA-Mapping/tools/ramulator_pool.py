@@ -79,7 +79,7 @@ def main(argv=None):
     ap.add_argument("--all", action="store_true", help="every point, not the random pool (after DC5-5 review)")
     a = ap.parse_args(argv)
     P = Points()
-    rc = P.exp["ramulator"]
+    rc = P.rcfg
     pts = all_points(P, rc)
     chosen = pts if a.all else sample(pts, int(rc["pool_size"]), int(rc["pool_seed"]))
     rec = dict(git=cfg.git_hash(), ramulator=rc, n_unique_points=len(pts), n_points=len(chosen),

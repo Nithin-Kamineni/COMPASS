@@ -72,7 +72,7 @@ def hand_check(P, pts, budget):
 
 def main():
     P = Points()
-    rcfg = P.exp["ramulator"]
+    rcfg = P.rcfg
     budget = int(rcfg["inst_budget"])
     res = {}
     ours8 = P.model_points("resnet50", "majority", 8, ["ours"])
