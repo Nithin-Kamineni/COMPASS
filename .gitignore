@@ -39,3 +39,7 @@ Thumbs.db
 # Paper (separate git repo: Nithin-Kamineni/ACM-TODAES-2026-COMPASS)
 Overleaf/
 Baselines/OptiPIM/
+MILP-Scheduling/scratch_d/
+MILP-Scheduling/Results_rev1/mip/runs/*_work/
+MILP-Scheduling/logs_rev1/
+MILP-Scheduling/.venv/
