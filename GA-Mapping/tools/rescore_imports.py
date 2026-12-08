@@ -46,7 +46,13 @@ OPTIPIM = os.environ.get("ESO_OPTIPIM") or next(
                  os.path.join(ROOT, "..", "..", "ESO", "Baselines", "OptiPIM")) if os.path.isdir(p)),
     os.path.join(ROOT, "..", "Baselines", "OptiPIM"))
 OPTIPIM = os.path.abspath(OPTIPIM)
-LOGS = os.path.join(ROOT, "Results_rev1", "optipim")
+# OptiPIM's logs (*.log) are git-ignored: a worktree has none, so fall back to the main checkout's
+LOGS = os.environ.get("ESO_OPTIPIM_LOGS") or next(
+    (p for p in (os.path.join(ROOT, "Results_rev1", "optipim"),
+                 os.path.join(ROOT, "..", "..", "ESO", "GA-Mapping", "Results_rev1", "optipim"))
+     if os.path.isdir(os.path.join(p, "bank")) and any(f.endswith(".log") for _r, _d, fs in os.walk(os.path.join(p, "bank")) for f in fs)),
+    os.path.join(ROOT, "Results_rev1", "optipim"))
+LOGS = os.path.abspath(LOGS)
 # method -> (kind, OptiPIM config dir or HEUR variant, JSONL stem)
 METHODS = {
     "optipim": ("log", "bank", "Results_rev1/optipim/bank"),
