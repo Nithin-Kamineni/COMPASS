@@ -169,11 +169,12 @@ cannot run at 2 GiB under A). Every model's energy under B is within 0.1% of its
 | VGG16 | MAGIC | 0.835 | 0.80 (T = 8) → 0.79 | 0.67 → 0.66 | 13/16, max 8 |
 | ResNet152 | SIM-DRAM | 0.803 | 1.32 (T = 7) → 1.00 | 1.06 → 0.80 | 155/156, max 14 |
 | ResNet152 | MAGIC | 0.753 | 2.08 (T = 7) → 1.72 | 1.56 → 1.30 | 155/156, max 8 |
-| BERT-base | SIM-DRAM / MAGIC | 0.757 / 0.700 | pending (see below) | pending | 96/97 |
+| BERT-base | SIM-DRAM | 0.758 | 1.63 (T = 8) → 1.54 | 1.24 → 1.17 | 96/97, max 16 |
+| BERT-base | MAGIC | 0.701 | 2.02 (T = 8) → 1.82 | 1.42 → 1.27 | 96/97, max 16 |
 
 Weight-reload writes into ReRAM drop from 5.6–21.7 GB per inference (A) to 0. At 2 GiB, B
 needs larger T and pays latency on the deep models (searched T vs A: ResNet50 1.39× SIM-DRAM,
-2.21× MAGIC; ResNet152 4.17× and 5.19×); AlexNet, which reloads at 2 GiB under A, saves 23–28%
+2.21× MAGIC; ResNet152 4.17× and 5.19×; BERT 2.32× and 3.53×); AlexNet, which reloads at 2 GiB under A, saves 23–28%
 energy.
 
 **Where the measurements differ from the estimates.**
@@ -189,9 +190,12 @@ energy.
   kept only energy and crossbars).
 - BERT: under the strict energy-first rule the attention GEMMs take T up to 128 (their
   stationary activation is stored T times fewer, so energy drops 0.1%), and latency is 6.31×
-  (MAGIC) / 5.56× (SIM-DRAM) A's; a fixed T gives 2.02× / 1.63×. The 0.1% tolerance (D21) was
-  adopted for this; the BERT run under it did not finish within the time limit and is pending
-  (a 100-second test solve gave about 1.8× on MAGIC).
+  (MAGIC) / 5.56× (SIM-DRAM) A's. With the 0.1% tolerance (D21) the maximum T is 16 and latency
+  is 1.82× / 1.54× A's, below the fixed T (2.02× / 1.63×), for 0.1% more energy than strict. This
+  is slower than estimated (1.69× / 1.33×): the estimate kept each layer's old mapping and did not
+  include BERT's attention layers trading energy for passes. BERT's two-constraint selection was
+  solved with a 2-minute solver cap per case; the chosen latency is within 0.38–0.65% of the LP
+  lower bound (ResNet152, 10-minute cap: within 0.01–0.20%).
 - The searched T is never slower than the fixed T except on MobileNetV2 and EfficientNet-B0 on
   SIM-DRAM (0.90 vs 0.89, 0.94 vs 0.92), where the fixed-T choice uses more than 0.1% extra energy.
 

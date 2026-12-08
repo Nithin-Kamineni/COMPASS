@@ -431,12 +431,12 @@ Latency = T · (compute of one pass) + I/O time</pre>
 <tr><td>MAGIC</td><td class="num">0.83</td><td class="num">0.99 (T = 7) → 0.87</td><td class="num">0.82 → <span class="good">0.72</span></td></tr>
 <tr><td rowspan="2">VGG16</td><td>SIM-DRAM</td><td class="num">0.87</td><td class="num">1.14 (T = 49) → 1.00</td><td class="num"><span class="bad">1.04</span> → <span class="good">0.87</span></td></tr>
 <tr><td>MAGIC</td><td class="num">0.84</td><td class="num">0.80 (T = 8) → 0.79</td><td class="num">0.67 → <span class="good">0.66</span></td></tr>
-<tr><td rowspan="2">BERT-base</td><td>SIM-DRAM</td><td class="num">0.76</td><td class="num">1.63 (T = 8) → pending</td><td class="num"><span class="bad">1.24</span> → pending</td></tr>
-<tr><td>MAGIC</td><td class="num">0.70</td><td class="num">2.02 (T = 8) → pending</td><td class="num"><span class="bad">1.42</span> → pending</td></tr>
+<tr><td rowspan="2">BERT-base</td><td>SIM-DRAM</td><td class="num">0.76</td><td class="num">1.63 (T = 8) → 1.54</td><td class="num"><span class="bad">1.24</span> → <span class="bad">1.17</span></td></tr>
+<tr><td>MAGIC</td><td class="num">0.70</td><td class="num">2.02 (T = 8) → 1.82</td><td class="num"><span class="bad">1.42</span> → <span class="bad">1.27</span></td></tr>
 <tr><td rowspan="2">ResNet152</td><td>SIM-DRAM</td><td class="num">0.80</td><td class="num">1.32 (T = 7) → 1.00</td><td class="num"><span class="bad">1.06</span> → <span class="good">0.80</span></td></tr>
 <tr><td>MAGIC</td><td class="num">0.75</td><td class="num">2.08 (T = 7) → 1.72</td><td class="num"><span class="bad">1.56</span> → <span class="bad">1.30</span></td></tr>
 </table></div>
-<p>Measured with the implemented option B (Phase P3b): GA population 1024, 200 generations, 2 runs per crossbar budget; searched T = least model latency within 0.1% of the minimum energy (decision D21); fixed T = the smallest uniform T that fits; A = the same cost model without passes (layer groups with pipelined reload, including the cited time to write the weight copies into the arrays). Differences from the estimate: energy within 0.01 on every model; the searched T is faster than estimated on SIM-DRAM (ResNet152 1.00× vs 1.09×) and similar on MAGIC (1.72× vs 1.79×); the fixed T is worse than estimated on SIM-DRAM for U-Net and VGG16 (a uniform T of 49 is needed). BERT under the tolerance rule is pending; under a strict energy-first rule its attention layers take T up to 128 for 0.1% energy and 6.3× (MAGIC) / 5.6× (SIM-DRAM) A's latency, which is why D21 adds the tolerance. Full tables: <code>GA-Mapping/results_rev1/p3b_tables.md</code>.</p>
+<p>Measured with the implemented option B (Phase P3b): GA population 1024, 200 generations, 2 runs per crossbar budget; searched T = least model latency within 0.1% of the minimum energy (decision D21); fixed T = the smallest uniform T that fits; A = the same cost model without passes (layer groups with pipelined reload, including the cited time to write the weight copies into the arrays). Differences from the estimate: energy within 0.01 on every model; the searched T is faster than estimated on SIM-DRAM (ResNet152 1.00× vs 1.09×) and similar on MAGIC (1.72× vs 1.79×); the fixed T is worse than estimated on SIM-DRAM for U-Net and VGG16 (a uniform T of 49 is needed). BERT: under a strict energy-first rule its attention layers take T up to 128 for 0.1% energy and 6.3× (MAGIC) / 5.6× (SIM-DRAM) A's latency, which is why D21 adds the tolerance; with it, BERT runs at 1.82× / 1.54× (estimate 1.69× / 1.33×), solved within 0.65% of the LP bound. Full tables: <code>GA-Mapping/results_rev1/p3b_tables.md</code>.</p>
 
 <h2>5. Pros and cons</h2>
 <div class="two">
@@ -454,7 +454,7 @@ Latency = T · (compute of one pass) + I/O time</pre>
 <p class="good">+ A real energy–latency trade-off for R3.8.</p>
 <p class="good">+ Energy per layer is unchanged, so the existing GA and the per-layer comparisons carry over.</p>
 <p class="bad">− Method change: one new decision variable per output dimension, new equations and text (Table 1, Eqs. for N_PE, N_in, N_out, latency).</p>
-<p class="bad">− Latency grows on deep models with MAGIC: measured EDP 1.30× worse on ResNet152 (0.80× on SIM-DRAM); BERT pending.</p>
+<p class="bad">− Latency grows on deep models with MAGIC: measured EDP 1.30× worse on ResNet152 and 1.27× on BERT (0.80× and 1.17× on SIM-DRAM).</p>
 <p class="bad">− About 1.5 days of work, and sessions C and D wait for it.</p>
 </div>
 </div>

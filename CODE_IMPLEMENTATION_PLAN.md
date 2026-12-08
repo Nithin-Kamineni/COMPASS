@@ -3,20 +3,23 @@
 > **Read the diagram and the table under "How to run".** That is all you need to run this. The rest of the file is the detailed task list each session follows.
 > Background: [REVISION_CHANGES_PLAN.md](REVISION_CHANGES_PLAN.md) §6 and [REVIEWER_RESPONSE_PLAN.md](REVIEWER_RESPONSE_PLAN.md). The MIP scheduler stays as it is, apart from a small correctness check (P8).
 
-## How to run (4 sessions, 2 at a time)
+## How to run (sessions, at most 3 at a time)
 
 ```
-   DAY 1 ─────────────────────────────── DAY 2 ───────────────────────── DAY 3 ──────────── LATER
-   ┌───────────────────────────────────────────────────────┐
-   │ A  "GA + model"      P1 → P2 → P3                     │──┐
-   │   bugs, benchmark, GA upgrades, weights-in-memory     │  │   ┌─────────────────────────────┐    ┌─────────────────┐
-   └───────────────────────────────────────────────────────┘  ├──►│ C  "Baselines + runs"       │───►│ D  "Paper"      │
-   ┌─────────────────────────────────┐                        │   │   P6 → P7 → P8              │    │  P9 → P10 → P11 │
-   │ B  "Baseline sources"  P4 + P5  │────────────────────────┘   │   baselines, all runs,      │    │  figures, text, │
-   │   papers, OptiPIM               │                            │   hardware sweep            │    │  rebuttal       │
-   └─────────────────────────────────┘                            └──────────────┬──────────────┘    └─────────────────┘
-                                                                                 ▼
-                                                                     YOU pick the hardware config
+   DONE ─────────────────────────── NEXT (baselines, 2026-12-08) ─────────────────────────────── THEN ─────────── LATER
+   ┌───────────────────────┐        ┌──────────────────────────────┐   ┌─────────────────────────────┐
+   │ A, A2  GA + model     │──┐     │ C  "Baseline harness" P6a    │──►│ C2 "GA-family baselines"    │──┐
+   │ B      baseline       │  ├────►│  re-score, MAGIC copy cost,  │   │  P6b GAMMA, ARES, MEDEA     │  │   ┌──────────────────┐   ┌──────────────┐
+   │        sources        │──┘     │  harness, Random, Timeloop,  │   └─────────────────────────────┘  ├──►│ C4 "Runs" P7, P8 │──►│ D  "Paper"   │
+   └───────────────────────┘        │  12-layer PILOT  ◄── YOU look│   ┌─────────────────────────────┐  │   │  full runs,      │   │  P9→P10→P11  │
+                                    └──────────────────────────────┘──►│ C3 "Other baselines"        │──┤   │  hardware sweep  │   └──────────────┘
+                                                                       │  P6c CIMWise SA, TriCIM,    │  │   └────────┬─────────┘
+                                                                       │  PIM-DL, HEUR gap           │  │            ▼
+                                                                       └─────────────────────────────┘  │   YOU pick the hardware config
+                                    ┌──────────────────────────────┐                                    │
+                                    │ S  "Scheduler baseline" P6d  │────────────────────────────────────┘
+                                    │  MAPSIM build + converter    │  (independent of the GA code: start now)
+                                    └──────────────────────────────┘
 ```
 
 | # | Session | Type this in a new Claude session (in `ESO/`) | Start | Your action | Status |
@@ -24,8 +27,12 @@
 | 1 | **A — GA + model** (P1 → P2 → P3) | `Run session A of CODE_IMPLEMENTATION_PLAN.md` | **now** | read the P3 finding and Decision A-7 | ✅ |
 | 1 | **B — Baseline sources** (P4 + P5) | `Run session B of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside A | none | ✅ |
 | 1b | **A2 — Weight-stationary passes** (P3b, option B, D20) | the prompt in `prompts/session_A2_option_B.md` | **now** (A and B are ✅) | approve its plan before it codes | ✅ |
-| 2 | **C — Baselines + runs** (P6 → P7 → P8) | `Run session C of CODE_IMPLEMENTATION_PLAN.md` | when A, **A2** and B are ✅ | pick the hardware config from its sweep table | ⬜ |
-| 3 | **D — Paper** (P9 → P10 → P11) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | when C is ✅ | don't edit on overleaf.com while D runs; review the text diff | ⬜ |
+| 2 | **C — Baseline harness** (P6a: prerequisites, re-score, MAGIC copy cost D24, shared harness, Random, Timeloop, 12-layer pilot) | `Run session C of CODE_IMPLEMENTATION_PLAN.md` | **now** (A, A2, B are ✅; A2 merged 2026-12-08) | read the pilot gap table (P6a-9) | ⬜ |
+| 2 | **S — Scheduler baseline** (P6d: MAPSIM) | `Run session S of CODE_IMPLEMENTATION_PLAN.md` | **now**, alongside C (touches only `MILP-Scheduling/` and `Baselines/MAPSIM/`) | none | ⬜ |
+| 2b | **C2 — GA-family baselines** (P6b: GAMMA, ARES, MEDEA) | `Run session C2 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅ (harness merged into `rev1`) | read its pilot rows | ⬜ |
+| 2b | **C3 — Other baselines** (P6c: CIMWise SA, TriCIM allocator, PIM-DL, HEUR gap) | `Run session C3 of CODE_IMPLEMENTATION_PLAN.md` | when P6a is ✅, alongside C2 | read its pilot rows | ⬜ |
+| 2c | **C4 — Runs** (P7 → P8) | `Run session C4 of CODE_IMPLEMENTATION_PLAN.md` | when C2, C3 and S are ✅ | pick the hardware config from its sweep table | ⬜ |
+| 3 | **D — Paper** (P9 → P10 → P11) | `Run session D of CODE_IMPLEMENTATION_PLAN.md` | when C4 is ✅ | don't edit on overleaf.com while D runs; review the text diff | ⬜ |
 | — | **Resume** any session that stopped or ran out of context | the same line again | anytime | none | — |
 
 The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-07). Cluster jobs up to 600 CPU-h are pre-approved (D11), so sessions submit them without asking.
@@ -48,7 +55,11 @@ The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-
 |---|---|
 | **A** | **P1:** cost-model bug fixes (input reuse, PE cap, float energies, depthwise/transposed conv), single `cost_model.py`, `bench/ga_bench.py`, Before numbers. **P2:** GA upgrades F1–F14 (including your factor-move mutation), each measured. **P3:** weights in memory (sum of subarrays, knapsack allocator, layer groups + pipelined reload for ours), input buffer, channel contention, BERT attention operands, 2 GiB vs. 8 GiB fit report |
 | **B** | **P4:** arXiv papers into `Baseline-Papers/` plus the local prompt for the paywalled ones. **P5:** OptiPIM built on HiPerGator (Route A), or its ILP re-implemented in Python (Route B); its mappings exported and converted to our genome |
-| **C** | **P6:** HEUR, CoSA/ASIC, PIM-DL, OptiPIM, Random, all scored by our model under the same rules. **P7:** factorial (mapper × scheduler × substrate × 5 seeds), hardware sweep, GA population/k ablation, NSGA-II fronts, pipelining check, `Results_rev1/SUMMARY.md`. **P8:** ReRAM endurance, MIP checker, 16-bit Table 1 re-runs, k/m rule |
+| **C** | **P6a:** merge `rev1-B`'s last commit, re-score OptiPIM/ASIC/HEUR through `method_archive` + allocator, MAGIC copy cost (D24), OptiPIM energy-objective check (D23), delete the re-weighted objectives, shared harness (`baselines/search_common.py`, `fit_report.py --method`), Random, Timeloop mapper, 12-layer pilot runner and the pilot gap table |
+| **S** | **P6d:** MAPSIM (TCAD'26) built on HiPerGator, converter from our netlists to its Verilog, runs on every scheduler netlist, comparison table against our MIP and CONE |
+| **C2** | **P6b:** GAMMA, ARES (relabels R1.5's `pimdl` citation), MEDEA, each in its own `baselines/<name>.py` on the harness; pilot rows |
+| **C3** | **P6c:** CIMWise nested simulated annealing, TriCIM allocator (on our archives), PIM-DL (PACT'21), `heur.py` for the 107 layers without traces; pilot rows |
+| **C4** | **P7:** factorial (mapper × scheduler × substrate × seeds), hardware sweep, GA population/k ablation, NSGA-II fronts, pipelining check, `Results_rev1/SUMMARY.md`. **P8:** ReRAM endurance, MIP checker, 16-bit Table 1 re-runs, k/m rule |
 | **D** | **P9:** one script per figure/table + PROVENANCE.md + release cleanup. **P10:** `main.tex` edits (REVISION_CHANGES_PLAN §3) + new name. **P11:** `rebuttal.tex` responses, latexdiff, build check |
 
 ---
@@ -82,6 +93,15 @@ The snapshot commit is **already done** (tag `pre-rev1`, branch `rev1`, 2026-12-
 | D20 | Weight copies / capacity (2026-12-07) | **Option B adopted:** weight-stationary passes, a searched pass count T per layer on N, P, Q (L3), whole-model knapsack. Reasoning, estimates and knobs: `docs/weight_passes_plan.html` (= artifact https://claude.ai/artifact/X8VXTMjCfNv4Byd7gbXUui); write-up material: `paper.md`. Implemented in Phase P3b (session A2). Every baseline gets the same pass loop and allocator |
 | D21 | Allocator rule with passes (2026-12-08) | **Least model latency among the choices within 0.1% of the minimum energy** (`energy_tolerance` in `experiment.json`; 0 = strict). Reason: passes lower the energy of BERT's attention GEMMs slightly (stationary activation stored T times fewer, D12), so the strict minimum took T up to 128 there and bought 0.1% energy with 6.3× (MAGIC) / 5.6× (SIM-DRAM) option A's latency |
 
+### Decided (2026-12-08) — baselines
+| # | Decision | Answer |
+|---|---|---|
+| D22 | Search budget for search-based baselines | **Equal to ours:** the same number of distinct evaluations (`Fitness.evals`) as our GA used for the same (shape, substrate, PE budget), read from our archive file's `evals`. Published budgets (e.g. GAMMA's 10K samples) are not used |
+| D23 | Objective of each baseline | **Energy whenever the method has a mechanism to optimize it** (its objective can be set to energy, or its own cost model includes energy). Only methods with no energy mechanism keep their published objective: ARES (latency-only fitness), CoSA/ASIC (utilization + traffic, no energy model), HEUR (a rule). OptiPIM: session C checks its code for an energy objective; if one exists it is re-run with it (bank level, ~3 CPU-h), else it stays latency. MEDEA returns its (energy, latency, PEs) Pareto set and the shared allocator picks from it, as for ours |
+| D24 | MAGIC copy cost between crossbars (B-3; only the imported bank-level baselines copy, our mappings never do) | **Replace the 0.0238 pJ/bit lower bound with the full tile-buffer copy path, derived only from published values:** source row → tile bus → eDRAM buffer write → eDRAM read → tile bus → destination cell write = 2 × 0.0152 (ISAAC bus 7 mW / 1.2 GHz / 384 bit) + 2 × 0.0674 (ISAAC eDRAM 20.7 mW / 1.2 GHz / 256 bit, `dram.sources.md` M7) + 0.0238 (SET, M4) ≈ **0.189 pJ/bit** (8× the lower bound). The sensing of the source row is not published and is left out. Latency: two bus crossings at 460.8 bit/ns per tile (W7) + 2.2 ns row write (W8). Session C first spends ≤ 30 min looking for a published per-bit ReRAM inter-crossbar copy energy; if one exists and is larger, it uses that instead. This is a user decision (2026-12-08: "use the value favorable to us"); it raises the cost of the baselines that spread columns over several crossbars |
+| D25 | Baseline set (2026-12-08) | Mapping: OptiPIM, ASIC/CoSA, HEUR, PIM-DL (PACT'21), Random, Timeloop mapper, GAMMA, ARES, MEDEA, CIMWise. Allocator: TriCIM. Scheduler: MAPSIM (MASIM dropped: Windows-only, no license, superseded by MAPSIM). Sessions C, C2, C3, S, C4 split the work (see "How to run") |
+| D26 | Pilot gate | Before any full array, every new baseline runs the 12 bench layers × both substrates × 5 seeds at the equal budget. The gap table (baseline ÷ ours, energy and latency after `method_archive` + allocator) goes into P6a-9. **If any baseline beats ours** on any layer or model, the session **stops and reports** the cases to you, with the reason (which term wins). It does not change our method or weaken the baseline |
+
 ### Session A: review (rule 5)
 An independent review subagent read the diff `pre-rev1..rev1-A`, brute-forced the knapsack (3,000 cases) and the group DP (~7,400 cases) and found them exact. Fixed: the bench's baseline variants now spell out every operator flag (the measured numbers were produced before the defaults changed, so they stand); reload time and "reload MB" count only the bits on the host link (unique bits with the buffer), and copies written into arrays are reported separately; attention GEMMs no longer count as reloads; `merge_results.py` merges in execution order per seed; `--input-buffer on/off` runs no longer overwrite the default run; `--no-arch` now fails with a message. Kept on purpose: MAGIC copies pay the cited ReRAM write energy (0.0238 pJ/bit); a pipelined step whose two groups cannot use disjoint banks runs sequentially instead of being forbidden (VGG16 layers alone need > half the chip).
 
@@ -106,7 +126,7 @@ An independent review subagent was given the code, not the session's conclusions
 | B-2 | **OptiPIM runs at bank level, as in its paper.** At subarray level its code fails or misbehaves: (a) 46 layers end without an optimum, 41 of them "infeasible" because of its own variable bounds (IIS = channel/bandwidth chain); (b) it hard-codes 16 PUs per channel, so it spreads each layer over about 1M subarrays. Bank-level mappings are converted by the rule in `Baseline-Papers/OptiPIM/GUIDE.md` ("Bank → subarray"). Subarray-level results are kept as a check | `Results_rev1/optipim/SUMMARY.md` | P6 OptiPIM column |
 | B-3 | **Data movement between subarrays for the computation (bank-level conversion, rule 2; revised 2026-12-07 at your request).** A converted column taller than one subarray holds its most-used values in the compute subarray. Every use of any other value is a LISA row copy at its hop distance: [LISA] Table 1, 0.09/0.12/0.17 µJ and 148.5/196.5/260.5 ns per 8 KB row for 1/7/15 hops, now `substrates.majority.LISA_copy` in `dram.json`, `dram.sources.md` §8. Result on SIM-DRAM: copies are **59% of OptiPIM-bank's total energy** (per spread layer median 47%, range 18–78%), 59% for ASIC-bank and 90% for HEUR, and 11% / 18% / 47% of latency. The earlier "median 20%" counted each overflow row once; that count is kept only as `e_intra_once_lower_bound` and is 4.2× smaller. MAGIC has no published copy model: only the 0.0238 pJ/bit cell write is charged, as a lower bound (2% of energy), and its latency is not reported. Worked example: ResNet-50 conv12, in `Baseline-Papers/OptiPIM/GUIDE.md` and a unit test | dram.json, `Results_rev1/optipim/SUMMARY.md` | OptiPIM, ASIC, HEUR scores |
 | B-4 | **OptiPIM settings** are as published (its `test.sh`) except `--storage-method 2`, which keeps outputs in the column too (SIMDRAM's rule and ours). OptiPIM keeps its own Gurobi 400 s limit; a run without a proven optimum is recorded as `no_optimal`. Built with Gurobi 11.0.1 (the 12.0.2 module has no C++ API; the paper used 11.0.3) | `optipim_run.py` | — |
-| B-5 | **HEUR = OptiPIM's shipped heuristic traces** (`baseline_mappings/heuristic_{1,2}`), matched to our layers by shape: 350 of 457 layers. There are no traces for MobileNet-V2, EfficientNet-B0 or the U-Net transposed convolutions, so session C's `heur.py` rule covers those. These traces keep whole reductions in one column (v up to 1,230 subarrays) | `Results_rev1/optipim_heur/` | P6 HEUR |
+| B-5 | **HEUR = OptiPIM's shipped heuristic traces** (`baseline_mappings/heuristic_{1,2}`), matched to our layers by shape: 350 of 457 layers. There are no traces for MobileNet-V2, EfficientNet-B0 or the U-Net transposed convolutions, so session C3's `heur.py` rule (P6c-4) covers those. These traces keep whole reductions in one column (v up to 1,230 subarrays) | `Results_rev1/optipim_heur/` | P6 HEUR |
 | B-6 | **No PIM-DL results exist in OptiPIM's repo** (it has no `Fig_10` scripts). D8's "pre-searched PIM-DL results" is therefore empty, and P6 implements PIM-DL itself from `PIM-DL-PACT21/GUIDE.md` (B-1) | — | P6 |
 | B-7 | **New citation for D19 (mats, lockstep), replacing SIMDRAM** (SIMDRAM has no mats and no subarray-level parallelism). Use O'Connor et al. MICRO'17 §2.2 (`o2017fine`): subarrays are built of 512×512 mats, and one activate drives the local wordline in every mat. Use Chatterjee et al. HPCA'17 §III (`chatterjee2017architecting`): "32 mats … called a subarray, is activated in unison". Use Vogelsang MICRO'10 §II, which gives mat edges of **256–512 cells**, so 256×256 lies within the range but at its low end; state it as our choice. Use MIMDRAM HPCA'24 §1 for the processing-using-DRAM context. Lockstep holds in **commodity** DRAM (FGDRAM, Subchannels and MIMDRAM add hardware to break it). Quotes were checked against the PDFs; a suggested sentence is in `Baseline-Papers/DRAM-Mats/CITATIONS.md`. Session D adds bib entries for Vogelsang and MIMDRAM | DRAM-Mats/ | P10 text for D19 |
 | B-8 | OptiPIM cannot read depthwise convolutions (33 MobileNet-V2/EfficientNet-B0 layers): recorded as `unsupported`. The ASIC (COSA) mode at bank level has 103 layers with no feasible solution under COSA's split of the column into thirds | SUMMARY.md | P6 |
@@ -247,7 +267,7 @@ Source: `GA-Mapping/results_rev1/fit_report.md` (+ `.json`), from `tools/fit_rep
 **Finding that affects D2 and the paper (please read).** Weights are not the limit; their *replicas* are. In this layout every column holds its own copy of the filter values it multiplies (bit-serial SIMD needs both operands in the same column), and each mapping lays a whole layer out at once (rows ≤ 240 allow at most 15 values per column, so N_PE × 256 × N_mult = MACs forces large N_PE). ResNet50's 51 MB of weights become ~5.8 GB of stored copies, VGG16's 277 MB become 8.6 GB. So: (1) **D2 stays at 8 GiB**; the 2 GiB switch condition ("every model fits") fails, and VGG16/U-Net cannot even run one layer at 2 GiB. (2) At 8 GiB, five of eight models reload weights every inference (energy +28–61% over the no-capacity per-layer optimum). (3) On MAGIC these reloads are ReRAM writes: 5.4–22 GB of copies written per inference (VGG16 8.6 GB, ResNet50 5.8 GB, BERT 21.7 GB), while only the unique 16–277 MB cross the host link, which matters for the P8 endurance report. The per-layer cost model itself is unchanged; this is what enforcing the capacity (R3.2) exposes. A mapping model with temporal reuse of PEs inside a layer would change this, but that is a method change and is not done. **Update 2026-12-07: adopted as option B (D20), implemented in Phase P3b.**
 - Pipelined reload (D4b/D19): a step overlaps the next group's reload with compute only when both groups fit in disjoint banks; otherwise that step is sequential. Reloads use the same channels as activation I/O and never overlap it.
 
-## Phase P3b — Weight-stationary passes, option B (session A2) ✅ (merged into `rev1` at `8e53423`, 2026-12-08; BERT under the 0.1% tolerance rule was left as a separate run, not needed for the merge)
+## Phase P3b — Weight-stationary passes, option B (session A2) ✅ (merged into `rev1` at `8e53423`, 2026-12-08; BERT under the 0.1% tolerance rule added afterwards in `30ff34f`: 1.82× / 1.54× option A's latency on MAGIC / SIM-DRAM, solver gap ≤ 0.65%)
 
 Decided 2026-12-07 (D20). Design, equations, estimates and the knob list: `docs/weight_passes_plan.html` sections 3, 4, 6 and 10; write-up material: `paper.md`. Worktree `../ESO_A2`, branch `rev1-A2` from `rev1` (at `00708e1`, which already contains `rev1-A`). Rules 1–9 apply. Paths below are relative to `GA-Mapping/`; line numbers are on `rev1`.
 
@@ -368,7 +388,7 @@ Decided 2026-12-07 (D20). Design, equations, estimates and the knob list: `docs/
 - Each value goes into `dram.json` with a new `dram.sources.md` §10, giving the quote and the page. **If no source gives a usable number, I stop and ask you instead of choosing one** (rule 9).
 - **Test:** a hand-computed two-group example; pipelined ≤ sequential still holds.
 
-#### A2-7 Runs on HiPerGator (`rewetz-b`, sbatch/srun only) ✅ (BERT under the tolerance rule re-running with a 2-min solver cap)
+#### A2-7 Runs on HiPerGator (`rewetz-b`, sbatch/srun only) ✅ (BERT under the tolerance rule: 2-min solver cap, done)
 *Results: `GA-Mapping/results_rev1/p3b_tables.md` (archives `archives_p3b_ga1024`: GA 1024 × 200, 2 restarts per budget, 238 shape × substrate archives in a 238-task array). Measured numbers are in `paper.md` §7 and the plan page §4 (artifact republished 2026-12-08), each with where it differs from the estimate. GA changes made during A2 at the user's request (2026-12-08): default population 1024, 200 generations, elite 40, restarts 2 (bench sweep: runs at the best known 611 → 635/640); niching knob F15 (off; passes niche helps 2 of 4 hard kernels); progress logs in every cluster job.*
 1. **Smoke job** (`srun`, minutes): ResNet50 layer 9, both substrates, through the cli with passes on, plus `fit_report.py archive` for that one shape. I check the counts by hand against A2-1.4 and look at the recorded knobs.
 2. **Tests** on a compute node: `pytest -q tests` plus the slow 457-layer test and the mutation script.
@@ -463,11 +483,73 @@ Same format as `Baseline-Papers/OptiPIM/`: `<Name>/<paper>.pdf`, `paper_text.txt
 - [x] `GA/baselines/import_optipim.py`: convert to our genome and score with `cost_model` (intra-subarray cost included). Record "no feasible solution" where it fails. *Every layer gets a row with status `ok`, `no_optimal`, `unsupported`, `missing` or `error`. A test checks that the energy and latency equal `evaluate_full` of the same genome. Outputs are `Results_rev1/optipim/<config>_<substrate>.jsonl` for both substrates.*
 - [x] Route A only: also export their ASIC (CoSA-style) mappings and pre-searched PIM-DL results (D8). *ASIC is OptiPIM's own COSA mode (`--mode asic`). Its HEUR traces are imported too (B-5). No PIM-DL results exist in the repo (B-6).*
 
-## Phase P6 — Baselines scored by our model (session C) ⬜
+## Phase P6 — Baselines scored by our model (sessions C, C2, C3, S) ⬜
 
-- [ ] First: re-score every baseline result from P5 with the current `cost_model` (per-column compute energies, merge `9e30647`); see the warning at the top.
+Every method's mappings are scored by `cost_model.py` under the same weights-in-memory rules. Baselines optimize energy when they have a mechanism for it, otherwise their published objective (D23); budgets are equal (D22); reloads are sequential (D14). Each session works in its own worktree (rule 1): `ESO_C` / `rev1-C`, `ESO_C2` / `rev1-C2`, `ESO_C3` / `rev1-C3`, `ESO_S` / `rev1-S`.
 
-Every method's mappings are scored by `cost_model.py` under the same weights-in-memory rules. Baselines optimize their own published objective; budgets are equal; reloads are sequential (D14).
+**What these comparisons measure (for the paper text).** Random, Timeloop, GAMMA, ARES, MEDEA and CIMWise all search **our** cost model and layout space, so they test **search quality**. Our formulation advantages (row budget shared with the scheduler, passes, knapsack allocator, pipelined reload) show up against OptiPIM, ASIC, HEUR, PIM-DL and TriCIM, and in the R3.4 factorial.
+
+**Common rules for every new baseline (C, C2, C3).**
+- One file per method, `GA-Mapping/Genetic_Algorithm/baselines/<name>.py`, exposing `search(spec, budget, seed) -> list[genome]` (and `NAME`, `OBJECTIVE`). The harness finds it with `importlib` by name, so C2 and C3 never edit the same file.
+- The spec is `with_passes(fit_report.layer_spec(...), True)`: same layers, same 4-tuple genome (L3 passes), same 9 PE budgets (chip/2^k) as our archive. Every evaluation goes through `ga_optimizer.Fitness` so `evals` counts distinct genomes; the search stops at the budget (D22).
+- Output: `results_rev1/archives_<name>/{sub}__{sha1(key)[:16]}.json`, the same format as our archive (`key`, `layer`, `substrate`, `archive`, `evals`, `seconds`, `ga` → method settings, `provenance`), so `fit_report.py report --archives ...` works unchanged. The genomes go through `method_archive` → `allocator.points_from_archive` → `plan_model(pipelined=False)`.
+- Seeds: 5 on the 12 bench layers (pilot), 3 on all 119 shapes (C4 may raise it to 5 if the CPU budget allows).
+- Tests for each method (`tests/test_baseline_<name>.py`): the stored point equals `evaluate_full` of the stored genome; `evals` ≤ budget; the same seed gives the same result; a deliberately broken operator (e.g. mutation that never changes a gene) changes the result (mutation test, as in `tests/mutants_passes.py`).
+- When a paper does not state a setting, the session picks the nearest published value (GAMMA's) and writes it into the method's GUIDE line in the table below, never silently.
+- Pilot gate D26 before any full array.
+
+### P6a — Prerequisites, harness, Random, Timeloop (session C) ⬜
+- [ ] **P6a-1** Merge `rev1-B` (one commit left, `2a8a922`, OptiPIM debug files) into `rev1`; create `ESO_C` from `rev1`. The paper folders you added on 2026-12-08 (`Baseline-Papers/{GAMMA, DiGamma, Timeloop, CIMWise, TriCIM, HARMONY, PIMapping, OverlaPIM, Interstellar}/`, `candidates/`, `CANDIDATES.md`, `GPU_MLPERF.md`) exist only as untracked files in the main checkout: commit them into `rev1` here so C2, C3 and S see them in their worktrees (skip `Cinnamon/{c,tmp,tree}.json`, scratch files).
+- [ ] **P6a-2 MAGIC copy cost (D24).** ≤ 30 min search for a published per-bit ReRAM inter-crossbar copy energy. Then set `substrates.magic.E_intra_pJ_per_bit` to the larger of that value and the derived 0.189 pJ/bit, add a copy latency (two tile-bus crossings at 460.8 bit/ns + 2.2 ns row write), and write the derivation into `dram.sources.md` §8 with each term's source. Unit test: a hand-computed 2-crossbar column. (The mapper cache fingerprint changes; only the imported baselines are affected because ours never copy — check that our archive points are bit-identical.)
+- [ ] **P6a-3 OptiPIM objective (D23).** Read OptiPIM's code for an energy objective. If it exists: re-run bank level with it (`baselines/submit_optipim.sh`, ~3 CPU-h), keep the latency run as a second row. Record the answer here.
+- [ ] **P6a-4 Re-score** OptiPIM (bank), ASIC (bank) and HEUR with the current `cost_model` through `method_archive` → allocator (`pipelined=False`), both substrates, all 8 models. Every file records the git hash. Check: 5 layers by hand against `evaluate_full`.
+- [ ] **P6a-5** Delete the re-weighted branches in `pum_milp_objective` (`milp_analytical.py:280-310`, `mapping_framework` ≠ ALL) and their cli options; the full test suite stays green.
+- [ ] **P6a-6 Harness:** `baselines/search_common.py` (budget from our archive's `evals`, seeding, the archive writer, provenance) and `tools/fit_report.py archive --method <name>` (default `ga` = ours, unchanged output). Test: `--method ga` reproduces our archive file byte-for-byte except timings.
+- [ ] **P6a-7 Random** (`baselines/random_map.py`): uniform `random_genome` samples on the passes spec, repaired as for ours, best by energy (D23), equal budget.
+- [ ] **P6a-8 Timeloop mapper** (`baselines/timeloop_mapper.py`, Parashar ISPASS'19, `Baseline-Papers/Timeloop/`): its random-pruned search. Samples random genomes, drops duplicates that differ only in factors of 1 (Timeloop's pruning), rejects infeasible ones, stops at the victory condition (its default: a number of consecutive non-improving valid samples; take the value from its code/docs) or the budget. Objective: **energy** (Timeloop's `optimization-metrics` can be set to energy, D23).
+- [ ] **P6a-9 Pilot runner + gap table.** `tools/pilot_baselines.py`: 12 bench layers × 2 substrates × 5 seeds × each method present, one sbatch array on `rewetz-b` (minutes). Writes `results_rev1/pilot/gap.md`: per method, per layer, baseline ÷ ours for energy and latency (median, worst, best over seeds), plus model-level totals for 3 models (ResNet-50, MobileNet-V2, BERT). C2 and C3 add their rows with the same tool. Gate D26.
+- [ ] **P6a-10** Review (rule 5), merge `rev1-C` into `rev1`, tick here. C2 and C3 start after this.
+
+### P6b — GA-family baselines (session C2) ⬜
+All three reuse our GA machinery (`run_ga`, `run_nsga2`) with **their** operators and settings swapped in, so the only difference from ours is the search method.
+- [ ] **P6b-1 GAMMA** (Kao & Krishna ICCAD'20, `Baseline-Papers/GAMMA/`, code github.com/maestro-project/gamma, MIT). Genes per dimension = our triple/quad index (its (dimension, tile) pairs); its Reorder = our 4 loop-order genes; its parallel-dimension mutation = moving a factor between L2 and L1/L0. Operators: crossover that swaps tile sizes, tile mutation, parallel-dimension mutation, reorder. Growth and Aging (adding/removing a memory level) do not apply to our fixed levels; say so in the paper. Population 200, all rates 0.5 (published), elite as in its code. Objective energy (GAMMA supports energy, D23). Budget D22. Read its code for the exact operator definitions before writing ours.
+- [ ] **P6b-2 ARES** (`Baseline-Papers/ARES/GUIDE.md`): GA with genes for loop binding and tile sizes; crossover swaps tile sizes; mutation changes tile, order and parallel dimension. **Fitness = latency** (ARES has no energy model, D23). Unstated settings (population, rates) = GAMMA's, recorded. Also note for session D: `main.tex` L751 `\cite{pimdl}` is ARES (R1.5), so the paper's "PIM-DL" description must become ARES or PIM-DL (PACT'21) consistently.
+- [ ] **P6b-3 MEDEA** (`Baseline-Papers/MEDEA/GUIDE.md`): NSGA-II over (energy, latency, PEs) — extend `run_nsga2` from 2 to 3 objectives (a new function, `run_nsga2` itself stays as is for R3.8) with MEDEA's domain operators. Returns its whole front; the allocator picks (D23). Budget D22.
+- [ ] **P6b-4** Pilot rows (P6a-9 tool), gate D26. Review (rule 5), merge, tick.
+
+### P6c — Other mapping and allocator baselines (session C3) ⬜
+- [ ] **P6c-1 CIMWise** (`Baseline-Papers/CIMWise/`, no code). Nested simulated annealing: the **outer** SA moves over the method space (input/output channel split, duplication level, ping-pong) = the L2/L1 split of C and K and the L2 → L3 pass moves; the **inner** SA moves over tile order and buffer split = the loop-order genes and the L0 split. Cost **energy** (its model computes energy, D23). The paper gives no temperature schedule: use geometric cooling (T₀ from the first 50 moves' cost spread, α = 0.95, one inner run per outer move) and record it. Budget D22 counts inner + outer evaluations.
+- [ ] **P6c-2 TriCIM** (`Baseline-Papers/TriCIM/`, code github.com/yf1024871763/TriCIM): an **allocator** baseline. Input: **our** per-layer archives (so only the allocator differs). Region by capacity: model-stationary (minimum tiles by weight size, greedy expansion in proportion to MAC intensity, then Bayesian optimization with scikit-learn `GaussianProcessRegressor`, Matérn 5/2, expected improvement, α = 0.2 as published; `skopt` is not installed), layer-stationary (DFS grouping with pruning, greedy + BO), tile-stationary (ping-pong if Tcomp/Twt < 0.5, sequential if > 2). Objective energy (D23). Output: the same plan format as `allocator.plan_model`, so it compares directly with ours in the fit report. Read its code for the region thresholds.
+- [ ] **P6c-3 PIM-DL (PACT'21)** (`Baseline-Papers/PIM-DL-PACT21/GUIDE.md`, B-1, B-6): its GA (swap mutation, position crossover, 3000 generations; unstated population/rates = GAMMA's) places layers onto memory blocks, and per-layer layouts come from its two dynamic programs (§IV-A/B). Map its layout choice onto our genome (output folding in L0, passes from `method_archive`). Objective: energy if its simulator's cost can be used for the DP/GA (it reports energy, D23); record which. Equal budget.
+- [ ] **P6c-4 HEUR gap** (`baselines/heur.py`): the HBM-PIM rule (whole reductions in one column, weight-parallel tiling, sequential output tiles in L3) for the 107 layers without OptiPIM traces (MobileNet-V2, EfficientNet-B0, U-Net transposed convs). Test: on the 350 traced layers the rule reproduces the traces (report the match rate).
+- [ ] **P6c-5** Pilot rows, gate D26. Review (rule 5), merge, tick.
+
+### P6d — Scheduler baseline: MAPSIM (session S) ⬜
+MAPSIM (TCAD'26, github.com/Flians/MAPSIM, MIT) minimises copy instructions and cycles when a netlist is mapped over several arrays with a row limit. MASIM (ICCAD'25) is not used: Windows/Visual Studio only, no license, superseded by MAPSIM (D25).
+- [ ] **P6d-1 Build** in an sbatch job: `git clone --recursive` into `ESO/Baselines/MAPSIM/` (separate tool, its code is not copied into our package), `module load cmake/3.30.5 gcc/14.2.0 boost/1.77`, apply the `hash.hpp` patch from its README, build. Run its own example to check the build.
+- [ ] **P6d-2 Converter** `MILP-Scheduling/tools/to_mapsim_verilog.py`: our netlist text (`Inputs`, `Outputs`, `NOR a b out`, `NOT a out`, `MAJ3 a b c out`, ...) → XMG Verilog (AND/XOR/MAJ with complemented edges). MAJ-NOT is native; MAGIC NOR = AND of complemented inputs. Test: simulate the original and the converted netlist on random inputs (equal outputs).
+- [ ] **P6d-3 Smoke:** the 16-bit adder of each substrate, rows = our row budget, modes `l-level`, `po`, `woia`; check its output by hand. Its `result.csv` looked wrong in the repo's sample (`adder,0,690694176`): parse its log, or fix its writer in our clone and record the patch.
+- [ ] **P6d-4 Runs** on every netlist in `MILP-Scheduling/data/{MAJORITY-NOT, MAGIC-NOR}/`: arrays used, copies, cycles at our row budget, and the smallest row count that fits in one array (comparable to our MIP's intermediate-row metric, Table 1). Table against our MIP and CONE in `MILP-Scheduling/Results_rev1/mapsim.md`. Label the MAGIC rows: MAPSIM's cycle model is not SIMPLER's NOR rule.
+- [ ] **P6d-5** Review (rule 5), merge, tick.
+
+### P6 baseline table
+| Baseline | Kind | How | Objective (D23) | Session | File |
+|---|---|---|---|---|---|
+| HEUR (HBM-PIM) | mapping | OptiPIM's traces + rule for the rest | a rule | C (re-score), C3 (gap) | `import_optipim.py --heur`, `heur.py` |
+| ASIC / CoSA | mapping | OptiPIM repo's ASIC mode | utilization + traffic | C | `import_optipim.py` |
+| OptiPIM | mapping | P5 | energy if its code allows, else latency | C | `import_optipim.py` |
+| Random | mapping (search) | uniform samples | energy | C | `random_map.py` |
+| Timeloop mapper | mapping (search) | random-pruned + victory condition | energy | C | `timeloop_mapper.py` |
+| GAMMA | mapping (search) | domain GA | energy | C2 | `gamma.py` |
+| ARES | mapping (search) | GA | latency | C2 | `ares.py` |
+| MEDEA | mapping (search) | NSGA-II, 3 objectives | Pareto set | C2 | `medea.py` |
+| CIMWise | mapping (search) | nested SA | energy | C3 | `cimwise.py` |
+| PIM-DL (PACT'21) | mapping | GA placement + DP layouts | energy if possible, else latency | C3 | `pimdl.py` |
+| TriCIM | allocator | regions + greedy + BO | energy | C3 | `tricim_alloc.py` |
+| MAPSIM | scheduler | external tool | copies + cycles | S | `Baselines/MAPSIM/`, `to_mapsim_verilog.py` |
+| **Ours** | mapping + allocator | P2 GA + allocator + pipelined reload | energy | — | — |
+
+Compute: about 15 CPU-h per search method per seed for all 119 shapes × 2 substrates × 9 budgets (from our GA timings); 6 search methods × 3 seeds ≈ 270 CPU-h, inside D11 per session.
 
 **Hand-off from P3b (session A2): passes and the allocator are the same for every method (fairness rule, D20).**
 - Score a method's per-layer mappings with `ga_optimizer.method_archive(spec, genomes)`, where `spec` comes from `fit_report.layer_spec(path, substrate, exp)` (knobs from `data_config/experiment.json`). It adds every pass variant of each mapping (moving L2 factors of N/P/Q, or K/P for GEMM, into L3) and keeps the non-dominated (energy, energy + weight load, PEs, latency) points. Then use `allocator.points_from_archive` → `allocator.plan_model(..., objective, t_mode, max_T)`, the same call `tools/fit_report.py` makes for ours. Baselines use `pipelined=False` (D14).
@@ -489,7 +571,7 @@ Every method's mappings are scored by `cost_model.py` under the same weights-in-
 | Random | uniform feasible samples, equal evaluations | — | `baselines/random_map.py` |
 | **Ours** | P2 GA + P3 allocator + pipelined reload | energy | — |
 
-- [ ] Delete the re-weighted branches in `pum_milp_objective` (`milp_analytical.py:280-310`). Smoke-test 1 layer × all methods, checked by hand.
+- [ ] Smoke-test 1 layer × all methods, checked by hand (each session for its own methods).
 
 | Baseline | Old (re-weighted GA) | New (real policy, our model) |
 |---|---|---|
@@ -497,12 +579,13 @@ Every method's mappings are scored by `cost_model.py` under the same weights-in-
 | ASIC | | |
 | PIM-DL | | |
 | OptiPIM | missing | |
+| Random, Timeloop, GAMMA, ARES, MEDEA, CIMWise, TriCIM | — | |
 
-## Phase P7 — Full runs (session C) ⬜
+## Phase P7 — Full runs (session C4) ⬜
 
 | Run | Grid | Output |
 |---|---|---|
-| Factorial (R3.4) | 6 mappers × {MIP-ours, CONE} × {MAGIC, SIM-DRAM} × 8 models × 5 seeds | `Results_rev1/factorial.csv` + decomposition table |
+| Factorial (R3.4) | 11 mappers (ours + 10 mapping baselines, D25) + TriCIM allocator × {MIP-ours, CONE, MAPSIM} × {MAGIC, SIM-DRAM} × 8 models × 3–5 seeds | `Results_rev1/factorial.csv` + decomposition table |
 | Hardware sweep | {2, 8} GiB × channels {4,8,16} × rows {256,512} × buffer on/off | our gain vs. the best baseline per configuration → **you pick** |
 | Pipelining check (D14) | baselines with and without pipelined reload | one column |
 | GA ablation (R2.6) | population {64…512} × k {2,3,5,8} × 5 seeds × 12 layers | figure data |
@@ -510,7 +593,7 @@ Every method's mappings are scored by `cost_model.py` under the same weights-in-
 
 - [ ] One-layer smoke job before each array; shard with `--shard i/n` on `rewetz-b`. Write `Results_rev1/SUMMARY.md` with one table per run.
 
-## Phase P8 — Optional (session C) ⬜
+## Phase P8 — Optional (session C4) ⬜
 - [ ] ReRAM endurance: writes per row per inference; lifetime with and without rotating the freed rows.
 - [ ] MIP: `z` binary + `verify_schedule()` on all stored schedules (R3.1). D16a: 16-bit decomposition re-runs for Table 1. The rule-based k/m from netlist statistics, checked against existing logs (R2.5).
 - [ ] Output reuse between layers, if the layouts match (R2.2).
