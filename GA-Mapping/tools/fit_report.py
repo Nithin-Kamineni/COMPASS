@@ -89,26 +89,36 @@ def expand_archive(spec, merged):
     return n
 
 
-def archive_job(args):
+def _ga_unit(args):
+    """One GA run of an archive: (layer, substrate, budget k, restart r) -> archived genomes."""
+    path, sub, exp, k, r = args
+    spec = layer_spec(path, sub, exp)
+    nb = int(exp["budget_steps"])
+    st_ = GAStats()
+    run_ga(replace(spec, pe_budget=max(1, spec.hw.max_pe >> k)), GAConfig(seed=k + r * nb),
+           stats=st_, keep_archive=True)
+    return [list(g) for g in st_.archive], st_.evals
+
+
+def archive_job(args, pool=None):
+    """Archive of one unique shape and substrate: GA at PE budgets chip >> k (k < budget_steps),
+    GAConfig().restarts independent runs per budget (seeds k + r * budget_steps), merged and
+    expanded into pass variants. The 13 x restarts GA runs go to ``pool`` when given."""
     key, path, sub, out, exp = args
     fn = os.path.join(out, f"{sub}__{hashlib.sha1(key.encode()).hexdigest()[:16]}.json")
     if os.path.exists(fn):
         return fn
     spec = layer_spec(path, sub, exp)
-    chip = spec.hw.max_pe
     merged = {}
     t0 = time.time()
     evals = 0
     from Genetic_Algorithm.ga_optimizer import archive_add, evaluate_full
-    nb = int(exp["budget_steps"])
-    for k in range(nb):
-        for r in range(GAConfig().restarts):      # independent runs per budget, seeds k + r*nb
-            st_ = GAStats()
-            run_ga(replace(spec, pe_budget=max(1, chip >> k)), GAConfig(seed=k + r * nb),
-                   stats=st_, keep_archive=True)
-            evals += st_.evals
-            for g in st_.archive:
-                archive_add(merged, g, evaluate_full(spec, g))
+    units = [(path, sub, exp, k, r) for k in range(int(exp["budget_steps"]))
+             for r in range(GAConfig().restarts)]
+    for gs, ev in (pool.imap(_ga_unit, units) if pool else map(_ga_unit, units)):
+        evals += ev
+        for g in gs:
+            archive_add(merged, tuple(g), evaluate_full(spec, g))
     n_var = expand_archive(spec, merged) if exp["passes"] else 0
     d = {"key": key, "layer": os.path.relpath(path, ROOT), "substrate": sub,
          "archive": [[list(g), list(v)] for g, v in merged.items()],
@@ -121,6 +131,9 @@ def archive_job(args):
 
 
 def cmd_archive(a):
+    """F8: one archive per unique layer shape (shapes repeated across layers and models are
+    searched once; ``report`` maps every layer to its shape's archive). Shard i/n takes every
+    n-th (shape, substrate) job; inside a job its GA runs use ``--procs`` processes."""
     exp = experiment(a)
     shapes = unique_shapes(a.models.split(",") if a.models else None)
     jobs = [(k, p, s, a.out, exp) for k, p in sorted(shapes.items()) for s in SUBSTRATES]
@@ -128,8 +141,8 @@ def cmd_archive(a):
     jobs = jobs[i::n]
     os.makedirs(a.out, exist_ok=True)
     with Pool(a.procs) as pool:
-        for fn in pool.imap_unordered(archive_job, jobs):
-            print(fn, flush=True)
+        for j in jobs:
+            print(archive_job(j, pool), flush=True)
 
 
 def load_archives(d, exp):
