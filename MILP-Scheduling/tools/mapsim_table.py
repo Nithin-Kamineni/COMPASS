@@ -91,11 +91,12 @@ def main() -> int:
          "intermediates (outputs included), the quantity our MIP minimizes (Table 1). (MAPSIM frees "
          "a gate's last-use operands before writing its result, but the array still needs the "
          "operand rows and the result row at once, so the row count, not the end-of-cycle "
-         "occupancy `peak_inter_rows` in `raw.csv`, is the requirement.) In modes l-level and po "
-         "MAPSIM places primary inputs with one blank row each (blanksize 2, Scheduler.cpp), so on "
-         "one array it needs at least 2|PI| rows whatever its intermediate need; where the "
-         "l-level/po value equals |PI|, that placement rule, not the schedule, sets it. woia packs "
-         "the inputs without blanks. MAPSIM considers ready gates in index order (at most 51 per "
+         "occupancy `peak_inter_rows` in `raw.csv`, is the requirement.) † In modes l-level and po "
+         "MAPSIM splits the primary inputs into at least two partitions, each needing its own array, "
+         "whenever |PI| > rows/2 (Scheduler.cpp); on one array it can therefore only run with "
+         "rows >= 2|PI|. Cells marked † sit at that floor (the row count below failed for this "
+         "reason), so they show MAPSIM's one-array limit, not its intermediate need. woia does not "
+         "partition the inputs. MAPSIM considers ready gates in index order (at most 51 per "
          "cycle), so its result depends on the gate order of the Verilog; the converter keeps our "
          "file order where it is a valid topological order and otherwise sorts topologically "
          "(add28–add32 and adder_29bit–adder_32bit list some gates before their operands), which "
@@ -123,7 +124,11 @@ def main() -> int:
             cells = []
             for m in MODES:
                 r = by.get((n, m, "single"))
-                cells.append("✗" if r is None or r["valid"] != "1" else str(int(r["rows"]) - int(r["pi"])))
+                if r is None or r["valid"] != "1":
+                    cells.append("✗")
+                else:
+                    dag = " †" if "partitions exceed arrays" in r.get("fail_below", "") else ""
+                    cells.append(str(int(r["rows"]) - int(r["pi"])) + dag)
             L.append(f"| {n} | {i['pi']} | {i['our_gates']} / {i['mapsim_gates'] or '–'} | "
                      f"{rf.get('mip', '–')} | {rf.get('cone', '–')} | " + " | ".join(cells)
                      + f" | {rf.get('mip_src', '–')} |")

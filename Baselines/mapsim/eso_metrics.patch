@@ -1,5 +1,5 @@
 diff --git a/src/MAPSIM.cpp b/src/MAPSIM.cpp
-index 5526b33..d152d89 100755
+index 5526b33..a7e11d4 100755
 --- a/src/MAPSIM.cpp
 +++ b/src/MAPSIM.cpp
 @@ -1,4 +1,6 @@
@@ -15,7 +15,7 @@ index 5526b33..d152d89 100755
    ofCSV.open(strResultName.c_str(), std::ofstream::out);
 +  // ESO P6d patch: the original row (bench, m_bestNet size, m_nCross) printed
 +  // a never-assigned net and an uninitialised int; write the real metrics.
-+  ofCSV << "bench,rows,mode,num_arrays,status,gates,arrays_used,copies,cycles,peak_rows,peak_inter_rows,runtime_s\n";
++  ofCSV << "bench,rows,mode,num_arrays,status,gates,arrays_used,copies,cycles,peak_rows,peak_inter_rows,runtime_s,pis,pos\n";
    string strLine;
    int nArrayRow;
    istringstream sstream;
@@ -53,15 +53,15 @@ index 5526b33..d152d89 100755
 +    }
 +    ofCSV << strBench << "," << nArrayRow << "," << runtype << "," << net.m_nNumArray << "," << net.m_nStatus << ","
 +          << net.m_vecNode.size() << "," << used << "," << net.copnum << "," << net.m_nCycle << ","
-+          << peak << "," << peakInter << "," << rt << "\n";
++          << peak << "," << peakInter << "," << rt << "," << net.m_nNumPI << "," << net.m_vecnPO.size() << "\n";
      ofCSV.flush();
    }
    if (bOK)
 diff --git a/src/Netlist.cpp b/src/Netlist.cpp
-index 79d8da1..c8c7eac 100755
+index 79d8da1..15336c7 100755
 --- a/src/Netlist.cpp
 +++ b/src/Netlist.cpp
-@@ -938,6 +938,15 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
+@@ -938,6 +938,23 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
    }
    vector<Node> vecPI(m_nNumPI);
    m_vecIn = vecPI;
@@ -74,10 +74,18 @@ index 79d8da1..c8c7eac 100755
 +    cout << ">>> status: PI overflow" << endl;
 +    return;
 +  }
++  if ((runtype == "l-level" || runtype == "po") && num_parrays > m_nNumArray) {
++    // ESO patch: GreateFeatureSubgraph splits the PIs into num_parrays >= 2 partitions
++    // whenever |PI| > rows/2, and each partition needs its own array; with fewer
++    // arrays the placement below would write past m_matMemStatus.
++    m_nStatus = 4;
++    cout << ">>> status: partitions exceed arrays" << endl;
++    return;
++  }
    vector<int> rowpoint(num_parrays, 0);
    for (int i = 0; i < num_parrays; i++) {
      parray2array[i].push_back(i);
-@@ -975,6 +984,11 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
+@@ -975,6 +992,11 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
          continue;
        }
        if (rowpoint[pair.second] >= m_nArrayRow - 1) {
@@ -89,7 +97,7 @@ index 79d8da1..c8c7eac 100755
          parray2array[pair.second].push_back(currentp);
          currentp++;
          rowpoint[pair.second] = 0;
-@@ -1037,6 +1051,7 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
+@@ -1037,6 +1059,7 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
    m_vecnSchedule.clear();
    int nScheduledNode = 0;
    int nNumNode = m_vecNode.size();
@@ -97,7 +105,7 @@ index 79d8da1..c8c7eac 100755
    while (nScheduledNode < nNumNode) {
      vector<string> todolist(m_nNumArray, "");
      // if ((clock() - gStart) / CLOCKS_PER_SEC > gTimeOut)
-@@ -1190,7 +1205,32 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
+@@ -1190,7 +1213,32 @@ void NetList::MASS_Opt(const std::unordered_map<uint64_t, int> &reversepartition
        cout << s << " ";
      }
      cout << endl;
@@ -121,7 +129,7 @@ index 79d8da1..c8c7eac 100755
 +      cout << ">>> status: stalled" << endl;
 +      break;
 +    }
-+    if (m_nMaxCycle > 0 && time >= m_nMaxCycle) {
++    if (m_nMaxCycle > 0 && time >= m_nMaxCycle && nScheduledNode < nNumNode) {
 +      m_nStatus = 2;
 +      cout << ">>> status: cycle limit" << endl;
 +      break;
@@ -132,10 +140,10 @@ index 79d8da1..c8c7eac 100755
  }
  
 diff --git a/src/Netlist.h b/src/Netlist.h
-index bbaa0a1..bf3536a 100755
+index bbaa0a1..c830edc 100755
 --- a/src/Netlist.h
 +++ b/src/Netlist.h
-@@ -107,5 +107,12 @@ public:
+@@ -107,5 +107,13 @@ public:
    int m_nArrayBegin;
    vector<vector<int>> m_vecvecClkInst;
    vector<vector<int>> m_matMemStatus;
@@ -144,7 +152,8 @@ index bbaa0a1..bf3536a 100755
 +  vector<int> m_vecPeakRows;   // peak occupied rows per array (PIs included)
 +  vector<int> m_vecPeakInter;  // peak rows holding gate results per array
 +  int m_nCycle = 0;
-+  int m_nStatus = 0;           // 0 ok, 1 PIs exceed the arrays, 2 cycle limit hit, 3 stalled
++  int m_nStatus = 0;           // 0 ok, 1 PIs exceed the arrays, 2 cycle limit hit, 3 stalled,
++                               // 4 more input partitions than arrays
 +  long m_nMaxCycle = 0;        // 0 = no limit
    std::map<int, std::vector<int>> parray2array;
  };

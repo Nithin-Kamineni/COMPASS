@@ -46,7 +46,7 @@ MODES = ("l-level", "po", "woia")
 BUDGET_ARRAYS = 8           # MAPSIM's own default (MAPSIM.cpp)
 FIELDS = ["netlist", "substrate", "mode", "kind", "rows", "num_arrays", "valid", "reason", "pi", "po",
           "our_gates", "mapsim_gates", "compute_instr", "arrays_used", "copies", "cycles", "peak_rows",
-          "peak_inter_rows", "runtime_s", "wall_s", "checked_below"]
+          "peak_inter_rows", "runtime_s", "wall_s", "checked_below", "fail_below"]
 
 
 def log(msg: str) -> None:
@@ -59,7 +59,7 @@ def reserved_rows(substrate: str) -> int:
 
 
 def run_once(binary: str, vfile: str, bench: str, mode: str, rows: int, arrays: int,
-             n_gates_hint: int, timeout: float, logdir: str | None) -> dict:
+             n_gates_hint: int, timeout: float, logdir: str | None, n_pi: int, n_po: int) -> dict:
     """One MAPSIM invocation in a private directory; returns the parsed result row."""
     work = tempfile.mkdtemp(prefix=f"mapsim_{bench}_")
     try:
@@ -90,10 +90,13 @@ def run_once(binary: str, vfile: str, bench: str, mode: str, rows: int, arrays: 
             reason.append("no result row")
         else:
             if rec["status"] != "0":
-                reason.append({"1": "PI overflow", "2": "cycle limit", "3": "stalled (no free row)"}.get(rec["status"], "status " + rec["status"]))
+                reason.append({"1": "PI overflow", "2": "cycle limit", "3": "stalled (no free row)",
+                               "4": "input partitions exceed arrays"}.get(rec["status"], "status " + rec["status"]))
             for k in ("arrays_used", "copies", "cycles", "peak_rows", "peak_inter_rows", "runtime_s"):
                 res[k] = rec[k]
             res["mapsim_gates"] = rec["gates"]
+            if (int(rec["pis"]), int(rec["pos"])) != (n_pi, n_po):     # MAPSIM read the same interface
+                reason.append(f"MAPSIM read {rec['pis']} PI / {rec['pos']} PO, netlist has {n_pi} / {n_po}")
         errs = [ln for ln in out.splitlines() if re.search(r"Error|hasfunderror|ERROR", ln)]
         if errs:
             reason.append(f"{len(errs)} MAPSIM error lines: {errs[0][:80]}")
@@ -120,10 +123,12 @@ def smallest_single_array(run, lo: int, hi: int = 8192) -> tuple[dict | None, in
     bisection: feasibility is not monotone in the row count (MAPSIM's greedy row choice
     changes with it), and a failing run ends within ~100 cycles (stall guard), so the scan
     is cheap. Returns (result at that row count, number of row counts below it that failed)."""
+    last_fail = ""
     for rows in range(lo, hi + 1):
         r = run(rows)
         if r["valid"]:
-            return r, rows - lo
+            return {**r, "fail_below": last_fail}, rows - lo
+        last_fail = r["reason"]
     return None, hi - lo + 1
 
 
@@ -141,7 +146,8 @@ def job(args) -> list[dict]:
     R = reserved_rows(substrate)
     for mode in MODES:
         def run(rows, arrays):
-            return run_once(binary, vfile, bench, mode, rows, arrays, len(nl.gates), timeout, logdir)
+            return run_once(binary, vfile, bench, mode, rows, arrays, len(nl.gates), timeout, logdir,
+                            len(nl.inputs), len(nl.outputs))
         if "budget" in kinds:
             t0 = time.time()
             r = run(len(nl.inputs) + R, BUDGET_ARRAYS)
