@@ -52,7 +52,7 @@ DFS_MAX_LAYERS = 16
 DFS_MAX_RATIO, DFS_MIN_RATIO = 4.0, 0.3
 DFS_LIMIT = 20000               # groupings kept from the DFS (our cap; recorded)
 SETTINGS = {"region_test": "sum of per-layer min PEs <= chip PEs (adapted from raw weight bits)",
-            "alpha": ALPHA, "bo": f"GP Matern 5/2 + EI, {BO_INIT} initial, {BO_CALLS} calls, patience {BO_PATIENCE}, "
+            "alpha": ALPHA, "bo": f"GP Matern 5/2 (one length scale, GPy default ARD off) + EI, {BO_INIT} initial, {BO_CALLS} calls, patience {BO_PATIENCE}, "
                                   f"EI maximized over {BO_CANDIDATES} random feasible points",
             "dfs": f"<= {DFS_MAX_LAYERS} layers per group, MACs in [{DFS_MIN_RATIO}, {DFS_MAX_RATIO}] x ideal, "
                    f"first {DFS_LIMIT} groupings", "objective": OBJECTIVE, "passes": False,
@@ -132,7 +132,7 @@ def _bo(f, lo: Sequence[int], hi: Sequence[int], cap: int, rng: random.Random,
     while len(Y) < calls and stall < BO_PATIENCE:
         y = np.array(Y)
         mu_y, sd_y = y.mean(), y.std() or 1.0
-        gp = GaussianProcessRegressor(kernel=ConstantKernel() * Matern(length_scale=[1.0] * n, nu=2.5),
+        gp = GaussianProcessRegressor(kernel=ConstantKernel() * Matern(length_scale=1.0, nu=2.5),
                                       normalize_y=False, random_state=rng.randrange(2 ** 31), alpha=1e-6)
         gp.fit(np.array(X), (y - mu_y) / sd_y)
         cand = [sample() for _ in range(BO_CANDIDATES)]
