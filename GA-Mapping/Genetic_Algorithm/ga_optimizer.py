@@ -54,15 +54,18 @@ class GAConfig:
     """Defaults = the rev1 GA chosen by bench/ga_bench.py (P2, 2026-12-07): pre-rev1 settings
     (population 256, 50 generations, elite 10, tournament 3, crossover 0.85) plus F1
     immigration 0.1, F3 repair, F4 seeded initial population, F6 mutation 0.3 -> 0.05, F10
-    graded penalty. F2, F5, F9, F11 are available but off: they did not improve on this set."""
-    population: int = 256
-    generations: int = 50
+    graded penalty. F2, F5, F9, F11 are available but off: they did not improve on this set.
+    Population 1024, 200 generations, elite 40 since 2026-12-08 (bench population sweep, P3b:
+    runs at the best known mapping 611/640 -> 635/640, worst run +7.95% -> +2.89%; about 13 s per
+    run). Earlier default: 256 / 50 / 10."""
+    population: int = 1024
+    generations: int = 200
     crossover_rate: float = 0.85
     # Mutation at last generation (annealing end); mutation_rate_start applies at gen 0.
     mutation_rate: float = 0.05
     mutation_rate_start: float = 0.3
     tournament_k: int = 3
-    elite: int = 10
+    elite: int = 40
     # Replace random non-elite slots with random genomes each generation (exploration).
     immigration_rate: float = 0.1
     seed: int = 0

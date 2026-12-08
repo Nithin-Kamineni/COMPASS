@@ -114,8 +114,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--max-passes", type=int, default=None, help="P3b max T per layer (default: experiment.json)")
     p.add_argument("--capacity-gib", type=float, default=None,
                    help="chip capacity for the per-layer PE cap (default: first capacity_GiB of experiment.json)")
-    p.add_argument("--population", type=int, default=256)
-    p.add_argument("--generations", type=int, default=50)
+    from .ga_optimizer import GAConfig as _GA0   # defaults live in GAConfig (no second copy here)
+    p.add_argument("--population", type=int, default=_GA0().population)
+    p.add_argument("--generations", type=int, default=_GA0().generations)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--crossover", type=float, default=0.85)
     p.add_argument(
@@ -162,7 +163,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument(
         "--elite",
         type=int,
-        default=10,
+        default=_GA0().elite,
         help="Elite genomes copied each generation",
     )
     p.add_argument(

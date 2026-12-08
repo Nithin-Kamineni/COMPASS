@@ -186,7 +186,7 @@ for path in json.loads(sys.argv[3]):
     for sub in ("magic", "majority"):
         for seed in (0, 1, 2):
             s = with_num_row(apply_arch_from_file(load_problem_mlir(path), sys.argv[2], sub), 240)
-            g, f, _t, _m = run_ga(s, GAConfig(seed=seed, generations=15))
+            g, f, _t, _m = run_ga(s, GAConfig(seed=seed, generations=15, population=256, elite=10))
             out.append([path, sub, seed, list(g), f])
 print(json.dumps(out))
 """
@@ -200,7 +200,7 @@ def test_passes_off_ga_identical_to_rev1():
     assert r.returncode == 0, r.stderr[-2000:]
     for path, sub, seed, g_ref, f_ref in json.loads(r.stdout.strip().splitlines()[-1]):
         s = spec_for(path, sub)
-        g, f, _t, _m = run_ga(s, GAConfig(seed=seed, generations=15))
+        g, f, _t, _m = run_ga(s, GAConfig(seed=seed, generations=15, population=256, elite=10))
         assert list(g) == g_ref and f == f_ref, (path, sub, seed)
 
 

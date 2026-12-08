@@ -67,9 +67,9 @@ def shape_key(spec) -> str:
                        spec.depthwise, spec.operands_are_activations])
 
 
-def unique_shapes():
+def unique_shapes(models=None):
     shapes = {}
-    for m in MODELS:
+    for m in (models or MODELS):
         for f in model_layers(m):
             s = load_problem_mlir(f)
             shapes.setdefault(shape_key(s), f)
@@ -120,7 +120,7 @@ def archive_job(args):
 
 def cmd_archive(a):
     exp = experiment(a)
-    shapes = unique_shapes()
+    shapes = unique_shapes(a.models.split(",") if a.models else None)
     jobs = [(k, p, s, a.out, exp) for k, p in sorted(shapes.items()) for s in SUBSTRATES]
     i, n = (int(x) for x in a.shard.split("/"))
     jobs = jobs[i::n]
@@ -185,7 +185,7 @@ def cmd_report(a):
     print("| Model | Substrate | Weights (MB, 16-bit) | " + " | ".join(f"{g:g} GiB" for g in caps) + " |")
     print("|---|---|---|" + "---|" * len(caps))
     rows = []
-    for m in MODELS:
+    for m in (a.models.split(",") if a.models else MODELS):
         for sub in SUBSTRATES:
             hw0 = layer_spec(model_layers(m)[0], sub, exp).hw
             layers, wbits = [], 0
@@ -259,6 +259,7 @@ def main():
     for q in (r, p):
         q.add_argument("--experiment", default=cfg.EXPERIMENT)
         q.add_argument("--set", action="append", help="override one knob: name=JSON value")
+        q.add_argument("--models", default="", help="comma-separated subset of MODELS (default: all)")
     a = ap.parse_args()
     cmd_archive(a) if a.cmd == "archive" else cmd_report(a)
 

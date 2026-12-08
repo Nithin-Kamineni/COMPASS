@@ -108,7 +108,7 @@ VARIANTS = {
     "NIo": dict(C, niching=True, niche_key="loop_order"),
 }
 # population / generation sweep (P3b, 2026-12-08): elite scales with the population (10 at 256)
-for _n in (256, 512, 1024, 2048):
+for _n in [256 * 2 ** _k for _k in range(4)]:   # 256 .. 2048
     for _g in (50, 100, 200):
         VARIANTS[f"N{_n}G{_g}"] = dict(C, population=_n, generations=_g, elite=max(10, _n // 25))
 
