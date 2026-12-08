@@ -142,19 +142,20 @@ def cmd_report(a):  # noqa: C901
             for s in fr.SUBSTRATES:
                 for g in caps:
                     eo, lo = ol[(k, s, g)]
-                    er, lr, ev, sd = [], [], [], []
+                    er, lr, ev, sd, nofeas = [], [], [], [], 0
                     for seed in SEEDS:
                         fn = result_path(m, seed, g, k, s)
                         if not os.path.exists(fn):
                             continue
                         x = json.load(open(fn))
                         if not x["feasible"]:
+                            nofeas += 1
                             continue
                         er.append(x["energy"] / eo)
                         lr.append(x["latency"] / lo)
                         ev.append(x["evals"])
                         sd.append(seed)
-                    r = dict(method=m, layer=os.path.basename(p), substrate=s, gib=g, seeds=len(er),
+                    r = dict(method=m, layer=os.path.basename(p), substrate=s, gib=g, seeds=len(er), infeasible=nofeas,
                              energy=er, latency=lr, evals=ev, seed_ids=sd)
                     rows.append(r)
                     for seed, e, l in zip(sd, er, lr):
@@ -166,18 +167,22 @@ def cmd_report(a):  # noqa: C901
                 ourm = {x["substrate"]: x for x in json.load(open(os.path.join(ROOT, OURS_MODEL.format(m=model))))}[s]
                 for g in caps:
                     tot_e = tot_l = 0.0
-                    missing = 0
+                    missing = infeasible = 0
                     for f in fr.model_layers(model):
                         fn = result_path(m, 0, g, fr.shape_key(load_problem_mlir(f)), s)
                         x = json.load(open(fn)) if os.path.exists(fn) else None
-                        if not x or not x["feasible"]:
+                        if not x:
                             missing += 1
+                            continue
+                        if not x["feasible"]:
+                            infeasible += 1
                             continue
                         tot_e += x["energy"]
                         tot_l += x["latency"]
                     po = ourm["plans"].get(str(g))
-                    row = dict(method=m, model=model, substrate=s, gib=g, missing=missing)
-                    if not missing and po:
+                    row = dict(method=m, model=model, substrate=s, gib=g, missing=missing,
+                               infeasible=infeasible)
+                    if not missing and not infeasible and po:
                         row.update(energy=tot_e, latency=tot_l, ours_energy=po["ours"]["energy"],
                                    ours_latency=po["ours"]["latency"],
                                    energy_ratio=tot_e / po["ours"]["energy"],
@@ -208,7 +213,8 @@ def write_gap(a, exp, methods, rows, beats, model_rows, models):
         L.append("|---|---|---|---|---|---|---|---|---|---|---|")
         for r in (x for x in rows if x["method"] == m):
             if not r["seeds"]:
-                L.append(f"| {r['layer']} | {_sub(r['substrate'])} | {r['gib']:g} | 0 | - | - | - | - | - | - | - |")
+                why = f"0 ({r['infeasible']} without a feasible mapping)" if r["infeasible"] else "0"
+                L.append(f"| {r['layer']} | {_sub(r['substrate'])} | {r['gib']:g} | {why} | - | - | - | - | - | - | - |")
                 continue
             e, l = r["energy"], r["latency"]
             L.append(f"| {r['layer']} | {_sub(r['substrate'])} | {r['gib']:g} | {r['seeds']} | {st.median(e):.3f} | "
@@ -223,7 +229,9 @@ def write_gap(a, exp, methods, rows, beats, model_rows, models):
                 for g in caps:
                     r = next((x for x in model_rows if (x["method"], x["model"], x["substrate"], x["gib"]) == (m, model, s, g)), None)
                     if not r or "energy_ratio" not in r:
-                        cells += [f"n/a ({r['missing']} layers missing)" if r else "-", "-"]
+                        why = (f"no feasible mapping for {r['infeasible']} layers" if r and r["infeasible"]
+                               else f"n/a ({r['missing']} layers not run)" if r else "-")
+                        cells += [why, "-"]
                     else:
                         cells += [f"{r['energy_ratio']:.2f}", f"{r['latency_ratio']:.2f}"]
                 L.append(f"| {model} | {_sub(s)} | " + " | ".join(cells) + " |")

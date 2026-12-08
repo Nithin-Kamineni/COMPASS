@@ -54,9 +54,41 @@ def test_random_individual_counts_capacity_rejections():
     fit = pb.PublishedFitness(s, 10**6, "energy")
     g = medea.random_individual(s, fit, random.Random(0))
     assert medea.valid(s, g) and fit.point(g) is not None
-    assert fit.evals == len(fit.cache) and fit.evals >= 1     # every non-fanout draw is an evaluation
     assert all(medea.fanout_ok(s, k) for k in fit.cache)       # fanout failures never evaluated
+    assert sum(1 for v in fit.cache.values() if v[1] is None) >= 1   # capacity rejections cost evals
 
+
+def tiny_infeasible_spec():
+    from dataclasses import replace
+    s = pspec(FC, "majority")
+    hw = replace(s.hw, num_row=1)                              # nothing fits one row
+    return replace(s, hw=hw)
+
+
+def test_no_valid_mapping_terminates(monkeypatch):
+    """Review finding: a layer with no valid mapping must not loop forever."""
+    monkeypatch.setattr(medea, "MAX_DRAWS_WITHOUT_NEW_EVAL", 2000)
+    s = tiny_infeasible_spec()
+    r = pb.run_published("medea", s, 10**9, seed=0)
+    assert not r["feasible"] and r["stopped_by"] == "method"
+
+
+def test_permutation_swap_always_changes_the_gene():
+    """Review finding: MEDEA swaps two distinct positions (GAMMA's reorder may draw the same)."""
+    s = pspec(CONV, "magic")
+    rng = random.Random(0)
+    n = len(s.problem)
+
+    class PermBranch(random.Random):
+        def random(self):
+            return 0.0                                         # always the permutation branch
+
+    pr = PermBranch(1)
+    for _ in range(300):
+        g = rand_g(s, rng)
+        h = g[:]
+        medea.random_mutation(s, h, pr)
+        assert h[:n] == g[:n] and h != g
 
 def test_crossover_level_exchanges_the_level():
     s = pspec(CONV, "magic")

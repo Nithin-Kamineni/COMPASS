@@ -18,7 +18,8 @@ Operators and their order per generation, from the code (``gamma.py`` L731-772):
               ``parents_ratio`` (0.4, ``run()``) of the population, at most the valid ones;
               elites = ``int(0.05 * population)``, prepended to the next population unchanged.
               No valid parent -> re-initialise the population (L733).
-  crossover   every slot of the population is replaced by a child; for each pair of slots two
+  crossover   every slot of the (deduplicated, so possibly smaller than ``population``, as in
+              GAMMA's code) population is replaced by a child; for each pair of slots two
               distinct parents are drawn uniformly; with probability ``crossover_rate`` one
               dimension is drawn uniformly and the two children swap that dimension's tile sizes
               at every level (= swap the dim's triple gene); order and parallel genes stay.
@@ -172,9 +173,13 @@ def gamma_ga(spec: ProblemSpec, fit, rng: random.Random, *, population: int = PO
         f = [x for x, _g in uniq]
         valid = sum(1 for x in f if x < PENALTY_FIT)
         n_par = min(int(population * parents_ratio), valid)
-        if n_par < 1:
+        if n_par < 1:                      # no valid parent: re-initialise (gamma.py L733)
+            evals0 = fit.evals
             pop = [random_genome(spec, rng) for _ in range(population)]
             f = [fit(g) for g in pop]
+            stall = stall + 1 if fit.evals == evals0 else 0
+            if stall >= stall_generations:
+                return [list(fit.best)] if fit.best is not None else []
             continue
         parents = pop[:n_par]
         elites = [g[:] for g in pop[:n_elite]]

@@ -90,6 +90,15 @@ def test_mutation_no_operators_changes_result(monkeypatch):
     assert r2["energy"] > r1["energy"]
 
 
+def test_no_valid_mapping_terminates():
+    """Review finding: no feasible genome in the space -> the re-init loop must stop."""
+    from test_baseline_medea import tiny_infeasible_spec
+    s = tiny_infeasible_spec()
+    fit = pb.PublishedFitness(s, 10**9, "energy")
+    out = gamma.gamma_ga(s, fit, random.Random(0), stall_generations=3)
+    assert out == [] and fit.best is None
+
+
 def test_tile_mutation_broken_changes_result(monkeypatch):
     s = pspec(CONV, "magic")
     r1 = pb.run_published("gamma", s, 4000, seed=0)

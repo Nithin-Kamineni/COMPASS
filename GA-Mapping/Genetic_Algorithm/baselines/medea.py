@@ -32,8 +32,8 @@ Loop-order genes order one dimension's levels (P, Q, R, S of a convolution).
               does not divide the bound, no change (MEDEA has no divisor search), with
               compensation.
     random    with probability 1/2 a factor swap (one dimension's factors trade two random
-              distinct levels), else a permutation swap (a transposition of one loop-order gene;
-              GEMM: the factor swap).
+              distinct levels), else a permutation swap (two distinct positions of one loop-order
+              gene; GEMM: the factor swap).
   validity    a draw whose PE or column product exceeds the fanout fails ``ConstructMapping`` and
               is redrawn without an evaluation; every other mapping is evaluated (counted, D22)
               and rejected if it exceeds the row capacity. A child that fails is replaced by a
@@ -55,7 +55,7 @@ import numpy as np
 
 from .. import cost_model as cm
 from ..ga_optimizer import ProblemSpec, random_genome, spec_counts
-from .gamma import divisors, fanout, reorder_mutation
+from .gamma import divisors, fanout, transpose_order
 from .search_common import Exhausted
 
 NAME = "MEDEA"
@@ -128,7 +128,10 @@ def crossover_level(spec: ProblemSpec, a: List[int], b: List[int], level: int) -
 
 def random_mutation(spec: ProblemSpec, g: List[int], rng: random.Random) -> None:
     if spec.n_order_genes and rng.random() < 0.5:
-        reorder_mutation(spec, g, rng)
+        # "exchanging the order of two random loops": two distinct positions of one order gene
+        k = len(spec.problem) + rng.randrange(spec.n_order_genes)
+        i, j = rng.sample(range(3), 2)
+        g[k] = transpose_order(g[k], i, j)
         return
     d = rng.randrange(len(spec.problem))
     i, j = rng.sample(range(3), 2)
@@ -196,12 +199,28 @@ def valid(spec: ProblemSpec, g: Sequence[int]) -> bool:
     return fanout_ok(spec, g) and cm.violations(spec_counts(spec, g), spec.hw, spec.pe_budget).feasible
 
 
+# Our guard (not MEDEA's): draws in a row that add no new evaluation before the search stops (a
+# layer whose small mapping space is fully evaluated without a valid mapping would loop forever).
+MAX_DRAWS_WITHOUT_NEW_EVAL = 100_000
+
+
+class NoValidMapping(Exception):
+    pass
+
+
 def random_individual(spec: ProblemSpec, fit, rng: random.Random) -> List[int]:
-    """Unbounded loop, as MEDEA: fanout failures are redrawn free, the rest are evaluated."""
+    """Unbounded loop, as MEDEA: fanout failures are redrawn free, the rest are evaluated. Ends
+    at the budget (``Exhausted``) or, our guard, when ``MAX_DRAWS_WITHOUT_NEW_EVAL`` draws in a
+    row evaluate nothing new (``NoValidMapping``)."""
+    idle = 0
     while True:
         g = random_genome(spec, rng)
+        n0 = fit.evals
         if fanout_ok(spec, g) and fit.point(g) is not None:
             return g
+        idle = idle + 1 if fit.evals == n0 else 0
+        if idle >= MAX_DRAWS_WITHOUT_NEW_EVAL:
+            raise NoValidMapping
 
 
 def nondominated_ranks(objs: np.ndarray) -> List[List[int]]:
@@ -249,7 +268,7 @@ def search(spec: ProblemSpec, fit, rng: random.Random) -> List[List[int]]:
     state = {"pop": []}
     try:
         return _nsga(spec, fit, rng, state)
-    except Exhausted:
+    except (Exhausted, NoValidMapping):
         return front_of(fit, state["pop"])      # every member is cached: no new evaluation
 
 
