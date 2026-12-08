@@ -322,6 +322,10 @@ class HBM3_PIM : public IDRAM, public Implementation {
       // Sec. III-B: "each bank can operate at every tCCD L"). Both off by default = OptiPIM behaviour.
       int faw_window = param_group("timing").param<int>("faw_window").default_val(4);
       bool bank_ccd = param_group("timing").param<bool>("bank_ccd").default_val(false);
+      // [C5 PimWeave] C5-4b switch: bus read<->write turnaround (RD->WR nCL+nBL+2-nCWL, WR->RD
+      // nCWL+nBL+nWTR). On (upstream) by default; off only for the per-mechanism gap table.
+      bool turnaround = param_group("timing").param<bool>("bus_turnaround").default_val(true);
+      int TA = turnaround ? 1 : 0;
       #define V(timing) (m_timing_vals(timing))
       populate_timingcons(this, {
           /*** Channel ***/ 
@@ -351,9 +355,9 @@ class HBM3_PIM : public IDRAM, public Implementation {
           {.level = "pseudochannel", .preceding = {"RD", "RDA"}, .following = {"RD", "RDA"}, .latency = V("nCCDS")},
           {.level = "pseudochannel", .preceding = {"WR", "WRA"}, .following = {"WR", "WRA"}, .latency = V("nCCDS")},
           /// RD <-> WR, Minimum Read to Write, Assuming tWPRE = 1 tCK                          
-          {.level = "pseudochannel", .preceding = {"RD", "RDA"}, .following = {"WR", "WRA"}, .latency = V("nCL") + V("nBL") + 2 - V("nCWL")},
+          {.level = "pseudochannel", .preceding = {"RD", "RDA"}, .following = {"WR", "WRA"}, .latency = TA * (V("nCL") + V("nBL") + 2 - V("nCWL"))},
           /// WR <-> RD, Minimum Read after Write
-          {.level = "pseudochannel", .preceding = {"WR", "WRA"}, .following = {"RD", "RDA"}, .latency = V("nCWL") + V("nBL") + V("nWTRS")},
+          {.level = "pseudochannel", .preceding = {"WR", "WRA"}, .following = {"RD", "RDA"}, .latency = TA * (V("nCWL") + V("nBL") + V("nWTRS"))},
           /// CAS <-> PREab
           {.level = "pseudochannel", .preceding = {"RD"}, .following = {"PREA"}, .latency = V("nRTPS")},
           {.level = "pseudochannel", .preceding = {"WR"}, .following = {"PREA"}, .latency = V("nCWL") + V("nBL") + V("nWR")},          
@@ -373,7 +377,7 @@ class HBM3_PIM : public IDRAM, public Implementation {
           /// CAS <-> CAS
           {.level = "bankgroup", .preceding = {"RD", "RDA"}, .following = {"RD", "RDA"}, .latency = V("nCCDL")},          
           {.level = "bankgroup", .preceding = {"WR", "WRA"}, .following = {"WR", "WRA"}, .latency = V("nCCDL")},          
-          {.level = "bankgroup", .preceding = {"WR", "WRA"}, .following = {"RD", "RDA"}, .latency = V("nCWL") + V("nBL") + V("nWTRL")},
+          {.level = "bankgroup", .preceding = {"WR", "WRA"}, .following = {"RD", "RDA"}, .latency = TA * (V("nCWL") + V("nBL") + V("nWTRL"))},
           /// RAS <-> RAS
           {.level = "bankgroup", .preceding = {"ACT"}, .following = {"ACT"}, .latency = V("nRRDL")},  
           {.level = "bankgroup", .preceding = {"ACT"}, .following = {"REFsb", "RFMsb"}, .latency = V("nRRDL") + 1},  

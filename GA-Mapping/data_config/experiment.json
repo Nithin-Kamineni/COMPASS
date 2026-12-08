@@ -66,7 +66,17 @@
     "capacity_GiB": [
       8,
       2
-    ]
+    ],
+    "mechanisms": [
+      "backpressure",
+      "bus",
+      "activation",
+      "address_map"
+    ],
+    "band": {
+      "median": 0.05,
+      "p95": 0.15
+    }
   },
-  "_ramulator": "Session C5 (P7b) Ramulator check. inst_budget: most simulator commands per run (steps/waves are sampled above it, scale recorded per point); refresh: false because no citable HBM2 tRFC was found (dram.sources.md section 11); pool_*: the seeded random pool of DC5-5 (stratified over models, layer kinds and methods); substrates: SIM-DRAM first (MAGIC needs the ReRAM device model, DC5-1)"
+  "_ramulator": "Session C5 (P7b) Ramulator check. inst_budget: most simulator commands per run (steps/waves are sampled above it, scale recorded per point); refresh: false because no citable HBM2 tRFC was found (dram.sources.md section 11); pool_*: the seeded random pool of DC5-5 (stratified over models, layer kinds and methods); substrates: SIM-DRAM first (MAGIC needs the ReRAM device model, DC5-1). mechanisms: the C5-4b non-idealities simulated at published values; each is also run switched off alone for the gap table (tools/ramulator/make_config.py MECHANISMS). band: DC5-6 agreement band per metric (median and p95 of |simulated - analytical| / analytical); outside it the analytical model gets a cited term for the mechanism, the simulator is never tuned"
 }

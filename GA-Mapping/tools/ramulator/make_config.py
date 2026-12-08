@@ -56,7 +56,19 @@ PCH, BG, BA = 2, 4, 4       # G3: 32 banks per channel = 2 pseudo-channels x 16 
 ADD_AAPS_FORMULA = "8n+1 (SIMDRAM Table 5, D1); n = dataWidth"
 
 
-def build(gib: int, refresh: bool, inst_budget: int, counter_path: str) -> dict:
+# C5-4b non-idealities. "on" = the device's published values (the check's default); each can be
+# switched off alone for the per-mechanism gap table. Refresh is not among them: tRFC is not citable
+# (section 11 C5-T5), so it stays off everywhere.
+MECHANISMS = {
+    "backpressure": "finite controller queue: Ramulator's 32-entry request buffer (off: 1024, never full)",
+    "bus": "channel-bus turnaround and column spacing: RD<->WR turnaround, tWTR, tCCD_S/L (off: 0 / one burst)",
+    "activation": "activation limits tRRD, tFAW (off: 0)",
+    "address_map": "host data placed by Ramulator's ChRaBaRoCo mapping (off: every burst a row hit, banks in turn)",
+}
+QUEUE_ON, QUEUE_OFF = 32, 1024
+
+
+def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=()) -> dict:
     d = json.load(open(DRAM_JSON))
     geo, io = d["geometry"], d["io"]
     maj = d["substrates"]["majority"]
@@ -79,13 +91,21 @@ def build(gib: int, refresh: bool, inst_budget: int, counter_path: str) -> dict:
     timing.update({k: v for k, (v, _) in TIMING_NS.items()})
     timing.update({k: v for k, (v, _) in TIMING_CYCLES.items()})
     timing.update(UNUSED)
+    off = set(off)
+    assert off <= set(MECHANISMS), off
+    burst_ns = TIMING_CYCLES["nBL"][0] * tck_ns
+    if "bus" in off:
+        timing.update(bus_turnaround=False, tWTRS=0.0, tWTRL=0.0, tCCDS=burst_ns, tCCDL=burst_ns)
+    if "activation" in off:
+        timing.update(tRRDS=0.0, tRRDL=0.0, tFAW=0.0)
     # tRFC has no citable value (JESD235 Table 68 not readable): refresh runs only if asked
     cfg = {
         "Frontend": {"impl": "PimTrace", "clock_ratio": 8, "path": "UNSET",
                      "PimCodeGen": {"impl": "PimWeave", "phase": "steps", "weight_load": False,
                                     "chip_channels": nch, "lanes_per_pe": ncol,
                                     "mul_aaps": mul_aaps, "add_aaps": add_aaps,
-                                    "inst_budget": inst_budget}},
+                                    "inst_budget": inst_budget,
+                                    "host_map": "interleave" if "address_map" in off else "ChRaBaRoCo"}},
         "MemorySystem": {
             "impl": "PimDRAM", "clock_ratio": 3,
             "DRAM": {"impl": "HBM3_PIM",
@@ -93,7 +113,8 @@ def build(gib: int, refresh: bool, inst_budget: int, counter_path: str) -> dict:
                              "subarray": sub, "row": ROW_PER_SUBARRAY[0], "column": COLS, "dq": DQ,
                              "density": density_mb, "pe_bits": n, "pe_per_bankgroup": 2, "reg_per_pe": 1},
                      "timing": timing},
-            "Controller": {"impl": "PIM", "bank_fifo": True, "priority_buffer_size": 64,
+            "Controller": {"impl": "PIM", "bank_fifo": True,
+                           "priority_buffer_size": QUEUE_OFF if "backpressure" in off else QUEUE_ON,
                            "Scheduler": {"impl": "FRFCFS"},
                            "RefreshManager": {"impl": "AllBank", "no_rank_refresh": bool(refresh)},
                            "plugins": [{"ControllerPlugin": {
@@ -106,7 +127,7 @@ def build(gib: int, refresh: bool, inst_budget: int, counter_path: str) -> dict:
     meta = {
         "capacity_GiB": gib, "pes_per_bank": ppb, "rows_per_bank": rows_per_bank, "subarrays_per_bank": sub,
         "channels_chip": nch, "channels_simulated": 1, "banks_per_channel": bpc, "tCK_ns": tck_ns,
-        "refresh": bool(refresh), "add_aaps": add_aaps, "add_aaps_formula": ADD_AAPS_FORMULA,
+        "refresh": bool(refresh), "mechanisms_off": sorted(off), "add_aaps": add_aaps, "add_aaps_formula": ADD_AAPS_FORMULA,
         "mul_aaps": mul_aaps, "mul_aaps_formula": f"mulAsAdds ({d['mulAsAdds']}) x add_aaps",
         "E_aap_row_pJ": maj["E_add_pJ_per_lane"] / add_aaps * COLS * DQ,
         "E_aap_row_formula": "E_add_pJ_per_lane / add_aaps x 8192 lanes (a row command drives the whole 1 KB row, G7)",

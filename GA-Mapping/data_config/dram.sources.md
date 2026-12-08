@@ -240,3 +240,23 @@ time of the step (pipelined: overlapped with the previous group's compute, D4b/D
 | W8 | ReRAM crossbar row write | 2 cycles (SET phase, RESET phase) × T_NOR 1.1 ns = 2.2 ns | ns | [FLOATPIM] Sec. 4.1, p.806 ("row-parallel write operation that writes the same value to all rows only in two cycles"); Sec. 7.1, p.810 (T_NOR 1.1 ns) | Derived | not binding: crossbars have their own row drivers ([FLOATPIM] Sec. 4.4), so 4096 crossbars × 256 bit / 2.2 ns far exceeds the bus |
 | W9 | Not used (recorded) | RowClone FPM 90 ns per row (same subarray, same columns, DDR3); PSM 540 ns per 4 KB; LISA RBM per hop (section 8) | — | [ROWCLONE] Table 3; [LISA] Table 1 | Published | Faster for extra copies in the same columns of one subarray, but cannot shift a copy to other columns; kept as a possible refinement, not modelled |
 | W10 | NOT FOUND | HBM2E tCCD_L and tWR in ns; a cap on concurrent ReRAM crossbar writes | — | — | — | we use the HBM2 timings (W2, W3) |
+
+## 11. Ramulator check timings (session C5, P7b, 2026-12-08)
+
+Used only by the cycle-level check (`tools/ramulator/make_config.py`), not by the cost model. The
+simulator gets every timing in ns (converted to cycles of tCK = 0.625 ns, 3.2 Gb/s per pin, S16);
+OptiPIM's `HBM3_2Gbps` preset (S14) is not used. Values already cited above: tCL, tRCD, tRP, tRAS,
+tRC (S12), tWR, tWL, tBURST (W3), tCCD_L (W2), tRRD and tFAW with 8 activates (W6), 256-bit bursts
+and 32 columns per 1 KB row (W1, G4), 32 banks per channel (G3), 512-row subarrays (G6).
+
+| # | Parameter | Value | Unit | Source (exact location) | Pub./derived | Use |
+|---|---|---|---|---|---|---|
+| C5-T1 | tCCD_S | 2 | ns | [OCONNOR17] Table 2 ("tCCDS 2", HBM2 column) | Published | column commands to different bank groups |
+| C5-T2 | tWTR_S / tWTR_L | 3 / 8 | ns | [OCONNOR17] Table 2 ("tWTRl=8, tWTRs=3"); same in [CHATTERJEE17] Table II | Published | write-to-read turnaround |
+| C5-T3 | tRTP_S / tRTP_L | 3 / 4 | ns | [CHATTERJEE17] Table II ("tRTPl=4, tRTPs=3") | Published | read to precharge |
+| C5-T4 | tREFI | 3.9 | µs | [OLGUN24] H. Olgun et al., "Read Disturbance in High Bandwidth Memory: A Detailed Experimental Study on HBM2 DRAM Chips", DSN 2024, Sec. II p.3 ("issue a REF command on average every 3.9μs"), citing JESD235D | Published | refresh interval (only if refresh is on) |
+| C5-T5 | tRFC (all-bank refresh) | **NOT FOUND** | — | JESD235C/D Table 68 is not openly readable; secondary sources (DRAMsim3 issue #66: 350 ns for 8 Gb) are not citable | — | **refresh off** in the check (`experiment.json` `ramulator.refresh`) |
+| C5-T6 | tFAW window size | 8 activates | — | [OCONNOR17] Table 2 ("activates in tFAW 8"); [CHATTERJEE17] Table II and Sec. V and Asifuzzaman et al. ICCAD'21 Table I use a 4-activate window (tFAW 16 ns) | Published (sources differ) | we keep W6 (8 in 12 ns), as the cost model's source |
+| C5-T7 | Row-wide AAP in the simulator | BKRD with a row switch: PRE + ACT + SASEL + BKRD | — | OptiPIM simulator `simdram.cpp` (its SIMDRAM emulation of one MAJ/AAP command) | Code | latency from the timings above, instead of the cost model's 49 ns per AAP (D4) |
+| C5-T8 | Energy of one row-wide AAP | 200.0 (= 3.1494 / 129 × 8192) | pJ | section 9: E_add per lane / (8n+1) commands, × 8192 lanes of a 1 KB row (an activate drives the whole row, G7) | Derived | simulated energy = AAP commands × 200 pJ |
+| — | Not used by any issued command | nRTW, nRFCSB, nRREFD, nREFISB | — | — | — | set to 0 in the config (the spec requires a value) |

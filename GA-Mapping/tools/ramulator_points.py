@@ -51,7 +51,7 @@ def analytical(spec, genome, weight_load: bool) -> Dict:
     b, c = ev.breakdown, ev.counts
     t_load = published.load_time(c, spec.hw) if weight_load else 0.0
     e_load = b.e_filt_once if weight_load else 0.0
-    return dict(feasible=bool(ev.feasible), energy=b.total + e_load, latency=b.latency + t_load,
+    return dict(feasible=bool(ev.feasible), energy=b.total - b.e_intra + e_load, latency=b.latency + t_load,
                 e_in=b.e_in, e_out=b.e_out, e_mul=b.e_mul, e_red=b.e_red, e_load=e_load,
                 e_intra_excluded=b.e_intra, t_io=b.t_io, t_compute=b.t_compute, t_load=t_load,
                 n_pe=c.n_pe, col_pe=c.col_pe, in_col=c.in_col, fil_col=c.fil_col, out_col=c.out_col,

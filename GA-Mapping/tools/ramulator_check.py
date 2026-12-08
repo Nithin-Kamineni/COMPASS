@@ -103,9 +103,10 @@ def parse_cmds(path):
     return c
 
 
-def run_phase(desc, cfg_meta, gib, phase, weight_load, work, budget):
-    yml = os.path.join(work, f"cfg_{phase}.yaml")
-    b = mc.build(gib, cfg_meta["refresh"], budget, yml + ".cmds")
+def run_phase(desc, cfg_meta, gib, phase, weight_load, work, budget, off=()):
+    tag = "_".join(sorted(off)) or "all"
+    yml = os.path.join(work, f"cfg_{phase}_{tag}.yaml")
+    b = mc.build(gib, cfg_meta["refresh"], budget, yml + ".cmds", off)
     b["config"]["Frontend"]["path"] = os.path.join(work, "desc.trace")
     b["config"]["Frontend"]["PimCodeGen"].update(phase=phase, weight_load=bool(weight_load))
     open(yml, "w").write(mc.to_yaml(b["config"]) + "\n")
@@ -128,13 +129,13 @@ def energy_of(cmds, meta, scale, n_ch):
     return {k: v * scale * n_ch for k, v in e.items()}
 
 
-def simulate(pt, spec, budget, refresh=False):
-    meta = mc.build(pt["gib"], refresh, budget, "x")["meta"]
+def simulate(pt, spec, budget, refresh=False, off=()):
+    meta = mc.build(pt["gib"], refresh, budget, "x", off)["meta"]
     desc = rt.descriptor(spec, pt["genome"])
     with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as work:
         open(os.path.join(work, "desc.trace"), "w").write(desc)
-        ld = run_phase(desc, meta, pt["gib"], "load", pt["weight_load"], work, budget)
-        st = run_phase(desc, meta, pt["gib"], "steps", False, work, budget)
+        ld = run_phase(desc, meta, pt["gib"], "load", pt["weight_load"], work, budget, off)
+        st = run_phase(desc, meta, pt["gib"], "steps", False, work, budget, off)
     n_ch = int(st["n_ch"])
     t_load = ld["cycles"] * ld["load_scale"] * meta["tCK_ns"]
     t_steps = st["cycles"] * st["step_scale"] * meta["tCK_ns"]
@@ -145,20 +146,26 @@ def simulate(pt, spec, budget, refresh=False):
                 energy_parts=e_parts, load=ld, steps=st, descriptor=desc, config_meta=meta)
 
 
-def run_point(pt, spec, budget, refresh=False, out_dir=None):
+def run_point(pt, spec, budget, refresh=False, out_dir=None, variants=("all",)):
+    """Simulate the point with every mechanism on ("all", published values) and with each C5-4b
+    mechanism off alone (variant "no_<mechanism>"); the variants share one cached file."""
     out_dir = out_dir or os.path.join(OUT, "runs")
     os.makedirs(out_dir, exist_ok=True)
     fn = os.path.join(out_dir, f"{point_id(pt)}_{pt['gib']}.json")
-    fp = hashlib.sha256(json.dumps([code_fingerprint(), budget, refresh, pt["analytical"]], sort_keys=True,
-                                   default=str).encode()).hexdigest()
+    fp = hashlib.sha256(json.dumps([code_fingerprint(), budget, refresh, pt["analytical"], list(variants)],
+                                   sort_keys=True, default=str).encode()).hexdigest()
     if os.path.exists(fn):
         try:
             if json.load(open(fn)).get("fingerprint") == fp:
                 return fn, True
         except Exception:
             pass
-    s = simulate(pt, spec, budget, refresh)
-    rec = dict(pt, sim=s, fingerprint=fp, budget=budget, refresh=refresh)
+    sims = {}
+    for v in variants:
+        off = () if v == "all" else (v[len("no_"):],)
+        sims[v] = simulate(pt, spec, budget, refresh, off)
+    rec = dict(pt, sim=sims["all"], sim_variants={v: x for v, x in sims.items() if v != "all"},
+               fingerprint=fp, budget=budget, refresh=refresh)
     tmp = fn + ".tmp"
     json.dump(rec, open(tmp, "w"), indent=1, default=str)
     os.replace(tmp, fn)
@@ -180,7 +187,8 @@ def main(argv=None):
     log(f"shard {a.shard}: {len(mine)} points")
     for k, pt in enumerate(mine):
         t0 = time.time()
-        fn, hit = run_point(pt, P.spec_for(pt), int(exp["inst_budget"]), bool(exp["refresh"]), a.out)
+        variants = ["all"] + [f"no_{m}" for m in exp["mechanisms"]]
+        fn, hit = run_point(pt, P.spec_for(pt), int(exp["inst_budget"]), bool(exp["refresh"]), a.out, variants)
         log(f"{k + 1}/{len(mine)} {pt['label']} {pt['model']} l{pt['layer_index']} {pt['gib']}GiB "
             f"{'cached' if hit else 'ran'} {time.time() - t0:.0f}s -> {os.path.basename(fn)}")
 

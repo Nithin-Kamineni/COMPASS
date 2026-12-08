@@ -17,6 +17,7 @@ class PimDRAMController final : public IDRAMController, public Implementation {
     int m_row_addr_idx = -1;
     bool m_bank_fifo = false;
     int m_bank_addr_idx = -1;
+    int m_num_banks = 1;
 
     float m_wr_low_watermark;
     float m_wr_high_watermark;
@@ -55,6 +56,8 @@ class PimDRAMController final : public IDRAMController, public Implementation {
       m_dram = memory_system->get_ifce<IDRAM>();
       m_row_addr_idx = m_dram->m_levels("row");
       m_bank_addr_idx = m_dram->m_levels("bank");
+      m_num_banks = 1;
+      for (int l = 1; l <= m_bank_addr_idx; l++) m_num_banks *= m_dram->m_organization.count[l];
       // m_priority_buffer.max_size = 512*3 + 32;
     };
 
@@ -237,6 +240,7 @@ class PimDRAMController final : public IDRAMController, public Implementation {
             }
             if (barrier) break;
             seen.insert(bank);
+            if ((int)seen.size() >= m_num_banks) break;   // every bank's oldest request was tried
           }
           if (!request_found) return false;
         } else if (m_priority_buffer.size() != 0) {

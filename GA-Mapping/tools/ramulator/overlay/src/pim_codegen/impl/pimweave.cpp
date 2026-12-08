@@ -43,6 +43,7 @@ class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
 
   private:
     std::string m_phase;
+    std::string m_host_map;
     bool m_weight_load;
     int m_chip_channels, m_mul_aaps, m_add_aaps, m_lanes_per_pe;
     long m_inst_budget;
@@ -112,23 +113,44 @@ class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
       return n;
     }
 
+    // Host bursts of a tensor. host_map = "interleave": burst k goes to the buffer row of bank
+    // k mod banks (every burst a row hit, banks in turn; the analytical model's bandwidth-only
+    // view). host_map = "ChRaBaRoCo": burst k is the k-th 256-bit word of the tensor's region in
+    // channel 0 and is placed by Ramulator's default address mapping (column, then row, then bank;
+    // no rank level): 32 bursts fill a row, the next row is in the same bank (C5-4b).
+    long m_host_base = 0;
     long emit_host_writes(std::vector<Trace>& ins, long count, long keep_every, bool emit) {
       long n = 0;
       int ncol = m_dram->m_organization.count[m_dram->m_levels("column")];
+      int nsub = m_dram->m_organization.count[m_dram->m_levels("subarray")];
+      long rows_bank = (long)nsub * m_rows_sub;
       for (long k = 0; k < count; k++) {
         if (k % keep_every) continue;
         n++;
-        if (emit) {
+        if (!emit) continue;
+        if (m_host_map == "interleave") {
           int b = (int)(k % m_banks);
           ins.push_back({"priority-write", bank_addr(b, m_buf_sub, 0, (int)((k / m_banks) % ncol))});
+        } else {
+          long w = m_host_base + k;
+          int col = (int)(w % ncol);
+          long r = (w / ncol) % rows_bank;
+          int b = (int)((w / ncol / rows_bank) % m_banks);
+          AddrVec_t a = bank_addr(b, (int)(r / m_rows_sub), 0, col);
+          a[m_dram->m_levels("row")] = (int)(r % m_rows_sub);
+          ins.push_back({"priority-write", a});
         }
       }
+      m_host_base += count;
       return n;
     }
 
   public:
     void init() override {
       m_phase = param<std::string>("phase").default_val("steps");
+      m_host_map = param<std::string>("host_map").default_val("interleave");
+      if (m_host_map != "interleave" && m_host_map != "ChRaBaRoCo")
+        throw ConfigurationError("PimWeave host_map must be interleave or ChRaBaRoCo");
       m_weight_load = param<bool>("weight_load").default_val(false);
       m_chip_channels = param<int>("chip_channels").default_val(8);
       m_mul_aaps = param<int>("mul_aaps").required();
