@@ -271,19 +271,25 @@ Evidence files are in `MILP-Scheduling/Results_rev1/mip/` (branch `rev1-D`; merg
   - This shows the schedule computes the adder correctly inside the stated memory.
 - Paper text: replace "optimal" with "optimal (gap 0)" or "best found in the time limit (gap g)" wherever a run did not prove optimality.
 
-**R2.5, k and m tuned on one problem; a cheap rule is needed, with its cost.**
-- Options `--k --frac --m --auto` exist in `code/schedule.py`.
-- The rule: k = clamp(4·W·⌈mean fan-in⌉, 50, 200), frac = 0.5, m = ⌈|V| / depth⌉. W and depth are computed from the netlist.
-- Grid: 48 configurations (k ∈ {50, 100, 150, 200} × frac ∈ {0.25, 0.5, 0.75} × m ∈ {1, 3, 5, 10}) per adder.
-  - It costs 24.2 CPU-h (MAJ) and 23.9 CPU-h (NOR).
-  - The best grid value is reached by 42 of 48 (MAJ) and 37 of 48 (NOR) configurations.
-- The rule run costs about 0.25 CPU-h and reaches the best value on both adders: 5 for MAJ, 7 for NOR.
-  - Caveat to state: for the 16-bit adders the rule's k = 200 is larger than the netlist (168 / 162 gates), so the rule runs one window. The rule matters for the 32-bit adders and the multiplier (not run yet).
-- Text for rebuttal.tex / main paper (author-approved wording, 2026-12-08):
-  - k: "We cap the window at k = 200 steps. Up to about this size, the solver can still solve each window to optimality, or close to it, within the time limit. Beyond it, solve time grows very quickly, because the scheduling problem is NP-hard, and the solver can no longer prove its answer."
-    - Evidence: one MIP over the whole MAGIC adder (CP-SAT, 1 h) proves the optimum up to 15 bits (157 gates) and never from 16 bits (162 gates) up (`Results_rev1/mip/adders_all.md`). Grid, 600 s windows, 16-bit adders: k = 50 proves 64/88 (MAJ) and 67/84 (NOR) windows optimal; k = 200 proves 6/12 and 0/12.
-  - m: "We set m = ⌈|V| / 100⌉, so the look-ahead region never has more than about 100 coarse steps. Each window MIP then has about the same size for every circuit. For small circuits this gives m = 1 (no coarsening), which our sensitivity study shows is the best setting when the model fits."
-    - Evidence: grid, 16-bit adders, runs reaching the proven minimum: m = 1: 12/12 (MAJ), 12/12 (NOR); m = 3: 11/12, 9/12; m = 5: 11/12, 8/12; m = 10: 8/12, 8/12.
+**R2.5, k and m tuned on one problem; a cheap rule is needed, with its cost.** (updated 2026-12-09; replaces the 2026-12-08 rule and the k/m texts)
+- Decision (author, 2026-12-09): **k = 100 stays** (the original value), fraction kept 0.5, and the **coarse-grained look-ahead is removed**: every window uses single-gate steps (m = 1), and the memory of the part of the window that is not kept is a tie-break.
+- Evidence: one factor at a time on six designs (16- and 32-bit adders, MAJ and NOR; 8-bit MAJ multiplier, 711 gates; c6288, 1,970 gates), CP-SAT, 5-min windows, same start in every run. Table: `MILP-Scheduling/Results_rev1/mip/r25_k_m.md` (`tools/r25_table.py`).
+  - k with m = 1, peak rows (adders: proven optimum 5 / 7 / 5 / 7; mul8 best known 21; c6288 best known 59):
+
+    | k | MAJ16 | NOR16 | MAJ32 | NOR32 | mul8 | c6288 |
+    |---|---|---|---|---|---|---|
+    | 50 | 5 | 7 | 5 | 7 | 21 | 59 |
+    | **100** | **5** | **7** | **5** | **7** | **21** | **61** |
+    | 200 | 5 | 7 | 5 | 7 | 21 | 62 |
+    | 400 | 5 | 7 | 5 | 7 | 22 | 62 |
+
+  - Coarse steps against single-gate steps at the same k (50, 100, 200, 400, 25 % of gates): single-gate steps give an equal or lower peak in every pair and are faster in every pair.
+  - Settings relative to circuit size give no gain: k = 25 % of gates (m = 1) equals k = 100 on five designs and is 1 row higher on c6288; k = 10 % of gates misses on all six; m = 1 % / 2 % of gates miss on three designs each. An adaptive k (grow after a proven window, shrink otherwise) gives no gain over fixed k = 100.
+  - Fraction kept: 0.75 misses on three designs; 0.25 matches 0.5 but is slower (first sweep, with coarse steps). The finer fraction sweep with m = 1 is Y-S2 (Fig. 10).
+- Cost: no tuning per circuit. One run at k = 100 costs 0.09–1.0 CPU-h on the adders, 3.1 CPU-h on mul8 and 5.2 CPU-h on c6288. The one-off sensitivity study cost 262 CPU-h (126 runs).
+- Text for rebuttal.tex / main paper (proposed 2026-12-09, replaces the 2026-12-08 k and m wording):
+  - k: "We keep the window at k = 100 steps. Across six designs, adders in both logic families and two multipliers of up to 1,970 gates, every k from 50 to 200 reaches the proven optimum on all four adders and stays within 5 % of the best known peak on both multipliers (Fig. 10). The result therefore does not depend on the exact value of k."
+  - m: "Each window schedules one gate per step. Grouping the look-ahead into coarse steps of several gates never lowered the peak and was slower at every window size we tested, so the method no longer uses a coarse-grained look-ahead."
 
 **R3.7, Fig. 11 and runtimes inconsistent.**
 - Every runtime now comes from a time-stamped log (`MILP-Scheduling/logs_rev1/`).
