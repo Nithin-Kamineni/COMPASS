@@ -58,6 +58,14 @@ def main(argv=None):
     lo = min(min(r[ka] for r in rows), min(r[ks] for r in rows)) / 1.6
     hi = max(max(r[ka] for r in rows), max(r[ks] for r in rows)) * 1.6
     ax.plot([lo, hi], [lo, hi], color="#9c9c9c", lw=0.8, ls="--", zorder=1, label="_1:1")
+    # least-squares fit in log space: log10(sim) = slope * log10(ana) + icpt (R^2 measures how well the
+    # points follow THIS line; the dashed 1:1 line shows the systematic offset)
+    mx, my = sum(xa) / len(xa), sum(xs) / len(xs)
+    slope = sum((x - mx) * (y - my) for x, y in zip(xa, xs)) / sum((x - mx) ** 2 for x in xa)
+    icpt = my - slope * mx
+    gm = 10 ** (sum(y - x for x, y in zip(xa, xs)) / len(xa))      # geometric-mean sim / analytical
+    ax.plot([lo, hi], [10 ** (icpt + slope * math.log10(lo)), 10 ** (icpt + slope * math.log10(hi))],
+            color="#1f1f1f", lw=0.8, zorder=1, label="_fit")
     for m, (c, mk) in STYLE.items():
         pts = [r for r in rows if r["method"] == m]
         if not pts:
@@ -73,15 +81,16 @@ def main(argv=None):
     ax.set_ylabel(f"Ramulator 2 {label} per layer")
     ax.grid(True, which="major", color="#e6e6e6", lw=0.4)
     ax.set_axisbelow(True)
-    ax.text(0.04, 0.96, f"$R^2$ = {r2:.4f}\nmedian |err| = {med * 100:.1f}%\np95 |err| = {p95 * 100:.1f}%\n"
-            f"n = {len(rows)} mappings", transform=ax.transAxes, va="top", ha="left", fontsize=7)
+    ax.text(0.04, 0.96, f"$R^2$ = {r2:.4f} (solid: fit, slope {slope:.3f})\nsim / analytical = {gm:.3f} (geo. mean)\n"
+            f"median |err| = {med * 100:.1f}%, p95 = {p95 * 100:.1f}%\nn = {len(rows)} mappings; dashed: 1:1",
+            transform=ax.transAxes, va="top", ha="left", fontsize=6.5)
     ax.legend(loc="lower right", fontsize=5.6, frameon=False, handletextpad=0.2, borderaxespad=0.2,
               labelspacing=0.25, ncol=1)
     fig.tight_layout()
     base = os.path.join(OUT, f"fig_{a.metric.lower()}_correlation")
     fig.savefig(base + ".pdf")
     fig.savefig(base + ".png", dpi=300)
-    print(base + ".pdf", f"R2={r2:.4f} median={med:.4f} p95={p95:.4f} n={len(rows)}")
+    print(base + ".pdf", f"R2={r2:.4f} slope={slope:.4f} geo_ratio={gm:.4f} median={med:.4f} p95={p95:.4f} n={len(rows)}")
 
 
 if __name__ == "__main__":

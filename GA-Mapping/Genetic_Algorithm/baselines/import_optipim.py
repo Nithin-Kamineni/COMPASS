@@ -683,7 +683,7 @@ def rule2_point(spec, genome: Sequence[int], spread: int, copies: Dict, sub_cfg:
     else:
         host_bits = float(cm._host_bits(c.bits_filt, c.unique_filt_bits, hw))
         array_bits = float(c.bits_filt)
-    return (total, total + b.e_filt_once, float(cap_pes), b.latency + t_intra, b.t_io,
+    return (total, total + b.e_filt_once, float(cap_pes), b.latency + t_intra, b.t_io + b.t_copy,
             b.t_compute + t_intra, b.e_filt_once, host_bits, array_bits, float(c.passes))
 
 

@@ -53,7 +53,7 @@ def ana_parts(r):
     # Copies of inputs into PE rows take no time in the analytical model (A-2: energy only).
     t_out = a["passes"] * a["n_pe"] * a["col_pe"] * a["out_col"] * 16 / bw
     e = {"inputs": a["e_in"], "weights": a["e_load"], "outputs": a["e_out"], "compute": a["e_mul"] + a["e_red"]}
-    t = {"load": a["t_io"] - t_out + a["t_load"], "copies+outputs": t_out, "compute": a["t_compute"]}
+    t = {"load": a["t_io"] - t_out + a["t_load"], "copies+outputs": t_out + a.get("t_copy", 0.0), "compute": a["t_compute"]}
     return e, t
 
 

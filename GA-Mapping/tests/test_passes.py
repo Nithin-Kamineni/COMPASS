@@ -16,6 +16,7 @@ import glob
 import itertools
 import json
 import math
+from dataclasses import replace
 import os
 import random
 import subprocess
@@ -104,7 +105,8 @@ def _check_t1(n_layers, n_random):
                 b_ref = ref.evaluate(c_ref, hw_ref)
                 for spec in (s3, s4):
                     c = spec_counts(spec, g)
-                    b = cm.evaluate(c, spec.hw)
+                    # the pre-P3b reference has no input-copy time (C5 knob): compare with it off
+                    b = cm.evaluate(c, replace(spec.hw, input_copy_time=False))
                     assert c.passes == 1 and b.passes == 1
                     for f, v in vars(c_ref).items():
                         assert getattr(c, f) == v, (path, sub, g, f)
