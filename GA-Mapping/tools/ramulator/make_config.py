@@ -63,7 +63,7 @@ MECHANISMS = {
     "backpressure": "finite controller queue: Ramulator's 32-entry request buffer (off: 1024, never full)",
     "bus": "channel-bus turnaround and column spacing: RD<->WR turnaround, tWTR, tCCD_S/L (off: 0 / one burst)",
     "activation": "activation limits tRRD, tFAW (off: 0)",
-    "address_map": "host data placed by Ramulator's ChRaBaRoCo mapping (off: every burst a row hit, banks in turn)",
+    "address_map": "host data placed by Ramulator's address mapping (knob ramulator.host_map) (off: every burst a row hit, banks in turn)",
 }
 # Not a non-ideality switch but a design alternative, reported once (C5-4b sensitivity): with
 # compute_mode "per_bank" every bank gets its own AAP commands, serialised by the channel's single
@@ -72,8 +72,12 @@ COMPUTE_MODE = ("all_bank", "[HBM-PIM] Lee et al. ISCA'21 Sec. III-B: all-bank m
 QUEUE_ON, QUEUE_OFF = 32, 1024
 
 
+HOST_MAPS = {"RoBaRaCoCh": "Ramulator 2 mapper RoBaRaCoCh: consecutive bursts in different banks (interleaving)",
+             "ChRaBaRoCo": "Ramulator 2 mapper ChRaBaRoCo (its default): a bank's rows fill one after another"}
+
+
 def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=(), trfc_ns=None,
-          compute_mode: str = COMPUTE_MODE[0]) -> dict:
+          compute_mode: str = COMPUTE_MODE[0], host_map=None) -> dict:
     d = json.load(open(DRAM_JSON))
     geo, io = d["geometry"], d["io"]
     maj = d["substrates"]["majority"]
@@ -96,6 +100,9 @@ def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=(), 
     timing.update({k: v for k, (v, _) in TIMING_NS.items()})
     timing.update({k: v for k, (v, _) in TIMING_CYCLES.items()})
     timing.update(UNUSED)
+    if host_map is None:
+        host_map = json.load(open(EXP_JSON))["ramulator"]["host_map"]
+    assert host_map in HOST_MAPS, host_map
     off = set(off)
     assert off <= set(MECHANISMS), off
     burst_ns = TIMING_CYCLES["nBL"][0] * tck_ns
@@ -114,7 +121,7 @@ def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=(), 
                                     "chip_channels": nch, "lanes_per_pe": ncol,
                                     "mul_aaps": mul_aaps, "add_aaps": add_aaps,
                                     "inst_budget": inst_budget,
-                                    "host_map": "interleave" if "address_map" in off else "ChRaBaRoCo",
+                                    "host_map": "interleave" if "address_map" in off else host_map,
                                     "compute_mode": compute_mode}},
         "MemorySystem": {
             "impl": "PimDRAM", "clock_ratio": 3,
@@ -137,7 +144,7 @@ def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=(), 
     meta = {
         "capacity_GiB": gib, "pes_per_bank": ppb, "rows_per_bank": rows_per_bank, "subarrays_per_bank": sub,
         "channels_chip": nch, "channels_simulated": 1, "banks_per_channel": bpc, "tCK_ns": tck_ns,
-        "refresh": bool(refresh), "tRFC_ns": (float(trfc_ns) if refresh else None), "mechanisms_off": sorted(off), "compute_mode": compute_mode, "add_aaps": add_aaps, "add_aaps_formula": ADD_AAPS_FORMULA,
+        "refresh": bool(refresh), "tRFC_ns": (float(trfc_ns) if refresh else None), "mechanisms_off": sorted(off), "compute_mode": compute_mode, "host_map": host_map, "add_aaps": add_aaps, "add_aaps_formula": ADD_AAPS_FORMULA,
         "mul_aaps": mul_aaps, "mul_aaps_formula": f"mulAsAdds ({d['mulAsAdds']}) x add_aaps",
         "E_aap_row_pJ": maj["E_add_pJ_per_lane"] / add_aaps * COLS * DQ,
         "E_aap_row_formula": "E_add_pJ_per_lane / add_aaps x 8192 lanes (a row command drives the whole 1 KB row, G7)",

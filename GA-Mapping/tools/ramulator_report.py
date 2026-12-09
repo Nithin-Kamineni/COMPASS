@@ -160,6 +160,12 @@ def main(argv=None):
             L.append(f"| (design alternative) per-bank AAP commands | instead of HBM-PIM all-bank mode (default): every bank "
                      f"gets its own PRE/ACT/SASEL/BKRD on the channel's one command bus | - | {ml * 100:+.1f}% latency vs. all-bank "
                      f"(median, {len(have)} points) | - | +0.00% |")
+        for v in [x for x in mechs if x.startswith("map_")]:
+            have = [r for r in rs if v in (r.get("sim_variants") or {})]
+            ml = statistics.median([(r["sim_variants"][v]["latency"] - r["sim"]["latency"]) / r["sim"]["latency"] for r in have])
+            mx = max((r["sim_variants"][v]["latency"] - r["sim"]["latency"]) / r["sim"]["latency"] for r in have)
+            L.append(f"| (address mapping) {v[len('map_'):]} instead of the default | {mc.HOST_MAPS.get(v[len('map_'):], '')} | - | "
+                     f"{ml * 100:+.1f}% latency median, {mx * 100:+.1f}% max ({len(have)} points) | - | +0.00% |")
         L.append("| refresh | off by default (knob `ramulator.refresh` in experiment.json; tREFI 3.9 us cited, tRFC "
                  "350 ns only from a secondary source, dram.sources.md C5-T5) | - | - | - | - |")
     L.append("\n## Per method\n")

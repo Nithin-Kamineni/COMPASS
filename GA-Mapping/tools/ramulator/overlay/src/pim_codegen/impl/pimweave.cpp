@@ -126,7 +126,8 @@ class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
     // k mod banks (every burst a row hit, banks in turn; the analytical model's bandwidth-only
     // view). host_map = "ChRaBaRoCo": burst k is the k-th 256-bit word of the tensor's region in
     // channel 0 and is placed by Ramulator's default address mapping (column, then row, then bank;
-    // no rank level): 32 bursts fill a row, the next row is in the same bank (C5-4b).
+    // no rank level): 32 bursts fill a row, the next row is in the same bank. host_map =
+    // "RoBaRaCoCh": Ramulator's bank-interleaving mapping (C5 default, knob ramulator.host_map).
     long m_host_base = 0;
     long emit_host_writes(std::vector<Trace>& ins, long count, long keep_every, bool emit) {
       long n = 0;
@@ -140,6 +141,16 @@ class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
         if (m_host_map == "interleave") {
           int b = (int)(k % m_banks);
           ins.push_back({"priority-write", bank_addr(b, m_buf_sub, 0, (int)((k / m_banks) % ncol))});
+        } else if (m_host_map == "RoBaRaCoCh") {
+          // Ramulator's bank-interleaving mapping (row bits on top, bank bits low): burst k goes
+          // to bank k mod banks, then the next column; a row switch only every banks x 32 bursts
+          long w = m_host_base + k;
+          int b = (int)(w % m_banks);
+          int col = (int)((w / m_banks) % ncol);
+          long r = (w / m_banks / ncol) % rows_bank;
+          AddrVec_t a = bank_addr(b, (int)(r / m_rows_sub), 0, col);
+          a[m_dram->m_levels("row")] = (int)(r % m_rows_sub);
+          ins.push_back({"priority-write", a});
         } else {
           long w = m_host_base + k;
           int col = (int)(w % ncol);
@@ -163,8 +174,8 @@ class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
       m_compute_mode = param<std::string>("compute_mode").default_val("per_bank");
       if (m_compute_mode != "per_bank" && m_compute_mode != "all_bank")
         throw ConfigurationError("PimWeave compute_mode must be per_bank or all_bank");
-      if (m_host_map != "interleave" && m_host_map != "ChRaBaRoCo")
-        throw ConfigurationError("PimWeave host_map must be interleave or ChRaBaRoCo");
+      if (m_host_map != "interleave" && m_host_map != "ChRaBaRoCo" && m_host_map != "RoBaRaCoCh")
+        throw ConfigurationError("PimWeave host_map must be RoBaRaCoCh, ChRaBaRoCo or interleave");
       m_weight_load = param<bool>("weight_load").default_val(false);
       m_chip_channels = param<int>("chip_channels").default_val(8);
       m_mul_aaps = param<int>("mul_aaps").required();
