@@ -14,7 +14,7 @@ DST=$HERE/sim
 ts "copy $SRC -> $DST"
 mkdir -p "$DST"
 rsync -a --delete --exclude build --exclude libramulator.so --exclude ramulator2 "$SRC/" "$DST/"
-rsync -a "$HERE/overlay/" "$DST/"
+rsync -a "$HERE/overlay/src/" "$DST/src/"   # license files stay in overlay/ (NOTICE.md)
 git -C "$SRC/.." rev-parse --short HEAD > "$DST/OPTIPIM_COMMIT" 2>/dev/null || echo unknown > "$DST/OPTIPIM_COMMIT"
 mkdir -p "$DST/build"; cd "$DST/build"
 ts cmake; cmake .. -DCMAKE_BUILD_TYPE=Release > ../cmake.log 2>&1

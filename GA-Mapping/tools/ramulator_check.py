@@ -61,7 +61,7 @@ def code_fingerprint():
     h = hashlib.sha256()
     for f in ("ramulator_check.py", "ramulator_trace.py", os.path.join("ramulator", "make_config.py")):
         h.update(_ast_hash(os.path.join(ROOT, "tools", f)).encode())
-    h.update(_tree_hash(OVERLAY).encode())
+    h.update(_tree_hash(os.path.join(OVERLAY, "src")).encode())
     return h.hexdigest()      # the cost model is not an input of the simulation (report re-scores)
 
 
