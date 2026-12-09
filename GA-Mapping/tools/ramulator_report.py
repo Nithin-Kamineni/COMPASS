@@ -24,26 +24,16 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.join(ROOT, "tools"))
 OUT = os.path.join(ROOT, "results_rev1", "ramulator")
 
 
 def sim_parts(r):
     """Simulated energy and latency split into the analytical model's terms."""
-    s, m = r["sim"], r["sim"]["config_meta"]
-    ld, io_, cp = s["load"], s["io"], s["compute"]
-    n_ch = cp["n_ch"]
-    b = m["burst_bits"]
-    ed, el = m["E_data_pJ_per_bit"], m["E_local_pJ_per_bit"]
-    lw = ld["cmds"].get("WR", 0)
-    hin, hw = ld.get("host_wr_in", 0), (ld.get("host_wr_w", 0) if r["weight_load"] else 0)
-    f_in = hin / (hin + hw) if hin + hw else 0.0
-    ls, isc, cs = ld["load_scale"], io_["io_scale"], cp["step_scale"]
-    e = {"inputs": n_ch * (lw * f_in * ls * b * (ed - el) + io_["cmds"].get("BKWR", 0) * isc * b * el),
-         "weights": n_ch * (lw * (1 - f_in) * ls * b * (ed - el) + ld["cmds"].get("BKWR", 0) * ls * b * el),
-         "outputs": n_ch * io_["cmds"].get("RD", 0) * isc * b * ed,
-         "compute": n_ch * cp["cmds"].get("BKRD", 0) * cs * cp.get("compute_bank_mult", 1.0) * m["E_aap_row_pJ"]}
-    t = {"load": s["t_load"], "copies+outputs": s["t_io"], "compute": s["t_compute"]}
-    return e, t
+    from ramulator_check import sim_energy_parts
+    s = r["sim"]
+    return sim_energy_parts(s, r["weight_load"]), {"load": s["t_load"], "copies+outputs": s["t_io"],
+                                                   "compute": s["t_compute"]}
 
 
 def ana_parts(r):
@@ -104,7 +94,7 @@ def main(argv=None):
                          gib=r["gib"], weight_load=r["weight_load"], n_pe=an["n_pe"], col_pe=an["col_pe"],
                          passes=an["passes"],
                          lat_a=an["latency"], lat_s=sm["latency"], en_a=an["energy"],
-                         en_s=sm["energy"], edp_a=an["latency"] * an["energy"], edp_s=sm["latency"] * sm["energy"],
+                         en_s=sum(es.values()), edp_a=an["latency"] * an["energy"], edp_s=sm["latency"] * sum(es.values()),
                          e_terms_a=ea, e_terms_s=es, t_terms_a=ta, t_terms_s=ts,
                          step_scale=sm["compute"]["step_scale"], load_scale=sm["load"]["load_scale"],
                          sampled=sm["compute"]["step_scale"] > 1.0001 or sm["load"]["load_scale"] > 1.0001
@@ -151,16 +141,25 @@ def main(argv=None):
         sys.path.insert(0, os.path.join(ROOT, "tools", "ramulator"))
         import make_config as mc
         gl = sum(r["sim"]["latency"] - r["analytical"]["latency"] for r in rs)
-        ge = sum(r["sim"]["energy"] - r["analytical"]["energy"] for r in rs)
-        for v in mechs:
+        from ramulator_check import sim_energy_parts
+        E = lambda r, s: sum(sim_energy_parts(s, r["weight_load"]).values())  # noqa: E731
+        ge = sum(E(r, r["sim"]) - r["analytical"]["energy"] for r in rs)
+        for v in [x for x in mechs if x.startswith("no_")]:
             have = [r for r in rs if v in (r.get("sim_variants") or {})]
             dl = [r["sim"]["latency"] - r["sim_variants"][v]["latency"] for r in have]
-            de = [r["sim"]["energy"] - r["sim_variants"][v]["energy"] for r in have]
+            de = [E(r, r["sim"]) - E(r, r["sim_variants"][v]) for r in have]
             ml = statistics.median([d / r["analytical"]["latency"] for d, r in zip(dl, have)])
             me = statistics.median([d / r["analytical"]["energy"] for d, r in zip(de, have)])
             m = v[len("no_"):]
             L.append(f"| {m} | {mc.MECHANISMS.get(m, '')} | {sum(dl) / gl * 100 if gl else float('nan'):+.1f}% | {ml * 100:+.2f}% | "
                      f"{sum(de) / ge * 100 if ge else float('nan'):+.1f}% | {me * 100:+.2f}% |")
+        if "per_bank" in mechs:
+            have = [r for r in rs if "per_bank" in (r.get("sim_variants") or {})]
+            ml = statistics.median([(r["sim_variants"]["per_bank"]["latency"] - r["sim"]["latency"]) / r["sim"]["latency"]
+                                    for r in have])
+            L.append(f"| (design alternative) per-bank AAP commands | instead of HBM-PIM all-bank mode (default): every bank "
+                     f"gets its own PRE/ACT/SASEL/BKRD on the channel's one command bus | - | {ml * 100:+.1f}% latency vs. all-bank "
+                     f"(median, {len(have)} points) | - | +0.00% |")
         L.append("| refresh | off by default (knob `ramulator.refresh` in experiment.json; tREFI 3.9 us cited, tRFC "
                  "350 ns only from a secondary source, dram.sources.md C5-T5) | - | - | - | - |")
     L.append("\n## Per method\n")

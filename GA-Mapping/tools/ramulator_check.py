@@ -4,8 +4,8 @@ Per point two simulator runs (tools/ramulator/sim/build/ramulator2, config from 
   load  : host transfer of the unique inputs (+ weight load for D27 baselines), sampled if large
   steps : the in-layer steps (input copies, compute, output reads), sampled if large
 Simulated latency = (load cycles x load_scale + steps cycles x step_scale) x tCK.
-Simulated energy (DC5-4) = sum over commands of channel 0 (CommandCounter) x per-command energy,
-x scale of its phase, x the channels the layer spans (all channels mirror channel 0):
+Simulated energy (DC5-4) = channel-0 command counts (CommandCounter) x per-command energy x the
+scale of its phase, extended to the chip by sim_energy_parts (channel 0 may hold more rows than others):
   BKRD (one row-wide AAP)        E_add_pJ_per_lane / (8n+1) x 8192 lanes  (whole 1 KB row driven)
   WR   (host -> bank buffer)     256 bit x (E_data - E_local)              (input buffer, A-2)
   BKWR (bank buffer -> PE row)   256 bit x E_local
@@ -119,13 +119,33 @@ def run_phase(desc, cfg_meta, gib, phase, weight_load, work, budget, off=(), com
     return d
 
 
-def energy_of(cmds, meta, scale, n_ch):
-    burst = meta["burst_bits"]
-    e = {"aap": cmds.get("BKRD", 0) * meta["E_aap_row_pJ"],
-         "host_in": cmds.get("WR", 0) * burst * (meta["E_data_pJ_per_bit"] - meta["E_local_pJ_per_bit"]),
-         "copy": cmds.get("BKWR", 0) * burst * meta["E_local_pJ_per_bit"],
-         "out": cmds.get("RD", 0) * burst * meta["E_data_pJ_per_bit"]}
-    return {k: v * scale * n_ch for k, v in e.items()}
+def sim_energy_parts(sim, weight_load):
+    """Simulated energy (pJ) of the whole chip in the analytical model's terms (DC5-4), from the
+    channel-0 command counts of the three phases. Channel 0 holds rows 0, n_ch, 2 n_ch, ... of the
+    layer, so it can hold more rows than the others: per-PE commands (BKWR copies, RD outputs) are
+    scaled by PEs / PEs in channel 0, row-wide AAPs by rows / rows in channel 0, and host bursts
+    (already 1 / n_ch of the tensor per channel) by n_ch.
+      BKRD  row-wide AAP                 E_add_pJ_per_lane / (8n+1) x 8192 lanes
+      WR    host -> bank buffer          256 bit x (E_data - E_local)
+      BKWR  bank buffer -> PE row        256 bit x E_local
+      RD    PE row -> host               256 bit x E_data
+    ACT, PRE, SASEL, REFab: 0 (activation is inside E_data / E_local and the AAP energy, A-1)."""
+    m = sim["config_meta"]
+    ld, io_, cp = sim["load"], sim["io"], sim["compute"]
+    b, ed, el = m["burst_bits"], m["E_data_pJ_per_bit"], m["E_local_pJ_per_bit"]
+    n_ch = cp["n_ch"]
+    pe_scale = cp["n_pe"] / cp["pes_ch"]
+    row_scale = cp["rows_total"] / cp["rows_ch"]
+    hin = ld.get("host_wr_in", 0)
+    hw_ = ld.get("host_wr_w", 0) if weight_load else 0
+    f_in = hin / (hin + hw_) if hin + hw_ else 0.0
+    ls, isc = ld["load_scale"], io_["io_scale"]
+    cs = cp["step_scale"] * cp.get("compute_bank_mult", 1.0)
+    wr = ld["cmds"].get("WR", 0) * ls * b * (ed - el) * n_ch
+    return {"inputs": wr * f_in + io_["cmds"].get("BKWR", 0) * isc * b * el * pe_scale,
+            "weights": wr * (1 - f_in) + ld["cmds"].get("BKWR", 0) * ls * b * el * pe_scale,
+            "outputs": io_["cmds"].get("RD", 0) * isc * b * ed * pe_scale,
+            "compute": cp["cmds"].get("BKRD", 0) * cs * m["E_aap_row_pJ"] * row_scale}
 
 
 def simulate(pt, spec, budget, refresh=False, off=(), compute_mode=mc.COMPUTE_MODE[0]):
@@ -144,10 +164,8 @@ def simulate(pt, spec, budget, refresh=False, off=(), compute_mode=mc.COMPUTE_MO
     t_load = ld["cycles"] * ld["load_scale"] * tck
     t_io = io_["cycles"] * io_["io_scale"] * tck
     t_comp = cp["cycles"] * cp["step_scale"] * tck
-    e_parts = {}
-    for ph, sc in ((ld, ld["load_scale"]), (io_, io_["io_scale"]), (cp, cp["step_scale"] * cp.get("compute_bank_mult", 1.0))):
-        for k, v in energy_of(ph["cmds"], meta, sc, n_ch).items():
-            e_parts[k] = e_parts.get(k, 0.0) + v
+    sim = dict(load=ld, io=io_, compute=cp, config_meta=meta)
+    e_parts = sim_energy_parts(sim, pt["weight_load"])
     return dict(latency=t_load + t_io + t_comp, t_load=t_load, t_io=t_io, t_compute=t_comp,
                 energy=sum(e_parts.values()), energy_parts=e_parts, load=ld, io=io_, compute=cp,
                 descriptor=desc, config_meta=meta)

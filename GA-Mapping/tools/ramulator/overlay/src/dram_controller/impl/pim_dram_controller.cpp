@@ -221,6 +221,8 @@ class PimDRAMController final : public IDRAMController, public Implementation {
           std::set<std::vector<Addr_t>> seen;
           for (auto it = m_priority_buffer.begin(); it != m_priority_buffer.end(); it++) {
             bool barrier = it->addr_vec[m_bank_addr_idx] < 0;
+            // a barrier (refresh) issues only once every older request has left the buffer
+            if (barrier && it != m_priority_buffer.begin()) break;
             std::vector<Addr_t> bank(it->addr_vec.begin(), it->addr_vec.begin() + m_bank_addr_idx + 1);
             if (!barrier && seen.count(bank)) continue;
             it->command = m_dram->get_preq_command(it->final_command, it->addr_vec);

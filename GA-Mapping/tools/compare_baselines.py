@@ -52,7 +52,11 @@ def layer_cost(r, sub, gib):
         host = cm._host_bits(c.bits_filt, c.unique_filt_bits, hw)
         banks = cm.weight_load_banks(r["capacity_pes"], hw)
         t_load = host / (hw.num_channels * hw.ch_bw) + c.bits_filt / (banks * hw.array_write_bw_per_bank)
-    return e, r["latency_with_intra_ns"] + t_load
+    # latency re-scored with the current cost model and knobs (the stored value may predate them),
+    # plus the stored inter-subarray copy time, which only the importer computes
+    b_now = cm.evaluate(c, hw)
+    t_intra = r["latency_with_intra_ns"] - r["breakdown"]["latency"]
+    return e, b_now.latency + t_intra + t_load
 
 
 def main():

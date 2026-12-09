@@ -52,12 +52,12 @@
    "sampled": false,
    "sim": {
     "latency": 7077915.625,
-    "energy": 10279125524.48
+    "energy": 10231261634.56
    },
    "analytical": {
     "feasible": true,
     "energy": 10228677246.88,
-    "latency": 6513848.1787109375,
+    "latency": 6593081.1787109375,
     "e_in": 1535376162.72,
     "e_out": 2498748743.6800003,
     "e_mul": 5946770246.8608,
@@ -66,6 +66,7 @@
     "e_intra_excluded": 0.0,
     "t_io": 192848.1787109375,
     "t_compute": 6321000.0,
+    "t_copy": 79233.0,
     "t_load": 0.0,
     "n_pe": 38416,
     "col_pe": 256,
@@ -131,12 +132,12 @@
    "sampled": false,
    "sim": {
     "latency": 6624145.625,
-    "energy": 9597895890.534399
+    "energy": 9448173092.0448
    },
    "analytical": {
     "feasible": true,
     "energy": 9448173092.0448,
-    "latency": 6072248.625,
+    "latency": 6151096.625,
     "e_in": 1513884119.0400002,
     "e_out": 1835815403.52,
     "e_mul": 5825407588.7616,
@@ -145,6 +146,7 @@
     "e_intra_excluded": 0.0,
     "t_io": 143150.625,
     "t_compute": 5929098.0,
+    "t_copy": 78848.0,
     "t_load": 0.0,
     "n_pe": 8064,
     "col_pe": 256,
@@ -210,12 +212,12 @@
    "sampled": false,
    "sim": {
     "latency": 6614319.375,
-    "energy": 9590354232.934399
+    "energy": 9440631434.4448
    },
    "analytical": {
     "feasible": true,
     "energy": 9440631434.4448,
-    "latency": 6071269.25,
+    "latency": 6150117.25,
     "e_in": 1506342461.44,
     "e_out": 1835815403.52,
     "e_mul": 5825407588.7616,
@@ -224,6 +226,7 @@
     "e_intra_excluded": 0.0,
     "t_io": 142171.25,
     "t_compute": 5929098.0,
+    "t_copy": 78848.0,
     "t_load": 0.0,
     "n_pe": 8064,
     "col_pe": 256,
@@ -289,12 +292,12 @@
    "sampled": false,
    "sim": {
     "latency": 6609443.125,
-    "energy": 9586590623.334398
+    "energy": 9436867824.844799
    },
    "analytical": {
     "feasible": true,
     "energy": 9436867824.844799,
-    "latency": 6070780.5,
+    "latency": 6149628.5,
     "e_in": 1502578851.8400002,
     "e_out": 1835815403.52,
     "e_mul": 5825407588.7616,
@@ -303,6 +306,7 @@
     "e_intra_excluded": 0.0,
     "t_io": 141682.5,
     "t_compute": 5929098.0,
+    "t_copy": 78848.0,
     "t_load": 0.0,
     "n_pe": 8064,
     "col_pe": 256,
@@ -362,12 +366,12 @@
    "sampled": false,
    "sim": {
     "latency": 127419.375,
-    "energy": 293322607.8208
+    "energy": 286449664.0
    },
    "analytical": {
     "feasible": true,
     "energy": 286449664.0,
-    "latency": 111146.0,
+    "latency": 113962.0,
     "e_in": 53161164.8,
     "e_out": 130088960.0,
     "e_mul": 103199539.2,
@@ -376,6 +380,7 @@
     "e_intra_excluded": 0.0,
     "t_io": 10010.0,
     "t_compute": 101136.0,
+    "t_copy": 2816.0,
     "t_load": 0.0,
     "n_pe": 8000,
     "col_pe": 256,

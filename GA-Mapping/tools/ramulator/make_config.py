@@ -128,7 +128,7 @@ def build(gib: int, refresh: bool, inst_budget: int, counter_path: str, off=(), 
                            "Scheduler": {"impl": "FRFCFS"},
                            "RefreshManager": {"impl": "AllBank", "no_rank_refresh": bool(refresh)},
                            "plugins": [{"ControllerPlugin": {
-                               "impl": "CommandCounter", "path": counter_path,
+                               "impl": "CommandCounter", "path": counter_path, "per_channel": True,
                                "commands_to_count": ["ACT", "PRE", "PREA", "SASEL", "RD", "WR", "BKRD",
                                                      "BKWR", "REFab"]}}]},
             "AddrMapper": {"impl": "ChRaBaRoCo"},

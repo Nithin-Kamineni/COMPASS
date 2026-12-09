@@ -293,8 +293,9 @@ class PimWeaveCodeGen final : public IPimCodeGen, public Implementation {
         int wstep = (int)std::min<long>(f, std::max(1, m_max_waves));
         long waves_kept = 0;
         for (int w = 0; w < m_max_waves; w += wstep) waves_kept++;
+        // same kept fraction for host bursts and weight copies, so one scale fits the mix (the kept
+        // stream may exceed inst_budget when f > waves; the budget is a guide, not a limit)
         long fh = (f == 1) ? 1 : std::max<long>(1, std::lround((double)m_max_waves / std::max<long>(1, waves_kept)));
-        if (f > 1 && wstep == m_max_waves) fh = f;   // one wave only: thin host bursts by f
         long kept = emit_host_writes(ins, host_in, fh, true);
         long nb = 0;
         if (m_weight_load) {

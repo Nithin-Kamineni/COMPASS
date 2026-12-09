@@ -21,6 +21,7 @@ class CommandCounter : public IControllerPlugin, public Implementation {
     std::unordered_map<int, int> m_command_counters;
 
     std::filesystem::path m_save_path; 
+    bool m_per_channel = false;
 
 
   public:
@@ -28,6 +29,7 @@ class CommandCounter : public IControllerPlugin, public Implementation {
       m_commands_to_count = param<std::vector<std::string>>("commands_to_count").desc("A list of commands to be counted").required();
 
       m_save_path = param<std::string>("path").desc("Path to the trace file").required();
+      m_per_channel = param<bool>("per_channel").default_val(false);
       auto parent_path = m_save_path.parent_path();
       std::filesystem::create_directories(parent_path);
       if (!(std::filesystem::exists(parent_path) && std::filesystem::is_directory(parent_path))) {
@@ -38,8 +40,9 @@ class CommandCounter : public IControllerPlugin, public Implementation {
     void setup(IFrontEnd* frontend, IMemorySystem* memory_system) override {
       m_ctrl = cast_parent<IDRAMController>();
       m_dram = m_ctrl->m_dram;
-      // [C5 PimWeave] one file per channel controller (upstream: every channel overwrote one file)
-      m_save_path += fmt::format(".ch{}", m_ctrl->m_channel_id);
+      // [C5 PimWeave] per_channel: one file per channel controller (upstream: every channel
+      // overwrites the same file); off by default
+      if (m_per_channel) m_save_path += fmt::format(".ch{}", m_ctrl->m_channel_id);
 
       for (const auto& command_name : m_commands_to_count) {
         if (!m_dram->m_commands.contains(command_name)) {
