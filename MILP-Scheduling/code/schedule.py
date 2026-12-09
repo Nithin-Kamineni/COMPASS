@@ -47,9 +47,12 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--netlist", required=True, help="e.g. add16_MAJ-NOT, adder_16bit, or a path")
     ap.add_argument("--mode", choices=sorted(MODES), default="lookahead")
-    ap.add_argument("--k", type=int, help="window size in time steps (default 100)")
+    ap.add_argument("--k", help='window size in time steps (default 100), or "adaptive"')
     ap.add_argument("--frac", type=float, help="fraction of k fixed per window")
-    ap.add_argument("--m", type=int, help="gates per coarse look-ahead step")
+    ap.add_argument("--m", help='gates per coarse look-ahead step, or "reach" (look-ahead reaches the end)')
+    ap.add_argument("--k0", type=int, help="adaptive k: first window (default 100)")
+    ap.add_argument("--k-min", type=int, help="adaptive k: lower limit (default 50)")
+    ap.add_argument("--k-max-adaptive", type=int, help="adaptive k: upper limit (default 400)")
     ap.add_argument("--auto", action="store_true", help="k, frac, m from netlist_stats (R2.5 rule)")
     ap.add_argument("--k-max", type=int, default=200, help="cap of the --auto rule")
     ap.add_argument("--coarse-memory", choices=["counted", "ignored", "secondary"], default="counted")
@@ -75,12 +78,18 @@ def main(argv=None) -> int:
         mode.update(k=rule["k"], frac=rule["frac"], m=rule["m"])
     for key in ("k", "frac", "m"):
         if getattr(a, key) is not None:
-            mode[key] = getattr(a, key)
+            v = getattr(a, key)
+            if key in ("k", "m") and v not in ("adaptive", "reach"):
+                v = int(v)
+            if (key, v) in (("k", "reach"), ("m", "adaptive")):
+                raise SystemExit(f"--{key} {v} is not valid")
+            mode[key] = v
     cfg = scheduler.default_config(
         k=mode.get("k", 100), frac=mode["frac"], m=mode["m"], coarse_memory=a.coarse_memory,
         solver=a.solver, window_time=a.window_time, threads=a.threads, asap_alap=not a.no_asap_alap,
         warm=None if a.warm == "none" else a.warm, z_binary=not a.z_continuous,
-        cplex_settings=a.cplex_set, seed=a.seed, chunk=a.chunk)
+        cplex_settings=a.cplex_set, seed=a.seed, chunk=a.chunk,
+        k0=a.k0, k_min=a.k_min, k_max=a.k_max_adaptive)
     if a.warm == "none":
         cfg["warm"] = "none"
     cfg["mode"] = a.mode

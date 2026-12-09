@@ -37,14 +37,17 @@ import solvers
 from checker import verify_schedule
 from netlist import Netlist, topo_order_of
 
-CONFIG_KEYS = ("k", "frac", "m", "coarse_memory", "solver", "window_time", "threads",
+CONFIG_KEYS = ("k", "frac", "m", "k0", "k_min", "k_max", "coarse_memory", "solver", "window_time", "threads",
                "asap_alap", "warm", "z_binary", "cplex_settings", "seed")
 
 
 def default_config(**kw) -> dict:
     cfg = {"k": 100, "frac": 0.5, "m": 5, "coarse_memory": "counted", "solver": "cplex",
            "window_time": 4 * 3600.0, "threads": 4, "asap_alap": True, "warm": "greedy",
-           "z_binary": True, "cplex_settings": [], "seed": 0, "chunk": 900.0}
+           "z_binary": True, "cplex_settings": [], "seed": 0, "chunk": 900.0,
+           # k = "adaptive": start at k0, grow x1.25 after a window proven optimal in under
+           # half its time limit, shrink x0.8 after a window not proven optimal (R2.5)
+           "k0": 100, "k_min": 50, "k_max": 400}
     cfg.update({k: v for k, v in kw.items() if v is not None})
     return cfg
 
@@ -98,11 +101,21 @@ def greedy_order(net: Netlist, done, U) -> list:
 
 
 # ---------------------------------------------------------------- windows
+def reach_m(nU: int, k: int, frac: float) -> int:
+    """m = "reach": the smallest m with which the (1 - frac) k coarse steps of the
+    window cover every gate left after its fine steps (the look-ahead reaches the
+    end of the netlist)."""
+    f = max(1, min(k, int(round(frac * k))))
+    return max(1, math.ceil((nU - f) / max(1, k - f)))
+
+
 def window_steps(nU: int, cfg: dict):
-    """(steps, counted, n_fixed, final) for a window over nU remaining gates."""
-    k, frac, m = int(cfg["k"]), float(cfg["frac"]), int(cfg["m"])
+    """(steps, counted, n_fixed, final) for a window over nU remaining gates.
+    cfg["k"] must be an int here (run() resolves "adaptive"); cfg["m"] may be "reach"."""
+    k, frac = int(cfg["k"]), float(cfg["frac"])
     if nU <= k:
         return [1] * nU, [True] * nU, nU, True
+    m = reach_m(nU, k, frac) if cfg["m"] == "reach" else int(cfg["m"])
     f = max(1, min(k, int(round(frac * k))))
     steps = [1] * f
     left = nU - f
@@ -124,14 +137,14 @@ def _fingerprint(net: Netlist, cfg: dict) -> str:
 
 
 # keys that change the result; threads / time limits / chunk may differ on resume
-METHOD_KEYS = ("k", "frac", "m", "coarse_memory", "solver", "asap_alap", "warm", "z_binary",
+METHOD_KEYS = ("k", "frac", "m", "k0", "k_min", "k_max", "coarse_memory", "solver", "asap_alap", "warm", "z_binary",
                "cplex_settings", "seed")
 
 
 def _same_method(state, net, cfg) -> bool:
     old = state.get("config", {})
     return (state.get("netlist", {}).get("sha1") == net.sha1 and
-            all(old.get(k) == cfg.get(k) for k in METHOD_KEYS))
+            all(old.get(k, default_config().get(k)) == cfg.get(k) for k in METHOD_KEYS))
 
 
 def _save(path, state):
@@ -165,7 +178,11 @@ def run(net: Netlist, cfg: dict, ckpt: str, workdir: str, log=solvers.default_lo
         fixed = state["fixed"]
         fs = set(fixed)
         U = [g for g in topo if g not in fs]
-        steps, counted, nfix, final = window_steps(len(U), cfg)
+        adaptive = cfg["k"] == "adaptive"
+        k_now = int(state.get("k_cur") or cfg["k0"]) if adaptive else int(cfg["k"])
+        wcfg = dict(cfg, k=k_now)
+        steps, counted, nfix, final = window_steps(len(U), wcfg)
+        m_now = steps[nfix] if len(steps) > nfix else 1
         widx = len(state["windows"])
         w = mipmodel.build_window(net, fixed, U, steps, counted, asap_alap=cfg["asap_alap"],
                                   z_binary=cfg["z_binary"])
@@ -176,7 +193,7 @@ def run(net: Netlist, cfg: dict, ckpt: str, workdir: str, log=solvers.default_lo
         else:
             cur["restarts"] += 1
         state["current"] = cur
-        log(f"window {widx}: {len(fixed)} fixed, {len(U)} left, {len(steps)} steps "
+        log(f"window {widx}: k={k_now} m={m_now}; {len(fixed)} fixed, {len(U)} left, {len(steps)} steps "
             f"({steps.count(1)} fine, look-ahead {sum(steps)} gates), fixes {nfix}; "
             f"model {w.model.stats()}")
         # MIP start: the window's saved incumbent (resume) > carried order > greedy
@@ -245,7 +262,16 @@ def run(net: Netlist, cfg: dict, ckpt: str, workdir: str, log=solvers.default_lo
             "lookahead_gates": sum(steps), "fixed": nfix, "status": res["status"],
             "obj": res["obj"], "bound": res["bound"],
             "M": (res["values"] or {}).get("M", start["M"] if start else None), "seconds": round(window_secs, 2),
-            "restarts": cur["restarts"], "model": w.model.stats(), "prefix_peak": prefix_peak})
+            "restarts": cur["restarts"], "model": w.model.stats(), "prefix_peak": prefix_peak,
+            "k": k_now, "m": m_now})
+        if adaptive:
+            if res["status"] == "optimal" and window_secs < 0.5 * float(cfg["window_time"]):
+                state["k_cur"] = min(int(cfg["k_max"]), int(round(k_now * 1.25)))
+            elif res["status"] != "optimal":
+                state["k_cur"] = max(int(cfg["k_min"]), int(round(k_now * 0.8)))
+            else:
+                state["k_cur"] = k_now
+            log(f"window {widx}: adaptive k {k_now} -> {state['k_cur']}")
         state["fixed"] = fixed + fixed_now
         carry = order[nfix:]
         state["current"] = None

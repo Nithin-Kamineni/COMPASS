@@ -314,3 +314,36 @@ def test_resume_accepts_more_threads_and_time(tmp_path):
     st = scheduler.run(net, dict(cfg, threads=2, window_time=60), str(tmp_path / "a.json"),
                        str(tmp_path / "w"), log=quiet)
     assert st["done"]
+
+
+# ---------------------------------------------------------------- R2.5: adaptive k, m = "reach"
+def test_reach_m_covers_the_rest():
+    for nU in (30, 101, 168, 344, 711, 3187):
+        for k in (50, 100, 200):
+            cfg = scheduler.default_config(k=k, frac=0.5, m="reach")
+            steps, counted, nfix, final = scheduler.window_steps(nU, cfg)
+            if nU <= k:
+                assert final and sum(steps) == nU
+                continue
+            assert sum(steps) == nU, (nU, k, steps)            # look-ahead reaches the end
+            m = scheduler.reach_m(nU, k, 0.5)
+            assert len(steps) <= k
+            if m > 1:                                           # one less would not reach
+                f = nfix
+                assert (m - 1) * (k - f) < nU - f
+
+
+def test_adaptive_k_runs_and_records_trajectory(tmp_path):
+    net = nl.load("add8_MAJ-NOT")
+    cfg = scheduler.default_config(k="adaptive", k0=20, k_min=10, k_max=40, frac=0.5, m="reach",
+                                   coarse_memory="secondary", solver="cpsat", window_time=20,
+                                   threads=1, warm="greedy")
+    st = scheduler.run(net, cfg, str(tmp_path / "r.json"), str(tmp_path / "w"), log=lambda s: None)
+    assert st["verified"] and st["done"]
+    ks = [w["k"] for w in st["windows"]]
+    assert ks[0] == 20 and all(10 <= k <= 40 for k in ks)
+    for a, b, w in zip(ks, ks[1:], st["windows"]):
+        if w["status"] == "optimal" and w["seconds"] < 10:
+            assert b == min(40, round(a * 1.25))
+        elif w["status"] != "optimal":
+            assert b == max(10, round(a * 0.8))
