@@ -343,7 +343,6 @@ def test_adaptive_k_runs_and_records_trajectory(tmp_path):
     ks = [w["k"] for w in st["windows"]]
     assert ks[0] == 20 and all(10 <= k <= 40 for k in ks)
     for a, b, w in zip(ks, ks[1:], st["windows"]):
-        if w["status"] == "optimal" and w["seconds"] < 10:
-            assert b == min(40, round(a * 1.25))
-        elif w["status"] != "optimal":
-            assert b == max(10, round(a * 0.8))
+        assert b == (min(40, round(a * 1.25)) if w["M_proven"] else max(10, round(a * 0.8)))
+        if w["status"] == "optimal":
+            assert w["M_proven"]

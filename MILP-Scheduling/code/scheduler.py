@@ -45,8 +45,8 @@ def default_config(**kw) -> dict:
     cfg = {"k": 100, "frac": 0.5, "m": 5, "coarse_memory": "counted", "solver": "cplex",
            "window_time": 4 * 3600.0, "threads": 4, "asap_alap": True, "warm": "greedy",
            "z_binary": True, "cplex_settings": [], "seed": 0, "chunk": 900.0,
-           # k = "adaptive": start at k0, grow x1.25 after a window proven optimal in under
-           # half its time limit, shrink x0.8 after a window not proven optimal (R2.5)
+           # k = "adaptive": start at k0; grow x1.25 after a window whose peak M the solver
+           # proved minimal (lower bound = M), shrink x0.8 after a window where it did not (R2.5)
            "k0": 100, "k_min": 50, "k_max": 400}
     cfg.update({k: v for k, v in kw.items() if v is not None})
     return cfg
@@ -264,14 +264,15 @@ def run(net: Netlist, cfg: dict, ckpt: str, workdir: str, log=solvers.default_lo
             "M": (res["values"] or {}).get("M", start["M"] if start else None), "seconds": round(window_secs, 2),
             "restarts": cur["restarts"], "model": w.model.stats(), "prefix_peak": prefix_peak,
             "k": k_now, "m": m_now})
+        rec = state["windows"][-1]
+        rec["M_lb"] = primary_lower_bound(w, res["bound"])
+        rec["M_proven"] = rec["M"] is not None and rec["M_lb"] is not None and rec["M_lb"] >= rec["M"]
         if adaptive:
-            if res["status"] == "optimal" and window_secs < 0.5 * float(cfg["window_time"]):
+            if rec["M_proven"]:
                 state["k_cur"] = min(int(cfg["k_max"]), int(round(k_now * 1.25)))
-            elif res["status"] != "optimal":
-                state["k_cur"] = max(int(cfg["k_min"]), int(round(k_now * 0.8)))
             else:
-                state["k_cur"] = k_now
-            log(f"window {widx}: adaptive k {k_now} -> {state['k_cur']}")
+                state["k_cur"] = max(int(cfg["k_min"]), int(round(k_now * 0.8)))
+            log(f"window {widx}: M={rec['M']} lower bound {rec['M_lb']}; adaptive k {k_now} -> {state['k_cur']}")
         state["fixed"] = fixed + fixed_now
         carry = order[nfix:]
         state["current"] = None
@@ -289,6 +290,17 @@ def run(net: Netlist, cfg: dict, ckpt: str, workdir: str, log=solvers.default_lo
     log(f"done: peak = {v['peak']} (checker ok={v['ok']}), {state['seconds']:.0f}s in "
         f"{len(state['windows'])} windows")
     return state
+
+
+def primary_lower_bound(w, bound):
+    """Lower bound on the window's peak M from the solver bound. With the tie-break
+    objective W*M + Mc (0 <= Mc <= W - 1): M >= ceil((bound - (W - 1)) / W)."""
+    if bound is None:
+        return None
+    W = w.model.obj.get("M", 1)
+    if "Mc" in w.model.obj:
+        return int(math.ceil((bound - (W - 1)) / W - 1e-9))
+    return int(math.ceil(bound - 1e-6))
 
 
 def _topo_complete(net, fixed, order, U) -> list:
