@@ -39,7 +39,7 @@ def main(argv=None) -> int:
         except json.JSONDecodeError:
             pass
     certs = {}
-    for f in sorted(glob.glob(os.path.join(d, "certificates_*.json"))):
+    for f in sorted(glob.glob(os.path.join(d, "certificates_*.json")) + glob.glob(os.path.join(d, "certificates", "*.json"))):
         for k, v in json.load(open(f)).items():
             v["_file"] = os.path.basename(f)
             certs[k] = v
