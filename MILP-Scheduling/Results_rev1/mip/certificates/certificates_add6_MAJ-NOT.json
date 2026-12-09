@@ -1,0 +1,121 @@
+{
+ "add6_MAJ-NOT": {
+  "netlist": {
+   "netlist": "add6_MAJ-NOT",
+   "logic": "MAJ",
+   "inputs": 12,
+   "outputs": 7,
+   "gates": 60,
+   "nodes": 72,
+   "edges": 109,
+   "operand_refs": 109,
+   "sha1": "8369d03d066290250531cdf7ce6fd1fca1e7322a"
+  },
+  "trivial_lb": 3,
+  "exact": {
+   "optimum": 5,
+   "lower_bound": 5,
+   "steps": [
+    {
+     "B": 3,
+     "feasible": false,
+     "states": 38,
+     "seconds": 0.0
+    },
+    {
+     "B": 4,
+     "feasible": false,
+     "states": 174,
+     "seconds": 0.001
+    },
+    {
+     "B": 5,
+     "feasible": true,
+     "states": 410,
+     "seconds": 0.002
+    }
+   ],
+   "seconds": 0.004339933395385742,
+   "witness_checker_peak": 5,
+   "witness": [
+    21,
+    22,
+    42,
+    73,
+    14,
+    39,
+    40,
+    43,
+    45,
+    44,
+    46,
+    47,
+    41,
+    68,
+    48,
+    15,
+    33,
+    34,
+    35,
+    37,
+    36,
+    38,
+    69,
+    49,
+    50,
+    51,
+    16,
+    31,
+    32,
+    53,
+    55,
+    54,
+    56,
+    70,
+    52,
+    57,
+    58,
+    17,
+    23,
+    24,
+    63,
+    65,
+    64,
+    66,
+    61,
+    20,
+    72,
+    62,
+    67,
+    19,
+    25,
+    26,
+    27,
+    29,
+    28,
+    30,
+    71,
+    59,
+    60,
+    18
+   ]
+  },
+  "best_lower_bound": 5,
+  "replay": [
+   {
+    "schedule": "exact witness",
+    "peak": 5,
+    "replay_ok": true,
+    "wrong_lanes": 0,
+    "commands": 259,
+    "command_counts": {
+     "AAP": 208,
+     "AP": 44,
+     "COPY": 7
+    },
+    "fails_with_one_row_fewer": true,
+    "lanes": 4096
+   }
+  ]
+ }
+}

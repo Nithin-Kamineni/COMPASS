@@ -1,0 +1,53 @@
+{
+ "add1_MAJ-NOT": {
+  "netlist": {
+   "netlist": "add1_MAJ-NOT",
+   "logic": "MAJ",
+   "inputs": 2,
+   "outputs": 2,
+   "gates": 4,
+   "nodes": 6,
+   "edges": 7,
+   "operand_refs": 7,
+   "sha1": "4eaab037104a009330be28dba5dc20201751386c"
+  },
+  "trivial_lb": 3,
+  "exact": {
+   "optimum": 3,
+   "lower_bound": 3,
+   "steps": [
+    {
+     "B": 3,
+     "feasible": true,
+     "states": 2,
+     "seconds": 0.0
+    }
+   ],
+   "seconds": 7.557868957519531e-05,
+   "witness_checker_peak": 3,
+   "witness": [
+    5,
+    6,
+    7,
+    4
+   ]
+  },
+  "best_lower_bound": 3,
+  "replay": [
+   {
+    "schedule": "exact witness",
+    "peak": 3,
+    "replay_ok": true,
+    "wrong_lanes": 0,
+    "commands": 19,
+    "command_counts": {
+     "AAP": 14,
+     "AP": 3,
+     "COPY": 2
+    },
+    "fails_with_one_row_fewer": true,
+    "lanes": 4096
+   }
+  ]
+ }
+}
