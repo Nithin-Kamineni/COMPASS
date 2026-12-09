@@ -689,7 +689,7 @@ Choices made in code (rule 6):
 - C5-0/C5-3: OptiPIM's own configs on the overlay build reproduce the pristine numbers exactly (HBM-PIM 7,225,359 cycles; SIMDRAM 97,147,247 at 1,898 of 32,256 steps). Their Fig. 9 traces are not in the repo (CSVs only), so this replaces the Fig. 9 re-run.
 - C5-2: round trip over OptiPIM's shipped traces; per-column counts of OptiPIM's layout code = the cost model's on all 160 pool points and the 5 hand-checked layers (every command total exact).
 - C5-4b: queue back-pressure, bus turnaround, activation limits, address mapping each < 1 % latency; per-bank AAP commands instead of HBM-PIM all-bank mode: +33 % latency (design alternative); refresh off (knob; tRFC not citable).
-- C5-7: pool only (160 of 969 unique mappings); the model-level check moved to Phase Y on the final mappings (Y-RAM).
+- C5-7: pool only (160 of 969 unique mappings); the model-level check moved to Phase Y on the final mappings (Y-M10).
 - Simulator choices (all off by default for upstream configs, `dram.sources.md` section 12): PimWeave code generator (PEs fill 1 KB rows, rows over channels and banks, waves sequential, A-3), HBM-PIM all-bank compute, per-bank in-order issue, tCCD_S = 2 tCK.
 - **Hand-off.** Phase Y: re-score every result with the two DC5-7 knobs (ours: fit report from the archives; baselines: `published` re-runs by fingerprint, CIMWise / PIM-DL / OptiPIM / HEUR files predate the knobs and must be re-scored; `compare_baselines.py` now re-scores latency itself) and **re-search ARES** (it optimizes our latency). Session Z: the three figures `GA-Mapping/results_rev1/ramulator/fig_{energy,latency,edp}_correlation.pdf` and the DC5-1 scoping sentence (replaces D18's).
 
@@ -811,7 +811,6 @@ Not run (decided or not needed): the full hardware factorial (one factor at a ti
 - [ ] **Y-2** `figures_rev1/style.py` + one script per figure and table (Figs. 9–16, Tables 4–8, appendix), `PROVENANCE.md` row each (script, inputs, git hash, command).
 - [ ] **Y-3** Insight check: each Y-0 hypothesis confirmed or rewritten from the final numbers, written as one sentence per figure for session Z, with the numbers.
 - [ ] **Y-4** Review (rule 5): an independent subagent reads the figures (PDF) and scripts, not our conclusions. Merge, tick, update the coverage table (R2.1, R2.5, R2.6, R3.4, R3.6, R3.7, R3.8).
-- [ ] **Y-RAM** Once the final mappings exist (re-scored with the DC5-7 knobs, ARES re-searched), run the session-C5 Ramulator 2 check (`GA-Mapping/tools/ramulator_*`) on them for SIM-DRAM only: analytical vs simulated latency, energy and EDP per layer and per model, the Fig. 12-style figures, and whether any verdict changes. MAGIC stays analytical (DC5-1). One small array over the unique mappings.
 
 **Questions for you before Y runs (suggested answer first):**
 | # | Question | Options |
