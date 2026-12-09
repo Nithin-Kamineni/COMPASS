@@ -25,7 +25,8 @@ ARCH = os.environ.get("ESO_ARCH") or os.path.join(ROOT, "data_config", "dram.jso
 
 KNOBS = ("capacity_GiB", "passes", "max_T", "t_mode", "allocator_objective", "energy_tolerance",
          "latency_limit_ns",
-         "scheduler", "reserved_rows", "budget_steps", "reload_mode")
+         "scheduler", "reserved_rows", "budget_steps", "reload_mode",
+         "weight_load_banks", "input_copy_time")   # C5 knobs: read by cost_model.load_hardware; listed so provenance records them
 OBJECTIVES = ("energy_then_latency", "latency_then_energy", "edp", "energy_under_latency")
 
 

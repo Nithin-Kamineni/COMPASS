@@ -256,3 +256,23 @@ axis changes and where it is published:
 | H5 | MAGIC values at 512 rows | unchanged | per-cell SET/NOR energies and gate delays (section 9, M-rows) do not depend on the array height | Derived | — |
 | H6 | MAGIC concurrency | every crossbar of a bank (= pesPerBank of the configuration) | as at the default (4096 = 4096) | Same rule | `magic.concurrentPEsPerBank` |
 | H7 | Input buffer | on (D6) / off | D6 | — | `inputBuffer` |
+
+## 12. Ramulator check timings (session C5, P7b, 2026-12-08)
+
+Used only by the cycle-level check (`tools/ramulator/make_config.py`), not by the cost model. The
+simulator gets every timing in ns (converted to cycles of tCK = 0.625 ns, 3.2 Gb/s per pin, S16);
+OptiPIM's `HBM3_2Gbps` preset (S14) is not used. Values already cited above: tCL, tRCD, tRP, tRAS,
+tRC (S12), tWR, tWL, tBURST (W3), tCCD_L (W2), tRRD and tFAW with 8 activates (W6), 256-bit bursts
+and 32 columns per 1 KB row (W1, G4), 32 banks per channel (G3), 512-row subarrays (G6).
+
+| # | Parameter | Value | Unit | Source (exact location) | Pub./derived | Use |
+|---|---|---|---|---|---|---|
+| C5-T1 | tCCD_S | 2 | tCK (1.25 ns at 3.2 Gb/s) | [HBM-PIM] Sec. III-B ("tCCD S (2 tCK) is typically a half of tCCD L (4 tCK)"); [OCONNOR17] Table 2 prints 2 ns for its 1 GHz HBM2 clock, i.e. also 2 tCK | Published | column commands to different bank groups; = one BL4 burst (W1), so a pseudo-channel streams at its full 204.8 bit/ns. Taking O'Connor's 2 ns at our 0.625 ns clock instead would cap a channel at about 205 bit/ns, half of S16 |
+| C5-T2 | tWTR_S / tWTR_L | 3 / 8 | ns | [OCONNOR17] Table 2 ("tWTRl=8, tWTRs=3"); same in [CHATTERJEE17] Table II | Published | write-to-read turnaround |
+| C5-T3 | tRTP_S / tRTP_L | 3 / 4 | ns | [CHATTERJEE17] Table II ("tRTPl=4, tRTPs=3") | Published | read to precharge |
+| C5-T4 | tREFI | 3.9 | µs | [OLGUN24] H. Olgun et al., "Read Disturbance in High Bandwidth Memory: A Detailed Experimental Study on HBM2 DRAM Chips", DSN 2024, Sec. II p.3 ("issue a REF command on average every 3.9μs"), citing JESD235D | Published | refresh interval (only if refresh is on) |
+| C5-T5 | tRFC (all-bank refresh) | **NOT FOUND** | — | JESD235C/D Table 68 is not openly readable; secondary sources (DRAMsim3 issue #66: 350 ns for 8 Gb) are not citable | — | **refresh off** in the check (`experiment.json` `ramulator.refresh`) |
+| C5-T6 | tFAW window size | 8 activates | — | [OCONNOR17] Table 2 ("activates in tFAW 8"); [CHATTERJEE17] Table II and Sec. V and Asifuzzaman et al. ICCAD'21 Table I use a 4-activate window (tFAW 16 ns) | Published (sources differ) | we keep W6 (8 in 12 ns), as the cost model's source |
+| C5-T7 | Row-wide AAP in the simulator | BKRD with a row switch: PRE + ACT + SASEL + BKRD | — | OptiPIM simulator `simdram.cpp` (its SIMDRAM emulation of one MAJ/AAP command) | Code | latency from the timings above, instead of the cost model's 49 ns per AAP (D4) |
+| C5-T8 | Energy of one row-wide AAP | 200.0 (= 3.1494 / 129 × 8192) | pJ | section 9: E_add per lane / (8n+1) commands, × 8192 lanes of a 1 KB row (an activate drives the whole row, G7) | Derived | simulated energy = AAP commands × 200 pJ |
+| — | Not used by any issued command | nRTW, nRFCSB, nRREFD, nREFISB | — | — | — | set to 0 in the config (the spec requires a value) |

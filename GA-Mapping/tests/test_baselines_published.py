@@ -57,7 +57,10 @@ def test_cost_by_hand(sub):
     c, ev = pb.published_cost(s, g)
     b, n, hw = ev.breakdown, spec_counts(s, g), s.hw
     host = n.unique_filt_bits if hw.input_buffer else n.bits_filt
-    banks = max(1, math.ceil(n.n_pe / hw.pes_per_bank))
+    if hw.weight_load_banks == "spread":   # C5 knob: the banks the PEs occupy, 32 per bank (SIM-DRAM)
+        banks = max(1, min(hw.num_channels * hw.banks_per_channel, math.ceil(n.n_pe / hw.concurrent_pes_per_bank)))
+    else:
+        banks = max(1, math.ceil(n.n_pe / hw.pes_per_bank))
     t_load = host / (hw.num_channels * hw.ch_bw) + n.bits_filt / (banks * hw.array_write_bw_per_bank)
     assert c.energy == pytest.approx(b.total + b.e_filt_once, rel=1e-12)
     assert c.latency == pytest.approx(b.latency + t_load, rel=1e-12)

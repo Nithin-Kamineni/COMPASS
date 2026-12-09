@@ -192,7 +192,8 @@ def test_pimdl_mckp_is_exact():
 
 
 def test_pimdl_plan_static_and_hybrid():
-    hw = SimpleNamespace(max_pe=10, pes_per_bank=4, num_channels=2, ch_bw=1.0, array_write_bw_per_bank=1.0)
+    hw = SimpleNamespace(max_pe=10, pes_per_bank=4, num_channels=2, ch_bw=1.0, array_write_bw_per_bank=1.0,
+                         weight_load_banks="packed")  # plan logic under the pre-C5 bank rule
     p = lambda pe, e, lab: dict(pe=pe, energy=e, latency=1.0, e_filt_once=100.0, host_bits=2.0, array_bits=4.0, label=lab)
     st = pimdl.plan([[p(4, 5.0, "a"), p(8, 3.0, "b")], [p(5, 5.0, "c")]], hw)
     assert st["mode"] == "static" and st["choice"] == ["a", "c"] and st["energy"] == 10.0
@@ -213,7 +214,8 @@ def _pt(pe, e, lat=1.0, ef=10.0, passes=1):
 def test_pimdl_hybrid_chooses_layouts_on_energy_plus_load():
     """Review finding: in a hybrid plan every group reloads, so a layout with less replication
     (smaller weight load) wins even at a slightly higher energy per inference."""
-    hw = SimpleNamespace(max_pe=10, pes_per_bank=4, num_channels=2, ch_bw=1.0, array_write_bw_per_bank=1.0)
+    hw = SimpleNamespace(max_pe=10, pes_per_bank=4, num_channels=2, ch_bw=1.0, array_write_bw_per_bank=1.0,
+                         weight_load_banks="packed")  # plan logic under the pre-C5 bank rule
     p = lambda pe, e, ef, lab: dict(pe=pe, energy=e, latency=1.0, e_filt_once=ef, host_bits=2.0, array_bits=4.0, label=lab)
     r = pimdl.plan([[p(6, 10.0, 100.0, "copy"), p(6, 11.0, 1.0, "lean")], [p(6, 5.0, 1.0, "c")]], hw)
     assert r["mode"] == "hybrid" and r["choice"] == ["lean", "c"] and r["energy"] == 11.0 + 1.0 + 5.0 + 1.0
@@ -255,7 +257,7 @@ def test_tricim_timeline_hand_example():
     (1 ch x 1) = 2 + 4 array bits / (banks x 1). Layer 0: banks ceil(6/4) = 2 -> load 2 + 2 = 4,
     compute 4..5. Layer 1 needs 8 PEs, 4 idle: waits for layer 0 to end (5), banks 2 -> load
     5..9, compute 9..12."""
-    hw = SimpleNamespace(pes_per_bank=4, num_channels=1, ch_bw=1.0, array_write_bw_per_bank=1.0)
+    hw = SimpleNamespace(pes_per_bank=4, num_channels=1, ch_bw=1.0, array_write_bw_per_bank=1.0, weight_load_banks="packed")
     pts = [_pt(6, 1.0, lat=1.0), _pt(8, 1.0, lat=3.0)]
     assert tricim_alloc.timeline([[0, 1], [1, 2]], [6, 8], pts, hw, 10) == pytest.approx(12.0)
     # 4 PEs fit the 4 idle ones: no wait, the load starts when the link is free (4), 1 bank ->
@@ -265,12 +267,12 @@ def test_tricim_timeline_hand_example():
 
 def test_tricim_plan_uses_only_T1_points_and_is_seeded():
     pytest.importorskip("sklearn")
-    hw = SimpleNamespace(max_pe=64, pes_per_bank=8, num_channels=1, ch_bw=1.0, array_write_bw_per_bank=1.0)
+    hw = SimpleNamespace(max_pe=64, pes_per_bank=8, num_channels=1, ch_bw=1.0, array_write_bw_per_bank=1.0, weight_load_banks="packed")
     layers = [[_pt(4, 10.0), _pt(16, 8.0), _pt(2, 1.0, passes=4)], [_pt(8, 5.0), _pt(32, 4.0)]]
     r = tricim_alloc.plan(layers, [1.0, 1.0], hw, seed=0)
     assert r["mode"] == "model-stationary" and r["energy"] == 12.0      # the T = 4 point is never used
     assert tricim_alloc.plan(layers, [1.0, 1.0], hw, seed=0) == r
-    small = SimpleNamespace(max_pe=20, pes_per_bank=8, num_channels=1, ch_bw=1.0, array_write_bw_per_bank=1.0)
+    small = SimpleNamespace(max_pe=20, pes_per_bank=8, num_channels=1, ch_bw=1.0, array_write_bw_per_bank=1.0, weight_load_banks="packed")
     r2 = tricim_alloc.plan([[_pt(12, 1.0)], [_pt(12, 1.0)]], [1.0, 1.0], small, seed=0)
     assert r2["mode"] == "layer-stationary" and r2["energy"] == 2 * (1.0 + 10.0)
 

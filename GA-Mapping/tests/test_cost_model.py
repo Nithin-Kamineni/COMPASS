@@ -237,3 +237,37 @@ def test_attention_operand_charged_per_inference():
     b = cm.evaluate(c, hw())
     assert b.e_filt_once == 0.0 and b.e_act_operand > 0
     assert b.total == pytest.approx(b.e_in + b.e_out + b.e_mul + b.e_red + b.e_act_operand)
+
+
+def test_weight_load_banks_knob():
+    """C5: a baseline's weight copies are written by the banks its PEs occupy (spread, default) or by
+    ceil(PEs / pes_per_bank) banks (packed, pre-C5)."""
+    from dataclasses import replace
+    from Genetic_Algorithm import cost_model as cm
+    import os
+    arch = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data_config", "dram.json")
+    hw = cm.load_hardware(arch, "majority")
+    assert hw.weight_load_banks in ("spread", "packed")
+    sp, pk = replace(hw, weight_load_banks="spread"), replace(hw, weight_load_banks="packed")
+    assert cm.weight_load_banks(6272, pk) == 2 and cm.weight_load_banks(6272, sp) == 196   # 32 PEs per bank
+    assert cm.weight_load_banks(10 ** 6, sp) == 256 and cm.weight_load_banks(1, sp) == 1
+    mg = replace(cm.load_hardware(arch, "magic"), weight_load_banks="spread")
+    assert cm.weight_load_banks(6272, mg) == cm.weight_load_banks(6272, replace(mg, weight_load_banks="packed"))
+
+
+def test_input_copy_time_knob():
+    """C5: with input_copy_time the replicated input copies take bits_in / (banks x arrayWrite rate)
+    of latency (banks the PEs occupy); energy is unchanged; off = pre-C5 latency."""
+    import os
+    from dataclasses import replace
+    from Genetic_Algorithm import cost_model as cm
+    arch = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data_config", "dram.json")
+    hw = cm.load_hardware(arch, "majority")
+    c = cm.layer_counts("conv2d", [1, 64, 56, 56, 64, 3, 3], [(1, 1, 1), (16, 1, 4), (1, 4, 14), (14, 4, 1),
+                        (1, 4, 16), (1, 1, 3), (1, 1, 3)], (3, 3, 3, 3), stride=(1, 1), dilation=(1, 1), data_width=16)
+    on = cm.evaluate(c, replace(hw, input_copy_time=True))
+    off = cm.evaluate(c, replace(hw, input_copy_time=False))
+    banks = min(256, -(-c.n_pe // 32))
+    assert off.t_copy == 0.0 and off.latency == off.t_io + off.t_compute
+    assert on.t_copy == c.bits_in / (banks * hw.array_write_bw_per_bank)
+    assert on.latency == on.t_io + on.t_compute + on.t_copy and on.total == off.total

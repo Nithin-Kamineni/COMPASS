@@ -47,6 +47,7 @@ Reported separately (D5):
 from __future__ import annotations
 
 import json
+import os
 import math
 from dataclasses import dataclass, asdict, field
 from typing import Dict, Optional, Sequence, Tuple
@@ -83,6 +84,18 @@ class Hardware:
     # its arrays (layer-group reload, P3b A2-6; dram.json substrates.*.arrayWrite). None = not
     # modelled (only hand-built test hardware).
     array_write_bw_per_bank: Optional[float] = None
+    # Banks that write a baseline layer's weight copies before it runs (D27 load time; knob
+    # experiment.json "weight_load_banks", session C5): "spread" = the banks its PEs occupy when
+    # placed as the compute assumes (concurrent_pes_per_bank PEs per bank, every bank first);
+    # "packed" = ceil(PEs / pes_per_bank), the pre-C5 rule (a layer of <= pes_per_bank PEs writes
+    # through one bank, although its compute runs on many).
+    weight_load_banks: str = "spread"
+    # Time to write the replicated input copies from the bank (tile) buffer into the PE rows
+    # (knob experiment.json "input_copy_time", session C5): the same array-write rate as weight
+    # copies (arrayWrite, dram.sources.md W4 / W7) in every bank the layer's PEs occupy. False =
+    # copies cost energy only (pre-C5 A-2). Only with the input buffer (without it every copy
+    # already crosses the host link).
+    input_copy_time: bool = True
 
     @property
     def max_pe(self) -> int:
@@ -96,6 +109,21 @@ class Hardware:
         d = asdict(self)
         d["num_row"] = int(num_row)
         return Hardware(**d)
+
+
+def weight_load_banks(pes: int, hw: "Hardware") -> int:
+    """Banks writing the weight copies of a layer of ``pes`` PEs (see ``Hardware.weight_load_banks``)."""
+    if hw.weight_load_banks == "packed":
+        return max(1, math.ceil(pes / hw.pes_per_bank))
+    if hw.weight_load_banks == "spread":
+        return max(1, min(hw.num_channels * hw.banks_per_channel, math.ceil(pes / hw.concurrent_pes_per_bank)))
+    raise ValueError(f"weight_load_banks = {hw.weight_load_banks!r} (spread | packed)")
+
+
+def _experiment_knob(name: str):
+    p = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data_config", "experiment.json")
+    with open(p, "r", encoding="utf-8") as f:
+        return json.load(f)[name]
 
 
 def load_hardware(path: str, substrate: str, num_row: Optional[int] = None,
@@ -130,6 +158,8 @@ def load_hardware(path: str, substrate: str, num_row: Optional[int] = None,
         input_buffer=bool(d.get("inputBuffer", False)),
         array_write_bw_per_bank=(float(s["arrayWrite"]["row_bits"]) / float(s["arrayWrite"]["ns_per_row"])
                                  if "arrayWrite" in s else None),
+        weight_load_banks=str(_experiment_knob("weight_load_banks")),
+        input_copy_time=bool(_experiment_knob("input_copy_time")),
     )
     if overrides:
         for k, v in overrides.items():
@@ -344,6 +374,7 @@ class Breakdown:
     t_compute: float            # ns
     latency: float              # ns
     passes: int = 1             # T (weight-stationary passes, P3b)
+    t_copy: float = 0.0         # ns, input copies buffer -> PE rows (knob input_copy_time), in latency
 
     def as_dict(self) -> Dict[str, float]:
         return asdict(self)
@@ -397,8 +428,13 @@ def evaluate(c: LayerCounts, hw: Hardware, *, intra_bits: int = 0, e_intra_bit: 
     # pass runs its N_PE PEs in waves of the chip's concurrency.
     waves = math.ceil(c.n_pe / hw.concurrent_pes) * c.passes
     t_compute = (c.n_mult * hw.l_mul + c.n_red * hw.l_add) * waves
+    t_copy = 0.0
+    if hw.input_copy_time and hw.input_buffer and hw.array_write_bw_per_bank:
+        copy_bits = c.bits_in + (c.bits_filt if c.operands_are_activations else 0)
+        banks = max(1, min(hw.num_channels * hw.banks_per_channel, math.ceil(c.n_pe / hw.concurrent_pes_per_bank)))
+        t_copy = copy_bits / (banks * hw.array_write_bw_per_bank)
     return Breakdown(
         e_in=e_in, e_out=e_out, e_mul=e_mul, e_red=e_red, e_intra=e_intra,
         e_act_operand=e_act_operand, e_filt_once=e_filt_once, total=total,
-        t_io=t_io, t_compute=t_compute, latency=t_io + t_compute, passes=c.passes,
+        t_io=t_io, t_compute=t_compute, latency=t_io + t_compute + t_copy, passes=c.passes, t_copy=t_copy,
     )
