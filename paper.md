@@ -240,3 +240,58 @@ search choose the number of passes per layer jointly with the spatial factors. A
 over the per-layer mappings then fits the whole model into the chip [cf. OptiPIM, PIM-DL, NicePIM];
 Neural Cache uses a fixed number of such passes." This is a modest extension, not a new concept;
 the main contribution stays the coupling of logic-level scheduling and mapping through the row budget.
+
+## 11. Scheduler (MIP): what we can show reviewers R3.1, R2.5, R3.7 (session D, 2026-12-08)
+
+Status: 16-bit adders only (MAJ = SIM-DRAM, NOR = MAGIC). Other netlists wait for the author's go-ahead (P8b D-7).
+Evidence files are in `MILP-Scheduling/Results_rev1/mip/` (branch `rev1-D`; merged into `main` at the end of session D).
+
+**R3.1, MIP formulation incorrect.**
+- Corrected equations, all implemented in `MILP-Scheduling/code/mipmodel.py`, one code line per equation (listed in the file header):
+  - Eq. 5 with the right sign: Σ_i x_{i,t} − Σ_i x_{i,t−1} = 1.
+  - x and z declared binary.
+  - T = {0..|V|}, with x_{i,0} = z_{i,0} = 0 and inputs set to 1 at t = 0.
+  - z_{i,t} ≤ x_{i,t}: a node cannot be released before it is processed.
+  - Inputs excluded from the memory sum.
+  - Output policy stated: an output is copied out when computed, so it holds an intermediate row only while later gates still read it.
+- Independent checker (`code/checker.py`, plain Python, no solver): replays any sequence and recomputes the peak memory.
+  - It re-checked every stored pre-rev1 schedule: 35 of 36 give the reported peak. The 36th log contains an empty schedule.
+  - Mutation tests show it catches a swapped pair, a missing gate and a wrong peak.
+- Optimality proofs (`code/exact.py`, `Results_rev1/mip/certificates_4_8_16.json`). An exhaustive search over the sets of processed gates gives, for each adder, a sequence with peak B and a proof that no sequence has peak B − 1:
+
+  | Adder | 4-bit | 8-bit | 16-bit |
+  |---|---|---|---|
+  | MAJ | 5 | 5 | 5 |
+  | NOR | 6 | 6 | 7 |
+
+  The MIP solved to gap 0 gives the same numbers with CPLEX and with CP-SAT.
+- Functional replay (`code/replay.py`): each schedule is turned into row commands (SIMDRAM AAP/AP, MAGIC INIT/NOR) and executed bit by bit on 4,096 random operand pairs.
+  - With exactly B intermediate rows, all sums are correct.
+  - With B − 1 rows, the program cannot be allocated.
+  - This shows the schedule computes the adder correctly inside the stated memory.
+- Paper text: replace "optimal" with "optimal (gap 0)" or "best found in the time limit (gap g)" wherever a run did not prove optimality.
+
+**R2.5, k and m tuned on one problem; a cheap rule is needed, with its cost.**
+- Options `--k --frac --m --auto` exist in `code/schedule.py`.
+- The rule: k = clamp(4·W·⌈mean fan-in⌉, 50, 200), frac = 0.5, m = ⌈|V| / depth⌉. W and depth are computed from the netlist.
+- Grid: 48 configurations (k ∈ {50, 100, 150, 200} × frac ∈ {0.25, 0.5, 0.75} × m ∈ {1, 3, 5, 10}) per adder.
+  - It costs 24.2 CPU-h (MAJ) and 23.9 CPU-h (NOR).
+  - The best grid value is reached by 42 of 48 (MAJ) and 37 of 48 (NOR) configurations.
+- The rule run costs about 0.25 CPU-h and reaches the best value on both adders: 5 for MAJ, 7 for NOR.
+  - Caveat to state: for the 16-bit adders the rule's k = 200 is larger than the netlist (168 / 162 gates), so the rule runs one window. The rule matters for the 32-bit adders and the multiplier (not run yet).
+
+**R3.7, Fig. 11 and runtimes inconsistent.**
+- Every runtime now comes from a time-stamped log (`MILP-Scheduling/logs_rev1/`).
+- Runs show progress and resume after a stop (author decision DD-4).
+- The text "16- and 32-bit are intractable" must change: the single-window MIP over all gates now solves the 16-bit adders to proven optimality (Table below).
+
+**Measured improvements (16-bit adders, peak intermediate rows / wall time):**
+
+| | Paper | Now | How |
+|---|---|---|---|
+| MAJ, full MIP | X (no solution in 12 h) | 5, proven optimal, 38 min | CP-SAT, MIP start from a depth-first order |
+| NOR, full MIP | X | 7, proven optimal, 5.6 min | same |
+| MAJ, hierarchical | 7, ~2 h | 5 (optimal), 92 s | overlapping windows, CP-SAT, depth-first start |
+| NOR, hierarchical | 7 | 7 (optimal), 3.4 min | same |
+
+Open decisions for the author (explained in the session D summary): Table 2 rows and the look-ahead, CP-SAT vs CPLEX as the reported solver, how to present the exact search.
