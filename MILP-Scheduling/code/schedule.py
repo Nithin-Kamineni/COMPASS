@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import signal
 import sys
@@ -79,7 +80,12 @@ def main(argv=None) -> int:
     for key in ("k", "frac", "m"):
         if getattr(a, key) is not None:
             v = getattr(a, key)
-            if key in ("k", "m") and v not in ("adaptive", "reach"):
+            if key in ("k", "m") and isinstance(v, str) and v.endswith("%"):
+                # relative setting: a share of the netlist's gate count (R2.5 ablation)
+                pct = float(v[:-1]) / 100.0
+                v = max(20, round(pct * len(net.gates))) if key == "k" else max(1, math.ceil(pct * len(net.gates)))
+                mode[key + "_spec"] = getattr(a, key)
+            elif key in ("k", "m") and v not in ("adaptive", "reach"):
                 v = int(v)
             if (key, v) in (("k", "reach"), ("m", "adaptive")):
                 raise SystemExit(f"--{key} {v} is not valid")
@@ -93,6 +99,9 @@ def main(argv=None) -> int:
     if a.warm == "none":
         cfg["warm"] = "none"
     cfg["mode"] = a.mode
+    for key in ("k_spec", "m_spec"):
+        if key in mode:
+            cfg[key] = mode[key]
     if rule:
         cfg["rule"] = rule
     out = os.path.abspath(a.out)
