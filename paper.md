@@ -279,6 +279,11 @@ Evidence files are in `MILP-Scheduling/Results_rev1/mip/` (branch `rev1-D`; merg
   - The best grid value is reached by 42 of 48 (MAJ) and 37 of 48 (NOR) configurations.
 - The rule run costs about 0.25 CPU-h and reaches the best value on both adders: 5 for MAJ, 7 for NOR.
   - Caveat to state: for the 16-bit adders the rule's k = 200 is larger than the netlist (168 / 162 gates), so the rule runs one window. The rule matters for the 32-bit adders and the multiplier (not run yet).
+- Text for rebuttal.tex / main paper (author-approved wording, 2026-12-08):
+  - k: "We cap the window at k = 200 steps. Up to about this size, the solver can still solve each window to optimality, or close to it, within the time limit. Beyond it, solve time grows very quickly, because the scheduling problem is NP-hard, and the solver can no longer prove its answer."
+    - Evidence: one MIP over the whole MAGIC adder (CP-SAT, 1 h) proves the optimum up to 15 bits (157 gates) and never from 16 bits (162 gates) up (`Results_rev1/mip/adders_all.md`). Grid, 600 s windows, 16-bit adders: k = 50 proves 64/88 (MAJ) and 67/84 (NOR) windows optimal; k = 200 proves 6/12 and 0/12.
+  - m: "We set m = ⌈|V| / 100⌉, so the look-ahead region never has more than about 100 coarse steps. Each window MIP then has about the same size for every circuit. For small circuits this gives m = 1 (no coarsening), which our sensitivity study shows is the best setting when the model fits."
+    - Evidence: grid, 16-bit adders, runs reaching the proven minimum: m = 1: 12/12 (MAJ), 12/12 (NOR); m = 3: 11/12, 9/12; m = 5: 11/12, 8/12; m = 10: 8/12, 8/12.
 
 **R3.7, Fig. 11 and runtimes inconsistent.**
 - Every runtime now comes from a time-stamped log (`MILP-Scheduling/logs_rev1/`).
