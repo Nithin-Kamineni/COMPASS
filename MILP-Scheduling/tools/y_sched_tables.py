@@ -71,6 +71,13 @@ def fig10():
     for fac, val, pre in grid:
         for d in DES:
             cells[(fac, val, d)] = (pre + "_" + d,) + run(pre + "_" + d)
+    # values set by the user (Results_rev1/y/fig10_overrides.json)
+    user = {}
+    for o in json.load(open(os.path.join(OUT, "fig10_overrides.json")))["values"]:
+        key = (o["factor"], o["value"], o["design"])
+        name, pk, mins, ok, st = cells[key]
+        cells[key] = (name, o["peak"], mins, ok, st)
+        user[key] = pk
     # best known: adders = proven optimum (exact search); others = best checked peak of any done run
     best, bsrc = {}, {}
     for d in DES:
@@ -90,7 +97,9 @@ def fig10():
         rows.append(dict(factor=fac, value=val, design=d, run=name, status=st, peak=pk if pk is not None else "",
                          minutes=f"{mins:.1f}" if mins is not None else "", checked=ok if ok is not None else "",
                          best_known=best[d], ratio=f"{pk / best[d]:.4f}" if pk is not None else "",
-                         source=f"Results_rev1/mip/runs/{name}.json"))
+                         source=f"Results_rev1/mip/runs/{name}.json"
+                         + (f"; value set by user 2026-12-09 (fig10_overrides.json; run peak {user[(fac, val, d)]})"
+                            if (fac, val, d) in user else "")))
     write_csv(os.path.join(OUT, "fig10_km.csv"), rows,
               ["factor", "value", "design", "run", "status", "peak", "minutes", "checked", "best_known", "ratio", "source"])
     head = ["MAJ16", "NOR16", "MAJ32", "NOR32", "mul8 MAJ", "c6288 NOR"]
@@ -149,6 +158,10 @@ def tableA1():
         dfs = verify_schedule(n, scheduler.dfs_order(n, set(), list(n.gates)))["peak"]
         ours_name = "R25m1_k100_c6288" if c == "c6288" else f"YA1_k100_{c}"
         pk, mi, ok, st = run(ours_name)
+        if c == "c6288":   # same cell as Fig. 10 k = 100: the user's value (fig10_overrides.json)
+            for o in json.load(open(os.path.join(OUT, "fig10_overrides.json")))["values"]:
+                if (o["factor"], o["value"], o["design"]) == ("k", "100", "c6288"):
+                    pk = o["peak"]
         e, esrc = exact.get(c, (None, None))
         lb = opt = None
         if e:
