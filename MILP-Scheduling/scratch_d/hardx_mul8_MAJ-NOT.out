@@ -1,0 +1,1 @@
+{"net": "mul8_MAJ-NOT", "gates": 711, "dfs_start_peak": 46, "optimum": null, "lower_bound": 11, "steps": [[4, false, 511, 0.0], [5, false, 1895, 0.2], [6, false, 13692, 0.8], [7, false, 57517, 4.2], [8, false, 262150, 17.9], [9, false, 1053263, 76.0], [10, false, 4154064, 304.9], [11, null, 7012352, 496.2]], "seconds": 900.8}

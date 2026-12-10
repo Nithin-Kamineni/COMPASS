@@ -1,0 +1,224 @@
+{
+ "add4_MAJ-NOT": {
+  "netlist": {
+   "netlist": "add4_MAJ-NOT",
+   "logic": "MAJ",
+   "inputs": 8,
+   "outputs": 5,
+   "gates": 38,
+   "nodes": 46,
+   "edges": 69,
+   "operand_refs": 69,
+   "sha1": "8d730902a9fdeb736d955f80ee26b27d72ef72ae"
+  },
+  "trivial_lb": 3,
+  "exact": {
+   "optimum": 5,
+   "lower_bound": 5,
+   "steps": [
+    {
+     "B": 3,
+     "feasible": false,
+     "states": 328,
+     "seconds": 0.001
+    },
+    {
+     "B": 4,
+     "feasible": false,
+     "states": 1173,
+     "seconds": 0.003
+    },
+    {
+     "B": 5,
+     "feasible": true,
+     "states": 776,
+     "seconds": 0.002
+    }
+   ],
+   "seconds": 0.006215095520019531,
+   "witness_checker_peak": 5,
+   "witness": [
+    15,
+    16,
+    28,
+    25,
+    26,
+    29,
+    31,
+    30,
+    32,
+    33,
+    27,
+    44,
+    34,
+    11,
+    17,
+    47,
+    10,
+    18,
+    39,
+    41,
+    40,
+    42,
+    37,
+    14,
+    46,
+    38,
+    43,
+    13,
+    19,
+    20,
+    21,
+    23,
+    22,
+    24,
+    45,
+    35,
+    36,
+    12
+   ]
+  },
+  "best_lower_bound": 5,
+  "replay": [
+   {
+    "schedule": "exact witness",
+    "peak": 5,
+    "replay_ok": true,
+    "wrong_lanes": 0,
+    "commands": 165,
+    "command_counts": {
+     "AAP": 132,
+     "AP": 28,
+     "COPY": 5
+    },
+    "fails_with_one_row_fewer": true,
+    "lanes": 256
+   },
+   {
+    "schedule": "smoke_add4_maj.json",
+    "peak": 7,
+    "replay_ok": true,
+    "wrong_lanes": 0,
+    "commands": 165,
+    "command_counts": {
+     "AAP": 132,
+     "AP": 28,
+     "COPY": 5
+    },
+    "fails_with_one_row_fewer": true,
+    "lanes": 256
+   }
+  ]
+ },
+ "adder_4bit": {
+  "netlist": {
+   "netlist": "adder_4bit",
+   "logic": "NOR",
+   "inputs": 9,
+   "outputs": 5,
+   "gates": 38,
+   "nodes": 47,
+   "edges": 75,
+   "operand_refs": 75,
+   "sha1": "82676ea71fda7a9952f5324c894b82aff98e5ba6"
+  },
+  "trivial_lb": 4,
+  "exact": {
+   "optimum": 6,
+   "lower_bound": 6,
+   "steps": [
+    {
+     "B": 4,
+     "feasible": false,
+     "states": 2416,
+     "seconds": 0.006
+    },
+    {
+     "B": 5,
+     "feasible": false,
+     "states": 6189,
+     "seconds": 0.019
+    },
+    {
+     "B": 6,
+     "feasible": true,
+     "states": 11917,
+     "seconds": 0.041
+    }
+   ],
+   "seconds": 0.06585049629211426,
+   "witness_checker_peak": 6,
+   "witness": [
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    39,
+    40,
+    11,
+    33,
+    34,
+    35,
+    41,
+    42,
+    12,
+    20,
+    21,
+    22,
+    23,
+    36,
+    37,
+    43,
+    44,
+    13,
+    16,
+    17,
+    18,
+    19,
+    38,
+    15,
+    45,
+    46,
+    47,
+    48,
+    14
+   ]
+  },
+  "best_lower_bound": 6,
+  "replay": [
+   {
+    "schedule": "exact witness",
+    "peak": 6,
+    "replay_ok": true,
+    "wrong_lanes": 0,
+    "commands": 81,
+    "command_counts": {
+     "INIT": 38,
+     "NOR": 38,
+     "COPY": 5
+    },
+    "fails_with_one_row_fewer": true,
+    "lanes": 256
+   },
+   {
+    "schedule": "smoke_add4_nor_legacy.json",
+    "peak": 6,
+    "replay_ok": true,
+    "wrong_lanes": 0,
+    "commands": 81,
+    "command_counts": {
+     "INIT": 38,
+     "NOR": 38,
+     "COPY": 5
+    },
+    "fails_with_one_row_fewer": true,
+    "lanes": 256
+   }
+  ]
+ }
+}

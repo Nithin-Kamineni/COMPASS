@@ -1,0 +1,9 @@
+srun: job 54705860 queued and waiting for resources
+srun: job 54705860 has been allocated resources
+17:34:15 4 MAJ 38 46 69 69 opt 5 lb 5 verified 5 [{'B': 3, 'feasible': False, 'states': 328, 'seconds': 0.001}, {'B': 4, 'feasible': False, 'states': 1173, 'seconds': 0.003}, {'B': 5, 'feasible': True, 'states': 776, 'seconds': 0.002}] 0.01
+17:34:15 4 NOR 38 47 75 75 opt 6 lb 6 verified 6 [{'B': 4, 'feasible': False, 'states': 2416, 'seconds': 0.006}, {'B': 5, 'feasible': False, 'states': 6189, 'seconds': 0.019}, {'B': 6, 'feasible': True, 'states': 11917, 'seconds': 0.042}] 0.07
+17:34:15 8 MAJ 80 96 146 146 opt 5 lb 5 verified 5 [{'B': 3, 'feasible': False, 'states': 1854, 'seconds': 0.005}, {'B': 4, 'feasible': False, 'states': 11262, 'seconds': 0.034}, {'B': 5, 'feasible': True, 'states': 20035, 'seconds': 0.066}] 0.11
+17:34:20 8 NOR 74 91 147 147 opt 6 lb 6 verified 6 [{'B': 4, 'feasible': False, 'states': 38647, 'seconds': 0.107}, {'B': 5, 'feasible': False, 'states': 216377, 'seconds': 0.741}, {'B': 6, 'feasible': True, 'states': 954012, 'seconds': 3.938}] 4.79
+17:34:22 16 MAJ 168 200 306 306 opt 5 lb 5 verified 5 [{'B': 3, 'feasible': False, 'states': 9862, 'seconds': 0.03}, {'B': 4, 'feasible': False, 'states': 105634, 'seconds': 0.414}, {'B': 5, 'feasible': True, 'states': 337021, 'seconds': 1.49}] 1.94
+[2026-12-08T17:54:22.120] error: Detected 1 oom_kill event in StepId=54705860.0. Some of the step tasks have been OOM Killed.
+srun: error: c0712a-s20: task 0: Out Of Memory
