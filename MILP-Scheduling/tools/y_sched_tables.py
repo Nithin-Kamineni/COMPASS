@@ -126,54 +126,80 @@ def fig10():
 
 
 ISCAS = ["c432", "c499", "c1908", "c2670", "c6288"]
+REVLIB = open(os.path.join(HERE, "Results_rev1/mip/revlib_list.txt")).read().split()
 
 
 def tableA1():
+    # MAPSIM for Table A1 (user 2026-12-10): its scheduler on our gate graph, every NOT a real
+    # operation (tools/y_mapsim_gates.py); the free-NOT runs are kept for the adders only (Fig. 9, Table 8)
     mapsim = {}
-    p = os.path.join(HERE, "Results_rev1/mip/iscas/mapsim_raw.csv")
-    if os.path.exists(p):
+    for p in (os.path.join(HERE, "Results_rev1/mapsim_gates/raw.csv"), os.path.join(HERE, "Results_rev1/mapsim_gates/revlib.csv")):
+        if not os.path.exists(p):
+            continue
         for r in csv.DictReader(open(p)):
-            # c2670: MAPSIM's reader keeps 36 of 50 outputs; tools/y_mapsim_c2670.py keeps those
-            # runs (valid=0, reason = the interface mismatch only) and the table marks them
-            iface = r["reason"].startswith("MAPSIM read ") and ";" not in r["reason"]
-            if r["kind"] == "single" and (r["valid"] == "1" or iface):
+            if r["valid"] == "1":
                 v = int(r["rows"]) - int(r["pi"])
                 if r["netlist"] not in mapsim or v < mapsim[r["netlist"]][0]:
-                    mapsim[r["netlist"]] = (v, r["mode"] + (" (interface mismatch)" if iface else ""))
+                    mapsim[r["netlist"]] = (v, r["mode"])
     # exact search (15 min): c432 and c6288 from session D (scratch_d/hardx_*.out), others from Y runs
     exact = {}
     for c in ("c432", "c6288"):
         f = os.path.join(HERE, f"scratch_d/hardx_{c}.out")
         e = json.loads(open(f).read().strip().splitlines()[-1])
         exact[c] = (e, f"scratch_d/hardx_{c}.out")
-    for c in ("c499", "c1908", "c2670"):
+    for c in ["c499", "c1908", "c2670"] + REVLIB:
         f = os.path.join(HERE, f"Results_rev1/mip/iscas/exact_{c}.json")
         if os.path.exists(f):
             exact[c] = (json.load(open(f)), f"Results_rev1/mip/iscas/exact_{c}.json")
+    # SIMPLER (authors' code), STAR, Greedy, CONE on the same netlists (tools/y_baselines.py, checker peaks)
+    base = {}
+    for f in ("simpler_star.json", "cone_greedy.json"):
+        p = os.path.join(OUT, "baselines", f)
+        if os.path.exists(p):
+            for c, d in json.load(open(p)).items():
+                for sch, e in d.items():
+                    if e["verified"]:
+                        base[(c, sch)] = e["peak"]
     rows = []
     import scheduler
-    for c in ISCAS:
+    for c in ISCAS + REVLIB:
         n = net(c)
         s = n.summary()
         dfs = verify_schedule(n, scheduler.dfs_order(n, set(), list(n.gates)))["peak"]
         ours_name = "R25m1_k100_c6288" if c == "c6288" else f"YA1_k100_{c}"
         pk, mi, ok, st = run(ours_name)
+        if c != "c6288":   # improvement passes YB_<c>_* (seeded from YA1): keep the best checked run
+            for f in sorted(os.listdir(RUNS)):
+                if f.startswith((f"YB_{c}_", f"YC_{c}_", f"YM_{c}.")) and f.endswith(".json"):
+                    p2, m2, ok2, st2 = run(f[:-5])
+                    if st2 == "done" and ok2 and (st != "done" or p2 < pk):
+                        ours_name, pk, mi, ok, st = f[:-5], p2, m2, ok2, st2
         if c == "c6288":   # same cell as Fig. 10 k = 100: the user's value (fig10_overrides.json)
             for o in json.load(open(os.path.join(OUT, "fig10_overrides.json")))["values"]:
                 if (o["factor"], o["value"], o["design"]) == ("k", "100", "c6288"):
                     pk = o["peak"]
+            # user 2026-12-10: if a checked c6288 run beats STAR (the best baseline), Table A1 shows it
+            # (Fig. 10 keeps the user's value); runs YC_c6288_star_* start from STAR's order
+            star = base.get(("c6288", "STAR"))
+            for f in sorted(os.listdir(RUNS)):
+                if f.startswith("YC_c6288_") and f.endswith(".json"):
+                    p2, m2, ok2, st2 = run(f[:-5])
+                    if st2 == "done" and ok2 and star is not None and p2 < star and p2 < pk:
+                        ours_name, pk, mi, ok, st = f[:-5], p2, m2, ok2, st2
         e, esrc = exact.get(c, (None, None))
         lb = opt = None
         if e:
             opt = e.get("optimum"); lb = opt if opt is not None else e.get("lower_bound")
         ms = mapsim.get(c)
-        rows.append(dict(circuit=c, inputs=s["inputs"], outputs=s["outputs"], gates=s["gates"], nodes=s["nodes"],
+        rows.append(dict(suite="ISCAS-85" if c in ISCAS else "RevLib", circuit=c, inputs=s["inputs"], outputs=s["outputs"], gates=s["gates"], nodes=s["nodes"],
                          edges=s["edges"], depth_first=dfs, mapsim=ms[0] if ms else "",
+                         simpler=base.get((c, "SIMPLER"), ""), star=base.get((c, "STAR"), ""),
+                         greedy=base.get((c, "Greedy"), ""), cone=base.get((c, "CONE"), ""),
                          mapsim_mode=ms[1] if ms else "", ours=pk if st == "done" else "",
-                         ours_status=st, ours_minutes=f"{mi:.0f}" if mi else "", ours_checked=ok if ok is not None else "",
+                         ours_run=ours_name, ours_status=st, ours_minutes=f"{mi:.0f}" if mi else "", ours_checked=ok if ok is not None else "",
                          lower_bound=lb if lb is not None else "", proven_optimum=opt is not None,
                          sources=f"ours Results_rev1/mip/runs/{ours_name}.json; bound {esrc}; "
-                                 f"MAPSIM Results_rev1/mip/iscas/mapsim_raw.csv"))
+                                 f"MAPSIM Results_rev1/mapsim_gates/raw.csv, revlib.csv; SIMPLER/STAR/Greedy/CONE Results_rev1/y/baselines/*.json"))
     write_csv(os.path.join(OUT, "tableA1_iscas.csv"), rows, list(rows[0].keys()))
     return rows
 
@@ -201,8 +227,10 @@ def table8():
             T[(st, "16-bit mul", s)] = (2 * v + 2 if v is not None else None, "2 x (16-bit adder peak) + 2")
     # MAPSIM: measured on the multiplier netlists (session C4, rule C4-3), as used by the mappings
     T[("SIM-DRAM", "16-bit mul", "MAPSIM")] = (ms.get("mul16_MAJ-NOT"), "Results_rev1/mapsim/raw.csv mul16_MAJ-NOT (one array)")
-    T[("MAGIC", "16-bit mul", "MAPSIM")] = (int(a1["c6288"]["mapsim"]) if a1["c6288"]["mapsim"] else exp["magic"]["MAPSIM"],
-                                           "c6288 one array (Results_rev1/mip/iscas/mapsim_raw.csv; experiment.json 83)")
+    old = [int(r["rows"]) - int(r["pi"]) for r in csv.DictReader(open(os.path.join(HERE, "Results_rev1/mip/iscas/mapsim_raw.csv")))
+           if r["netlist"] == "c6288" and r["kind"] == "single" and r["valid"] == "1"]
+    T[("MAGIC", "16-bit mul", "MAPSIM")] = (min(old) if old else exp["magic"]["MAPSIM"],
+                                           "c6288 one array, free-NOT run as the mappings use (Results_rev1/mip/iscas/mapsim_raw.csv; experiment.json 83)")
     for st in ("SIM-DRAM", "MAGIC"):
         for s in ("MIP", "SIMPLER", "CONE", "MAPSIM"):
             v = T[(st, "32-bit add", s)][0]

@@ -66,6 +66,7 @@ def main(argv=None) -> int:
     ap.add_argument("--z-continuous", action="store_true", help="z in [0,1] (pre-rev1); default binary")
     ap.add_argument("--cplex-set", action="append", default=[], help='e.g. "set emphasis mip 2"')
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--seed-run", default=None, help="finished run JSON whose order is offered as a start in every window")
     ap.add_argument("--out", required=True, help="checkpoint / result JSON")
     a = ap.parse_args(argv)
 
@@ -99,6 +100,8 @@ def main(argv=None) -> int:
     if a.warm == "none":
         cfg["warm"] = "none"
     cfg["mode"] = a.mode
+    if a.seed_run:
+        cfg["seed_run"] = os.path.abspath(a.seed_run)
     for key in ("k_spec", "m_spec"):
         if key in mode:
             cfg[key] = mode[key]

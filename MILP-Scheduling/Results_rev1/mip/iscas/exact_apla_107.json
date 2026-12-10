@@ -1,0 +1,84 @@
+{
+ "net": "apla_107",
+ "netlist": {
+  "netlist": "apla_107",
+  "logic": "NOR",
+  "inputs": 10,
+  "outputs": 12,
+  "gates": 115,
+  "nodes": 125,
+  "edges": 234,
+  "operand_refs": 234,
+  "sha1": "a0664f2e0ea9bcb729cdd03f3f284322992d0e58"
+ },
+ "dfs_peak": 22,
+ "dfs_ok": true,
+ "optimum": 13,
+ "lower_bound": 13,
+ "steps": [
+  [
+   4,
+   false,
+   752,
+   0.0
+  ],
+  [
+   5,
+   false,
+   3489,
+   0.0
+  ],
+  [
+   6,
+   false,
+   15037,
+   0.1
+  ],
+  [
+   7,
+   false,
+   62400,
+   0.5
+  ],
+  [
+   8,
+   false,
+   239282,
+   1.9
+  ],
+  [
+   9,
+   false,
+   857425,
+   7.1
+  ],
+  [
+   10,
+   false,
+   2854180,
+   24.6
+  ],
+  [
+   11,
+   false,
+   8819904,
+   77.2
+  ],
+  [
+   12,
+   false,
+   25351968,
+   234.6
+  ],
+  [
+   13,
+   true,
+   1705865,
+   12.9
+  ]
+ ],
+ "seconds": 359.0,
+ "time_limit": 900.0,
+ "witness_checker_peak": 13,
+ "witness_ok": true
+}

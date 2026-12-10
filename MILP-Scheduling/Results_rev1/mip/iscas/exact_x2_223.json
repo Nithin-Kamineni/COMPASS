@@ -1,0 +1,60 @@
+{
+ "net": "x2_223",
+ "netlist": {
+  "netlist": "x2_223",
+  "logic": "NOR",
+  "inputs": 10,
+  "outputs": 7,
+  "gates": 45,
+  "nodes": 55,
+  "edges": 83,
+  "operand_refs": 83,
+  "sha1": "0b5e444967f8a73112ebb721aa10b3301ed2b330"
+ },
+ "dfs_peak": 13,
+ "dfs_ok": true,
+ "optimum": 9,
+ "lower_bound": 9,
+ "steps": [
+  [
+   4,
+   false,
+   43,
+   0.0
+  ],
+  [
+   5,
+   false,
+   113,
+   0.0
+  ],
+  [
+   6,
+   false,
+   252,
+   0.0
+  ],
+  [
+   7,
+   false,
+   508,
+   0.0
+  ],
+  [
+   8,
+   false,
+   876,
+   0.0
+  ],
+  [
+   9,
+   true,
+   188,
+   0.0
+  ]
+ ],
+ "seconds": 0.0,
+ "time_limit": 900.0,
+ "witness_checker_peak": 9,
+ "witness_ok": true
+}

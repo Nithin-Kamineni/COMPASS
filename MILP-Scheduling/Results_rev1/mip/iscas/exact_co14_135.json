@@ -1,0 +1,48 @@
+{
+ "net": "co14_135",
+ "netlist": {
+  "netlist": "co14_135",
+  "logic": "NOR",
+  "inputs": 14,
+  "outputs": 1,
+  "gates": 61,
+  "nodes": 75,
+  "edges": 109,
+  "operand_refs": 109,
+  "sha1": "f1588bec02e898b38c86d3b1cd110f5b33c7f59f"
+ },
+ "dfs_peak": 10,
+ "dfs_ok": true,
+ "optimum": 7,
+ "lower_bound": 7,
+ "steps": [
+  [
+   4,
+   false,
+   239,
+   0.0
+  ],
+  [
+   5,
+   false,
+   655,
+   0.0
+  ],
+  [
+   6,
+   false,
+   1412,
+   0.0
+  ],
+  [
+   7,
+   true,
+   53,
+   0.0
+  ]
+ ],
+ "seconds": 0.0,
+ "time_limit": 900.0,
+ "witness_checker_peak": 7,
+ "witness_ok": true
+}

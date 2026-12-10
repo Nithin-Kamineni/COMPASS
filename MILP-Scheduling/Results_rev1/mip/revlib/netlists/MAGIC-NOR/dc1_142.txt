@@ -1,0 +1,39 @@
+Inputs  2  3  4  5
+Outputs  6  7  8  9  10  11  12
+NOT  4  13
+NOT  3  14
+NOT  5  15
+NOT  2  16
+NOR  3  2  17
+NOR  14  16  18
+NOR3  4  17  18  19
+NOR  13  3  20
+NOR3  5  2  20  21
+NOR  19  21  22
+NOT  22  6
+NOR  13  16  23
+NOR  3  5  24
+NOR  13  5  25
+NOR  24  25  26
+NOR  23  26  7
+NOR  14  15  27
+NOR  24  27  28
+NOR  4  15  29
+NOR  3  29  30
+NOR3  2  27  30  31
+NOR3  18  23  31  8
+NOR  4  3  32
+NOR3  2  27  32  33
+NOR  19  33  34
+NOT  34  9
+NOR3  13  2  27  35
+NOR3  4  18  28  36
+NOR  35  36  37
+NOT  37  10
+NOR  3  23  38
+NOR3  2  25  29  39
+NOR  38  39  40
+NOT  40  11
+NOR  2  24  41
+NOR  32  41  42
+NOT  42  12

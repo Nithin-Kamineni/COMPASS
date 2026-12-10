@@ -1,0 +1,72 @@
+{
+ "net": "misex1_178",
+ "netlist": {
+  "netlist": "misex1_178",
+  "logic": "NOR",
+  "inputs": 8,
+  "outputs": 7,
+  "gates": 64,
+  "nodes": 72,
+  "edges": 127,
+  "operand_refs": 127,
+  "sha1": "b8b3b3eb2def8eb362fcd50c3c02d4e3da528b6e"
+ },
+ "dfs_peak": 14,
+ "dfs_ok": true,
+ "optimum": 11,
+ "lower_bound": 11,
+ "steps": [
+  [
+   4,
+   false,
+   215,
+   0.0
+  ],
+  [
+   5,
+   false,
+   649,
+   0.0
+  ],
+  [
+   6,
+   false,
+   1775,
+   0.0
+  ],
+  [
+   7,
+   false,
+   4557,
+   0.0
+  ],
+  [
+   8,
+   false,
+   10823,
+   0.1
+  ],
+  [
+   9,
+   false,
+   24052,
+   0.2
+  ],
+  [
+   10,
+   false,
+   49783,
+   0.3
+  ],
+  [
+   11,
+   true,
+   910,
+   0.0
+  ]
+ ],
+ "seconds": 0.6,
+ "time_limit": 900.0,
+ "witness_checker_peak": 11,
+ "witness_ok": true
+}

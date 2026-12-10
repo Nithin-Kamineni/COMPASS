@@ -1,0 +1,42 @@
+{
+ "net": "ryy6_198",
+ "netlist": {
+  "netlist": "ryy6_198",
+  "logic": "NOR",
+  "inputs": 16,
+  "outputs": 1,
+  "gates": 29,
+  "nodes": 45,
+  "edges": 45,
+  "operand_refs": 45,
+  "sha1": "59ff3b408e74eda29a0bda556a2c19b0197e01d2"
+ },
+ "dfs_peak": 6,
+ "dfs_ok": true,
+ "optimum": 6,
+ "lower_bound": 6,
+ "steps": [
+  [
+   4,
+   false,
+   37,
+   0.0
+  ],
+  [
+   5,
+   false,
+   110,
+   0.0
+  ],
+  [
+   6,
+   true,
+   29,
+   0.0
+  ]
+ ],
+ "seconds": 0.0,
+ "time_limit": 900.0,
+ "witness_checker_peak": 6,
+ "witness_ok": true
+}

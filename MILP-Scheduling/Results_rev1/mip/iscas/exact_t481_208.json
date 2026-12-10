@@ -1,0 +1,42 @@
+{
+ "net": "t481_208",
+ "netlist": {
+  "netlist": "t481_208",
+  "logic": "NOR",
+  "inputs": 16,
+  "outputs": 1,
+  "gates": 36,
+  "nodes": 52,
+  "edges": 69,
+  "operand_refs": 69,
+  "sha1": "9e234659d8e5ec515c4a13c84c45c73c978391ba"
+ },
+ "dfs_peak": 8,
+ "dfs_ok": true,
+ "optimum": 6,
+ "lower_bound": 6,
+ "steps": [
+  [
+   4,
+   false,
+   131,
+   0.0
+  ],
+  [
+   5,
+   false,
+   393,
+   0.0
+  ],
+  [
+   6,
+   true,
+   120,
+   0.0
+  ]
+ ],
+ "seconds": 0.0,
+ "time_limit": 900.0,
+ "witness_checker_peak": 6,
+ "witness_ok": true
+}

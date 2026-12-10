@@ -47,6 +47,18 @@ def job(args):
     sub = os.path.basename(os.path.dirname(path))
     nl = tm.parse_netlist(path)
     bench = nl.name.replace("-", "_")
+    driven = {g[2] for g in nl.gates} | set(nl.inputs)
+    if any(o not in driven for o in nl.outputs):
+        # An output no gate drives (dc2_143 16, e64_149 72) needs no row; MAPSIM gets the driven outputs only.
+        log(f"{nl.name}: dropping undriven outputs {[o for o in nl.outputs if o not in driven]}")
+        lines = open(path).read().splitlines()
+        lines = [("Outputs  " + "  ".join(o for o in nl.outputs if o in driven)) if l.startswith("Outputs") else l
+                 for l in lines]
+        path = os.path.join(work, os.path.basename(path))
+        with open(path + ".tmp", "w") as f:
+            f.write("\n".join(lines) + "\n")
+        os.replace(path + ".tmp", path)
+        nl = tm.parse_netlist(path)
     vfile = os.path.join(work, bench + ".v")
     tm.convert_file(path, vfile, check=True)
     gfile = os.path.abspath(os.path.join(work, bench + ".gates"))

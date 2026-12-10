@@ -1,0 +1,90 @@
+{
+ "net": "inc_170",
+ "netlist": {
+  "netlist": "inc_170",
+  "logic": "NOR",
+  "inputs": 7,
+  "outputs": 9,
+  "gates": 106,
+  "nodes": 113,
+  "edges": 221,
+  "operand_refs": 221,
+  "sha1": "fa4e80082f03c4c9b09ab4de8968866fac3968b2"
+ },
+ "dfs_peak": 19,
+ "dfs_ok": true,
+ "optimum": 14,
+ "lower_bound": 14,
+ "steps": [
+  [
+   4,
+   false,
+   405,
+   0.0
+  ],
+  [
+   5,
+   false,
+   1682,
+   0.0
+  ],
+  [
+   6,
+   false,
+   6397,
+   0.1
+  ],
+  [
+   7,
+   false,
+   23183,
+   0.2
+  ],
+  [
+   8,
+   false,
+   78908,
+   0.6
+  ],
+  [
+   9,
+   false,
+   255178,
+   2.1
+  ],
+  [
+   10,
+   false,
+   786676,
+   6.4
+  ],
+  [
+   11,
+   false,
+   2316512,
+   19.3
+  ],
+  [
+   12,
+   false,
+   6513085,
+   55.0
+  ],
+  [
+   13,
+   false,
+   17464147,
+   149.8
+  ],
+  [
+   14,
+   true,
+   1540727,
+   13.7
+  ]
+ ],
+ "seconds": 247.1,
+ "time_limit": 900.0,
+ "witness_checker_peak": 14,
+ "witness_ok": true
+}

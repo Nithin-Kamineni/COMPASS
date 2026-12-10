@@ -174,6 +174,11 @@ def run(net: Netlist, cfg: dict, ckpt: str, workdir: str, log=solvers.default_lo
         return state
     topo = topo_order_of(net.gates, net.preds)
     carry = None
+    # improvement pass: a finished run's full order is offered as a start in every window
+    seed_order = None
+    if cfg.get("seed_run"):
+        with open(cfg["seed_run"]) as f:
+            seed_order = json.load(f)["fixed"]
     while len(state["fixed"]) < len(net.gates):
         fixed = state["fixed"]
         fs = set(fixed)
@@ -210,6 +215,8 @@ def run(net: Netlist, cfg: dict, ckpt: str, workdir: str, log=solvers.default_lo
             if cfg["warm"] in ("carry", "best") and carry:
                 rest = [g for g in carry if g not in fs]
                 cands["carry"] = _topo_complete(net, fixed, rest, U)
+            if seed_order:
+                cands["seed"] = _topo_complete(net, fixed, [g for g in seed_order if g not in fs], U)
             scored = {k: mipmodel.assignment_from_order(w, net, o) for k, o in cands.items()}
             best = min(scored, key=lambda k: (scored[k]["M"], scored[k].get("Mc", 0)))
             start_order, start = cands[best], scored[best]

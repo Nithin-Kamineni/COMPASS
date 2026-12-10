@@ -1,0 +1,54 @@
+{
+ "net": "mux_185",
+ "netlist": {
+  "netlist": "mux_185",
+  "logic": "NOR",
+  "inputs": 21,
+  "outputs": 1,
+  "gates": 37,
+  "nodes": 58,
+  "edges": 83,
+  "operand_refs": 83,
+  "sha1": "b4ae58946aa1214458e4213faed339e8c10de341"
+ },
+ "dfs_peak": 8,
+ "dfs_ok": true,
+ "optimum": 8,
+ "lower_bound": 8,
+ "steps": [
+  [
+   4,
+   false,
+   209,
+   0.0
+  ],
+  [
+   5,
+   false,
+   667,
+   0.0
+  ],
+  [
+   6,
+   false,
+   1949,
+   0.0
+  ],
+  [
+   7,
+   false,
+   4261,
+   0.0
+  ],
+  [
+   8,
+   true,
+   24,
+   0.0
+  ]
+ ],
+ "seconds": 0.0,
+ "time_limit": 900.0,
+ "witness_checker_peak": 8,
+ "witness_ok": true
+}

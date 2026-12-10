@@ -1,0 +1,90 @@
+{
+ "net": "rd73_69",
+ "netlist": {
+  "netlist": "rd73_69",
+  "logic": "NOR",
+  "inputs": 7,
+  "outputs": 3,
+  "gates": 69,
+  "nodes": 76,
+  "edges": 142,
+  "operand_refs": 142,
+  "sha1": "7ed611073f92936890a0c55ad9c608397a5978b5"
+ },
+ "dfs_peak": 17,
+ "dfs_ok": true,
+ "optimum": 14,
+ "lower_bound": 14,
+ "steps": [
+  [
+   4,
+   false,
+   92,
+   0.0
+  ],
+  [
+   5,
+   false,
+   245,
+   0.0
+  ],
+  [
+   6,
+   false,
+   646,
+   0.0
+  ],
+  [
+   7,
+   false,
+   1513,
+   0.0
+  ],
+  [
+   8,
+   false,
+   3347,
+   0.0
+  ],
+  [
+   9,
+   false,
+   7104,
+   0.0
+  ],
+  [
+   10,
+   false,
+   14575,
+   0.1
+  ],
+  [
+   11,
+   false,
+   29035,
+   0.2
+  ],
+  [
+   12,
+   false,
+   56002,
+   0.3
+  ],
+  [
+   13,
+   false,
+   104098,
+   0.6
+  ],
+  [
+   14,
+   true,
+   110206,
+   0.6
+  ]
+ ],
+ "seconds": 1.9,
+ "time_limit": 900.0,
+ "witness_checker_peak": 14,
+ "witness_ok": true
+}

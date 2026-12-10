@@ -16,7 +16,8 @@ log "fig9 data"; .venv/bin/python -u tools/y_fig9_data.py
 log "fig10 / table A1 / table 8 data (checker on every schedule)"; .venv/bin/python -u tools/y_sched_tables.py
 log "figures"; module load python/3.11
 (cd "$PREV/mock_src" && python -u real_sched.py)
-for f in fig09_sched_A fig09_sched_B fig10_km_A fig10_km_B fig10r_A fig10r_B; do
+# Fig. 10 is frozen (user 2026-12-09): copy Fig. 9 only
+for f in fig09_sched_A; do
   cp "$PREV/mock_src/out/$f.png" "$PREV/img/$f.png.tmp" && mv "$PREV/img/$f.png.tmp" "$PREV/img/$f.png"
 done
 log "done"

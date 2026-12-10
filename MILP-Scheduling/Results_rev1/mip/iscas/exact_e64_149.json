@@ -1,0 +1,46 @@
+{
+ "net": "e64_149",
+ "netlist": {
+  "netlist": "e64_149",
+  "logic": "NOR",
+  "inputs": 65,
+  "outputs": 64,
+  "gates": 387,
+  "nodes": 452,
+  "edges": 709,
+  "operand_refs": 709,
+  "sha1": "e313b0b10c82149265a21ebb1fa9c55f2bf60f70"
+ },
+ "dfs_peak": 49,
+ "dfs_ok": true,
+ "optimum": null,
+ "lower_bound": 7,
+ "steps": [
+  [
+   4,
+   false,
+   39856,
+   1.6
+  ],
+  [
+   5,
+   false,
+   580294,
+   21.4
+  ],
+  [
+   6,
+   false,
+   6611837,
+   232.4
+  ],
+  [
+   7,
+   null,
+   20090880,
+   644.8
+  ]
+ ],
+ "seconds": 900.3,
+ "time_limit": 900.0
+}
