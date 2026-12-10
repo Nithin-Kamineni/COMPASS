@@ -6,4 +6,4 @@ SIM-DRAM,MAPSIM,42,fig9_sched.csv,37,fig9_sched.csv,67,Results_rev1/mapsim/raw.c
 MAGIC,MIP,7,fig9_sched.csv,7,fig9_sched.csv,16,2 x (16-bit adder peak) + 2,16,DD-3: 2 x (32-bit adder peak) + 2,240,16,240
 MAGIC,SIMPLER,11,fig9_sched.csv,,fig9_sched.csv,24,2 x (16-bit adder peak) + 2,,DD-3: 2 x (32-bit adder peak) + 2,224,24,224
 MAGIC,CONE,28,fig9_sched.csv,42,fig9_sched.csv,58,2 x (16-bit adder peak) + 2,86,DD-3: 2 x (32-bit adder peak) + 2,192,58,192
-MAGIC,MAPSIM,56,fig9_sched.csv,60,fig9_sched.csv,83,c6288 one array (Results_rev1/mip/iscas/mapsim_raw.csv; experiment.json 83),122,DD-3: 2 x (32-bit adder peak) + 2,160,83,160
+MAGIC,MAPSIM,56,fig9_sched.csv,60,fig9_sched.csv,83,"c6288 one array, free-NOT run as the mappings use (Results_rev1/mip/iscas/mapsim_raw.csv; experiment.json 83)",122,DD-3: 2 x (32-bit adder peak) + 2,160,83,160
