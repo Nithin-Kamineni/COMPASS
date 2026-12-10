@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PIMWeave results preview</title>
+<meta name="claude:search" content="A preview of every planned result figure and table for a journal paper's evaluation section, drawn with dummy data in the paper's own font and size. Each figure sits on a white paper page with its caption, next to notes on the question it answers, the reviewer comment it addresses and the data it needs. Some figures show two design options side by side to choose from.">
+<style>
+/* VOICE: calm, exact, like a print proof handed to a co-author.
+   IDEA: a printer's proof sheet: figures set on white journal pages, notes in the margin.
+   PICTURE: the paper pages themselves, at true print scale, on a grey proofing desk.
+   COLOUR and TYPE: grey desk, white paper, black ink, one red proof mark; Libertinus Serif (the paper's Libertine) throughout.
+   LAYOUT: one column of figures; each page with its margin note beside it, stacked under 900px. */
+@font-face{font-family:"Lib";src:url(font/LibertinusSerif-Regular.otf)}
+@font-face{font-family:"Lib";font-style:italic;src:url(font/LibertinusSerif-Italic.otf)}
+@font-face{font-family:"Lib";font-weight:700;src:url(font/LibertinusSerif-Bold.otf)}
+:root{color-scheme:light dark;--desk:light-dark(#e4e2de,#1d1e20);--ink:light-dark(#1b1b1b,#e9e7e3);--mut:light-dark(#5d5a55,#a9a59e);--mark:#b2182b;--line:light-dark(#c9c6c0,#3a3b3e);--card:light-dark(#f3f2ef,#26272a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.55 "Lib",Georgia,serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;margin:0 0 14px;font-weight:400;text-wrap:balance}
+h2{font-size:28px;line-height:1.1;font-weight:400;margin:48px 0 6px}
+h3{font-size:19px;margin:0 0 6px;font-weight:700}
+.lede{max-width:70ch;color:var(--mut);margin:0}
+.dummy{display:inline-block;margin-top:14px;border:1px solid var(--mark);color:var(--mark);padding:3px 10px;font-size:14px}
+.scroll{overflow-x:auto;display:flex;gap:18px;padding:12px 0;white-space:nowrap;position:sticky;top:0;background:var(--desk);z-index:2;border-bottom:1px solid var(--line)}
+.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:15px;border-bottom:1px solid transparent}
+.scroll a:hover,.scroll a:focus-visible{border-bottom-color:var(--mark);outline:none}
+@media(max-width:900px){.scroll{position:static}}
+.item{display:grid;grid-template-columns:minmax(0,800px) minmax(0,1fr);gap:28px;align-items:start;margin:26px 0 40px}
+@media(max-width:900px){.item{grid-template-columns:minmax(0,1fr)}}
+.sheet{background:#fff;color:#111;box-shadow:0 1px 0 #0001,0 10px 30px -12px #0005;padding:34px 0 30px;border-radius:2px}
+.tw{width:min(610px,92%);margin:0 auto}
+.tw img{width:100%;display:block}
+.half{width:49%}
+.opt{font:13px/1.2 "Lib",serif;color:#666;margin:18px 0 6px;letter-spacing:.02em}
+.opt b{color:var(--mark)}
+.cap{font-size:13.2px;line-height:1.38;margin-top:10px;color:#111}
+.cap b{font-weight:700}
+.note{background:var(--card);border-left:2px solid var(--mark);padding:16px 18px;font-size:15.5px}
+.note p{margin:0 0 8px}
+.note .k{color:var(--mut);font-size:14px}
+.todo{color:#E00000;font:700 13.5px/1.35 "Lib",serif;border:1.5px solid #E00000;padding:6px 10px;margin-bottom:16px;box-sizing:border-box}
+.fw{font-size:13.2px;line-height:1.45;color:#111}.fw p{margin:0 0 7px}.fwh{font-weight:700;margin-top:12px!important}.eq{text-align:center;margin:6px 0 9px;font-size:13.5px}.up{font-style:normal;font-variant:small-caps}
+.tag{display:inline-block;font-size:13px;border:1px solid var(--line);padding:0 7px;margin:0 4px 4px 0;border-radius:2px}
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:700}
+.ptab{font-size:12.6px;color:#111;margin:0 auto}
+.ptab th,.ptab td{border:0;padding:2.5px 6px;text-align:right;white-space:nowrap}
+.ptab th:first-child,.ptab td:first-child{text-align:left}
+.ptab thead tr:first-child th{border-top:1.2px solid #111}
+.ptab thead tr:last-child th{border-bottom:.7px solid #111}
+.ptab tbody tr:last-child td{border-bottom:1.2px solid #111}
+.ptab .ours td{font-weight:700}
+.ptab .grp td{border-top:.5px solid #999}
+.tabscroll{overflow-x:auto}
+.toc td:first-child{white-space:nowrap}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="band"><div class="wrap">
+<h1>Results section preview: every planned figure, set at print size</h1>
+<p class="lede">Each figure is drawn at its final width in the paper (acmsmall text width, 5.45 in) with the paper's typeface, so what you see here is how it will look on the page. Where two designs are possible, both are shown as Option A and Option B. Margin notes give the question, the reviewer comment, and the data status.</p>
+<span class="dummy">Updated 2026-12-09: Figs. 11 to 17 now show REAL results (6.3 to 6.5). <b style="color:#E00000">Bold red</b> = a value that is missing or not computed yet; its placeholder keeps the layout. Section 6.2 (scheduling) is unchanged: dummy except the MIP values marked real (waits for session D).</span>
+</div></div>
+
+<nav class="scroll band" style="padding-block:10px" aria-label="Sections">
+<a href="#overview">Overview</a><a href="#s62">6.2 Scheduling</a><a href="#s63">6.3 Model check</a><a href="#s64">6.4 Mapping</a><a href="#s65">6.5 Search &amp; robustness</a><a href="#app">Appendix</a><a href="#style">Style rules</a>
+</nav>
+
+<main class="band"><div class="wrap">
+
+<h2 id="overview">Figures by section</h2>
+<p class="lede">Scheduling first, then mapping: the scheduler's reserved rows are the mapper's input, so Table 8 bridges the two halves. Main text at 8 GiB; the 2 GiB counterparts go in the appendix.</p>
+<div class="tabscroll" style="margin-top:14px">
+<table class="stack toc" id="toc"><thead><tr><th>Section</th><th>Figure / table</th><th>Shows</th><th>Reviewer</th></tr></thead><tbody></tbody></table>
+</div>
+
+<h2 id="s62">6.2 Logic-level scheduling</h2>
+<div id="sched"></div>
+<h2 id="s63">6.3 Is the cost model right?</h2>
+<div id="model"></div>
+<h2 id="s64">6.4 End-to-end mapping</h2>
+<div id="map"></div>
+<h2 id="s65">6.5 Search quality, hyper-parameters, robustness</h2>
+<div id="search"></div>
+
+<h2 id="app">Online appendix (selected)</h2>
+<div id="appx"></div>
+
+<h2 id="style">Style rules used in every figure</h2>
+<div class="note" style="max-width:820px">
+<p>Typeface: Libertinus Serif, the open version of the paper's Linux Libertine. Ticks and legends 7.5 pt, axis labels 8.5 pt, nothing below 6 pt, all at print size (never scaled in LaTeX).</p>
+<p>One colour, hatch and marker per method, identical in every figure. Ours is always the solid dark red; baselines use a colour-blind-safe palette (Paul Tol) plus a hatch or marker, so the paper reads in black and white.</p>
+<p>No titles inside plots, one legend row on top, a dashed 1× reference line instead of "Ours = 1.0" text, light horizontal gridlines, top and right frame lines removed, geomean on a light grey band, log ratio axes with 1×, 2×, 4× ticks.</p>
+<p>Real figures: vector PDF, one script each, reading only committed result files; checked inside the compiled PDF at 100% and in greyscale.</p>
+</div>
+</div></main>
+
+<script>
+{
+const TOC=[
+["6.1","Tables 4–6","Hardware; workloads and operator coverage; methods with objective, budget, weight policy","R2.7, R3.2, R3.5, R1.5"],
+["6.2","Fig. 9","Intermediate rows vs adder width, all schedulers, proven optima marked","R3.7, R3.1"],
+["6.2","Table 7","Peak rows per MIP ablation step, MAJ and NOR, 4–32 bit","R3.1, R1.4, R3.7"],
+["6.2","Fig. 10","k and fraction, one factor at a time on six designs: peak rows, summed rows","R2.5"],
+["6.2","Table 8","Reserved rows per scheduler, rows left for data (bridge)","R3.4"],
+["6.3","Fig. 11","Analytical vs Ramulator 2, SIM-DRAM only","R2.1, R3.3"],
+["6.4","Fig. 12","End-to-end energy, 8 models + geomean, seed whiskers (8 GiB)","R3.3, R3.6, R3.5"],
+["6.4","Fig. 13","Where the energy goes; which layers gain","R3.3, R3.5"],
+["6.4","Fig. 14","One layer: energy and latency as capacity shrinks","DY-3, R2.4"],
+["6.4","Fig. 15","Waterfall of the gain; mapper × scheduler factorial","R3.4, R1.6"],
+["6.4","Fig. 16","Energy–latency fronts, 3 models (8 GiB)","R3.8"],
+["6.4","Table 9","Reference point: two GPUs (B200, L4) measured vs ours modelled; energy and latency","context (no reviewer)"],
+["6.5","Fig. 17","Search vs evaluations; population × k; sensitivity","R1.3, R2.6, R2.1"],
+["App.","Fig. A2","End-to-end energy and latency at 2 GiB","DY-3, R2.4"],
+["App.","Fig. A3","Search-based baselines per model (8 GiB)","DY-2, R1.3"],
+["App.","Fig. A4","Energy–latency fronts on MAGIC","R3.8"],
+["App.","Table A2","MAGIC wear and lifetime per method, with load balancing (optional)","optional (B4)"],
+["App.","App. B","Future work (R2.2): formulation sketch for keeping outputs in memory, with the upper bound of the saving","R2.2"],
+["App.","Table A1","General logic (ISCAS-85, RevLib): peak rows of ours vs MAPSIM, SIMPLER, STAR, Greedy, CONE; lower bound","optional"]];
+document.querySelector('#toc tbody').innerHTML=TOC.map(r=>'<tr>'+r.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('');
+
+const img=(f,cls)=>`<div class="tw${cls?' '+cls:''}"><img src="img/${f}.png" alt="" loading="lazy"></div>`;
+const opt=(l,t)=>`<div class="tw opt"><b>Option ${l}</b> · ${t}</div>`;
+const note=n=>`<aside class="note"><h3>${n.q}</h3><p>${n.why}</p><p>${n.rev.map(r=>'<span class="tag">'+r+'</span>').join('')}</p><p class="k">${n.data}</p>${n.choose?'<p class="k"><b>Choose:</b> '+n.choose+'</p>':''}</aside>`;
+const block=(body,cap,n)=>`<section class="item"><div class="sheet">${n.todo?'<div class="tw todo">NOT DONE: '+n.todo+'</div>':''}${body}<div class="tw cap">${cap}</div></div>${note(n)}</section>`;
+
+const T7=`<div class="tw tabscroll"><table class="ptab"><thead><tr><th></th><th colspan="4" style="text-align:center;border-bottom:.5px solid #111">Majority netlist</th><th colspan="4" style="text-align:center;border-bottom:.5px solid #111">NOR netlist</th></tr><tr><th>Configuration</th><th>4-bit</th><th>8-bit</th><th>16-bit</th><th>32-bit</th><th>4-bit</th><th>8-bit</th><th>16-bit</th><th>32-bit</th></tr></thead><tbody>
+<tr><td>Baseline (full MIP)</td><td>5</td><td>5</td><td>X</td><td>X</td><td>6</td><td>6</td><td>X</td><td>X</td></tr>
+<tr><td>Subproblem decomposition</td><td>-</td><td>-</td><td>18</td><td>22</td><td>-</td><td>-</td><td>28</td><td>70</td></tr>
+<tr><td>+ Overlapping subproblems</td><td>-</td><td>-</td><td>7</td><td>7</td><td>-</td><td>-</td><td>9</td><td>9</td></tr>
+<tr><td>+ Look-ahead memory as tie-break</td><td>-</td><td>-</td><td>5</td><td>5</td><td>-</td><td>-</td><td>7</td><td>7</td></tr>
+<tr class="ours grp"><td>Final best Memory</td><td>5</td><td>5</td><td>5</td><td>5</td><td>6</td><td>6</td><td>7</td><td>7</td></tr>
+</tbody></table></div>`;
+const T8=`<div class="tw tabscroll"><table class="ptab"><thead><tr><th rowspan="2" style="vertical-align:bottom;border-bottom:.7px solid #111">Bit resolution</th><th colspan="2" style="text-align:center;border-bottom:.5px solid #111">SIM-DRAM</th><th colspan="2" style="text-align:center;border-bottom:.5px solid #111">MAGIC</th></tr><tr><th>CONE</th><th>COMPASS</th><th>CONE</th><th>COMPASS</th></tr></thead><tbody>
+<tr><td>16-bit adder</td><td>12</td><td><b>5</b></td><td>28</td><td><b>7</b></td></tr>
+<tr><td>32-bit adder</td><td>14</td><td><b>5</b></td><td>42</td><td><b>7</b></td></tr>
+<tr><td>16-bit multiplication</td><td>26</td><td><b>12</b></td><td>58</td><td><b>16</b></td></tr>
+<tr><td>32-bit multiplication</td><td>30</td><td><b>12</b></td><td>86</td><td><b>16</b></td></tr>
+</tbody></table></div>`;
+
+const T9=`<div class="tw tabscroll"><table class="ptab"><thead><tr><th></th><th></th><th colspan="2" style="text-align:center;border-bottom:.5px solid #111">ResNet-50</th><th colspan="2" style="text-align:center;border-bottom:.5px solid #111">BERT-base</th><th colspan="2" style="text-align:center;border-bottom:.5px solid #111">9 models, geomean vs B200</th></tr><tr><th>Platform</th><th>Power (W)</th><th>Energy (mJ)</th><th>Latency (ms)</th><th>Energy (mJ)</th><th>Latency (ms)</th><th>Energy</th><th>Latency</th></tr></thead><tbody>
+<tr><td>NVIDIA B200</td><td>369</td><td>104</td><td>0.31</td><td>155</td><td>0.39</td><td>1×</td><td>1×</td></tr>
+<tr><td>NVIDIA L4</td><td>64.6</td><td>42.3</td><td>0.60</td><td>80.2</td><td>1.16</td><td>0.45×</td><td>2.5×</td></tr>
+<tr class="ours grp"><td>Ours, SIM-DRAM</td><td>1.2</td><td>335</td><td>244</td><td>913</td><td>942</td><td>2.3×</td><td>703×</td></tr>
+<tr class="ours"><td>Ours, MAGIC</td><td>12.7</td><td>255</td><td>22.3</td><td>695</td><td>80.4</td><td>1.7×</td><td>62×</td></tr>
+</tbody></table></div>`;
+
+const FW1=`<div class="tw fw">
+<p class="fwh">B.1 What happens today</p>
+<p>Layer <i>ℓ</i> sends all its column partial sums to the host, <i>N</i><sub>out</sub><sup>(ℓ)</sup> bits. The host finishes the reduction over the partial sums spread across columns (<i>C</i><sub>1</sub><i>R</i><sub>1</sub><i>S</i><sub>1</sub>) and PEs (<i>C</i><sub>2</sub><i>R</i><sub>2</sub><i>S</i><sub>2</sub>), applies the activation, and writes <i>N</i><sub>in</sub><sup>(ℓ+1)</sup> bits back in layer <i>ℓ</i>+1’s layout. Per layer boundary this costs</p>
+<div class="eq">T<sub>host</sub><sup>(ℓ)</sup> = ( <i>N</i><sub>out</sub><sup>(ℓ)</sup> + <i>N</i><sub>in</sub><sup>(ℓ+1)</sup> ) · <i>E</i><sub>data</sub></div>
+<p>An output cannot simply stay in place for two reasons. (i) It is incomplete: the <i>g</i><sup>(ℓ)</sup> = <i>C</i><sub>1</sub><i>R</i><sub>1</sub><i>S</i><sub>1</sub>·<i>C</i><sub>2</sub><i>R</i><sub>2</sub><i>S</i><sub>2</sub> partial sums of one output sit in different columns and PEs. (ii) It is in the wrong place: layer <i>ℓ</i>+1’s weights are resident in their own PEs, and bit-serial computation needs both operands in the same column.</p>
+
+<p class="fwh">B.2 Decision: send the output to the host or keep it in memory</p>
+<p>Add one binary variable per layer boundary, <i>x</i><sup>(ℓ)</sup> ∈ {0, 1}, with <i>x</i><sup>(0)</sup> = <i>x</i><sup>(L)</sup> = 0 (the model input and result always cross the host link). If <i>x</i><sup>(ℓ)</sup> = 1, the boundary costs three in-memory steps instead of the host round trip:</p>
+<div class="eq">T<sub>mem</sub><sup>(ℓ)</sup> = <span class="up">Reduce</span><sup>(ℓ)</sup> + <span class="up">Activate</span><sup>(ℓ)</sup> + <span class="up">Move</span><sup>(ℓ→ℓ+1)</sup></div>
+<p><b>Reduce.</b> Each output needs <i>g</i><sup>(ℓ)</sup> − 1 more additions. Partial sums in other columns of the same PE are shifted in (<i>L</i><sub>col</sub>, inter-column transfer); partial sums in other PEs cross the in-bank bus first (<i>E</i><sub>intra</sub> per bit):</p>
+<div class="eq"><span class="up">Reduce</span><sup>(ℓ)</sup> = <i>N</i><sup>out</sup><sub>tot</sub> · ( <i>g</i><sup>(ℓ)</sup> − 1 ) · <i>E</i><sub>red</sub> + <i>N</i><sup>out</sup><sub>tot</sub> · ( <i>C</i><sub>2</sub><i>R</i><sub>2</sub><i>S</i><sub>2</sub> − 1 ) · <i>D</i> · <i>E</i><sub>intra</sub></div>
+<p>where <i>N</i><sup>out</sup><sub>tot</sub> = <i>N</i><sub>out</sub> / ( <i>g D</i> ) is the number of distinct outputs. A layer with <i>C</i><sub>1</sub> = <i>C</i><sub>2</sub> = <i>R</i><sub>1</sub> = <i>R</i><sub>2</sub> = <i>S</i><sub>1</sub> = <i>S</i><sub>2</sub> = 1 is already fully reduced in its column (<i>g</i> = 1), but then <i>N</i><sup>filter</sup><sub>col</sub> = <i>K</i><sub>0</sub>·<i>CRS</i> must still fit the row constraint (Eq. con3). The mapper therefore trades reduction cost against rows, inside the same search.</p>
+<p><b>Activate.</b> ReLU and requantization in memory: <span class="up">Activate</span><sup>(ℓ)</sup> = <i>N</i><sup>out</sup><sub>tot</sub> · <i>E</i><sub>act</sub>, where ReLU is a sign-bit mask (about <i>D</i> row operations).</p>
+<p><b>Move.</b> The value has to reach the columns that hold layer <i>ℓ</i>+1’s weights. Let <i>β</i><sup>(ℓ)</sup> = 1 when layers <i>ℓ</i> and <i>ℓ</i>+1 are placed in the same banks (a placement decision):</p>
+<div class="eq"><span class="up">Move</span><sup>(ℓ→ℓ+1)</sup> = <i>U</i><sup>(ℓ+1)</sup> · [ <i>β</i><sup>(ℓ)</sup> <i>E</i><sub>intra</sub> + (1 − <i>β</i><sup>(ℓ)</sup>) <i>E</i><sub>bank</sub> ] + ( <i>N</i><sub>in</sub><sup>(ℓ+1)</sup> − <i>U</i><sup>(ℓ+1)</sup> ) · <i>E</i><sub>local</sub></div>
+<p>where <i>U</i><sup>(ℓ+1)</sup> is the number of unique input bits of layer <i>ℓ</i>+1 (each moved once). The replicas made by the halo <i>f</i>(<i>P,R,Q,S</i>) and by <i>K</i>-splits are written from the bank buffer at <i>E</i><sub>local</sub>, as the input buffer does today. <i>E</i><sub>bank</sub> (bank to bank on the die, no off-chip I/O) lies between <i>E</i><sub>intra</sub> and <i>E</i><sub>data</sub>.</p>
+<p><b>Layout alignment (optional refinement).</b> If layer <i>ℓ</i>’s output split matches layer <i>ℓ</i>+1’s input split, i.e. <i>K</i><sub>i</sub><sup>(ℓ)</sup> = <i>C</i><sub>i</sub><sup>(ℓ+1)</sup> and (<i>P</i><sub>i</sub>, <i>Q</i><sub>i</sub>)<sup>(ℓ)</sup> cover the input windows of (<i>P</i><sub>i</sub>, <i>Q</i><sub>i</sub>, <i>R</i><sub>i</sub>, <i>S</i><sub>i</sub>)<sup>(ℓ+1)</sup> for <i>i</i> = 0, 1, 2, then a value moves PE to PE at the same row and column offset, with no shuffle. A misaligned pair pays an extra re-layout (bits that change column × <i>E</i><sub>intra</sub>).</p>
+
+<p class="fwh">B.3 Model-level objective and constraints</p>
+<div class="eq">min &nbsp; Σ<sub>ℓ</sub> [ <i>N</i><sub>mult</sub><sup>(ℓ)</sup> <i>E</i><sub>mult</sub> + <i>N</i><sub>red</sub><sup>(ℓ)</sup> <i>E</i><sub>red</sub> ] + Σ<sub>ℓ=0</sub><sup>L</sup> [ (1 − <i>x</i><sup>(ℓ)</sup>) T<sub>host</sub><sup>(ℓ)</sup> + <i>x</i><sup>(ℓ)</sup> T<sub>mem</sub><sup>(ℓ)</sup> ]</div>
+<p>The latency uses the same terms with <i>L</i><sub>data</sub>, <i>L</i><sub>red</sub>, <i>L</i><sub>intra</sub> in place of the energies. Constraints:</p>
+<p>(1) <b>Rows:</b> a kept output occupies rows until layer <i>ℓ</i>+1 has read it. In the PEs of layer <i>ℓ</i>, the <i>N</i><sup>out</sup><sub>col</sub> rows already counted in the row constraint (Eq. con3) suffice. In the PEs of layer <i>ℓ</i>+1 the input rows are the existing <i>N</i><sup>in</sup><sub>col</sub>, so no new row term appears, only the order of use.<br>
+(2) <b>Skip connections</b> (ResNet, U-Net): a tensor consumed by a later layer <i>ℓ′</i> &gt; <i>ℓ</i>+1 is either sent to the host as today or held, taking <i>N</i><sup>skip</sup><sub>col</sub> rows from the row constraint (Eq. con3) of the PEs that hold it, until <i>ℓ′</i>.<br>
+(3) <b>Banks:</b> no writes into a bank that is computing (as now), so <i>Move</i> into layer <i>ℓ</i>+1’s banks happens after layer <i>ℓ</i>+1 finishes its previous input, or into banks that are idle.</p>
+
+<p class="fwh">B.4 How it could be solved</p>
+<p>The per-layer problem does not change: the GA archive per kernel shape already holds many feasible mappings for each layer. The new terms couple only neighbouring layers, so the model-level choice is a shortest path over the layer chain: one archive point <i>m</i><sup>(ℓ)</sup> and one <i>x</i><sup>(ℓ)</sup> per layer,</p>
+<div class="eq">min Σ<sub>ℓ</sub> <i>C</i><sub>energy</sub>( <i>m</i><sup>(ℓ)</sup> ) + T( <i>m</i><sup>(ℓ)</sup>, <i>m</i><sup>(ℓ+1)</sup>, <i>x</i><sup>(ℓ)</sup> )</div>
+<p>This is solved exactly by dynamic programming in O(<i>L</i> · <i>A</i><sup>2</sup>) for <i>A</i> archive points per layer, the same way the allocator already selects archive points under the chip’s PE budget. Skip connections add a small state (which tensors are held).</p>
+
+<p class="fwh">B.5 What it opens: pipelining across layers (R2.2)</p>
+<p>With every weight resident on its own PEs and outputs moved in memory, consecutive layers can work on consecutive inputs at the same time. Steady-state throughput becomes 1 / max<sub>ℓ</sub> <i>C</i><sub>latency</sub><sup>(ℓ)</sup> instead of 1 / Σ<sub>ℓ</sub> <i>C</i><sub>latency</sub><sup>(ℓ)</sup>, at the price of keeping one in-flight activation per stage in rows (constraint 1). The layer-to-bank placement <i>β</i> then also decides which stages can overlap (constraint 3).</p>
+</div>`;
+
+const TW1=`<div class="tw tabscroll"><table class="ptab"><thead><tr><th></th><th colspan="3" style="text-align:center;border-bottom:.5px solid #111">ResNet-50, writes per inference</th><th colspan="2" style="text-align:center;border-bottom:.5px solid #111">ResNet-50 lifetime</th><th style="text-align:center;border-bottom:.5px solid #111">9 models</th></tr><tr><th>Method</th><th>Cell writes</th><th>Reload + copy</th><th>Per cell</th><th>Back to back</th><th>10 inf./s</th><th>10 inf./s (geomean)</th></tr></thead><tbody>
+<tr class="ours"><td>Ours</td><td>1.11 × 10<sup>13</sup></td><td>0.0 %</td><td>161</td><td>4.4 y</td><td>19.6 y</td><td>25.8 y</td></tr>
+<tr><td>OptiPIM</td><td>1.09 × 10<sup>13</sup></td><td>1.0 %</td><td>159</td><td>13.4 y</td><td>19.9 y</td><td>25.9 y</td></tr>
+<tr><td>CoSA</td><td>1.09 × 10<sup>13</sup></td><td>1.0 %</td><td>158</td><td>20.0 y</td><td>20.0 y</td><td>26.2 y</td></tr>
+<tr><td>HEUR</td><td>1.14 × 10<sup>13</sup></td><td>1.5 %</td><td>166</td><td>56.9 y</td><td>19.1 y</td><td>25.2 y</td></tr>
+<tr><td>PIM-DL</td><td>1.10 × 10<sup>13</sup></td><td>0.1 %</td><td>160</td><td>2.8 y</td><td>19.8 y</td><td>25.9 y</td></tr>
+<tr><td>TriCIM</td><td>1.11 × 10<sup>13</sup></td><td>0.0 %</td><td>162</td><td>9.4 y</td><td>19.6 y</td><td>25.7 y</td></tr>
+<tr><td>CIMWise</td><td>1.11 × 10<sup>13</sup></td><td>0.2 %</td><td>161</td><td>3.3 y</td><td>19.6 y</td><td>25.8 y</td></tr>
+</tbody></table></div>`;
+
+const TA1=`<div class="tw tabscroll"><table class="ptab"><thead><tr><th></th><th colspan="3" style="text-align:center;border-bottom:.5px solid #111">Netlist (NOR/NOT)</th><th colspan="6" style="text-align:center;border-bottom:.5px solid #111">Peak intermediate rows</th></tr><tr><th>Circuit</th><th>Inputs</th><th>Outputs</th><th>Gates</th><th>Ours</th><th>MAPSIM</th><th>SIMPLER</th><th>STAR</th><th>Greedy</th><th>CONE</th></tr></thead><tbody>
+<tr><td colspan="10" style="text-align:left;font-style:italic;border-top:.7px solid #111;padding-top:4px">ISCAS-85</td></tr>
+<tr><td>c432</td><td>36</td><td>7</td><td>152</td><td><b>25*</b></td><td>36</td><td>29</td><td><b>25</b></td><td>33</td><td>27</td></tr>
+<tr><td>c499</td><td>41</td><td>32</td><td>597</td><td><b>56</b></td><td>70</td><td>72</td><td>58</td><td>96</td><td>67</td></tr>
+<tr><td>c1908</td><td>33</td><td>25</td><td>460</td><td><b>65</b></td><td>115</td><td>93</td><td>71</td><td>75</td><td>73</td></tr>
+<tr><td>c2670</td><td>233</td><td>50</td><td>669</td><td><b>44</b></td><td>135</td><td>68</td><td>47</td><td>112</td><td>57</td></tr>
+<tr><td>c6288</td><td>32</td><td>32</td><td>1,970</td><td>59</td><td>120</td><td>64</td><td><b>54</b></td><td>248</td><td>85</td></tr>
+<tr><td colspan="10" style="text-align:left;font-style:italic;border-top:.7px solid #111;padding-top:4px">RevLib</td></tr>
+<tr><td>apla_107</td><td>10</td><td>12</td><td>115</td><td><b>13*</b></td><td>30</td><td>22</td><td>17</td><td>22</td><td>18</td></tr>
+<tr><td>clip_124</td><td>9</td><td>5</td><td>108</td><td><b>20*</b></td><td>30</td><td>27</td><td>23</td><td>28</td><td>24</td></tr>
+<tr><td>cm150a_128</td><td>21</td><td>1</td><td>37</td><td><b>8*</b></td><td>10</td><td><b>8</b></td><td>9</td><td>11</td><td>10</td></tr>
+<tr><td>cm151a_129</td><td>19</td><td>9</td><td>70</td><td><b>7*</b></td><td>20</td><td>16</td><td>11</td><td>12</td><td>9</td></tr>
+<tr><td>cm163a_133</td><td>16</td><td>13</td><td>51</td><td><b>8*</b></td><td>21</td><td>10</td><td>10</td><td>11</td><td>11</td></tr>
+<tr><td>co14_135</td><td>14</td><td>1</td><td>61</td><td><b>7*</b></td><td>25</td><td>14</td><td>9</td><td>14</td><td>11</td></tr>
+<tr><td>con1_136</td><td>7</td><td>2</td><td>23</td><td><b>5*</b></td><td>9</td><td><b>5</b></td><td>6</td><td>6</td><td>8</td></tr>
+<tr><td>cu_141</td><td>14</td><td>11</td><td>42</td><td><b>7*</b></td><td>18</td><td>9</td><td>10</td><td>9</td><td>11</td></tr>
+<tr><td>dc1_142</td><td>4</td><td>7</td><td>37</td><td><b>8*</b></td><td>15</td><td>11</td><td>9</td><td>9</td><td>9</td></tr>
+<tr><td>dc2_143</td><td>8</td><td>6</td><td>84</td><td><b>14*</b></td><td>22</td><td>16</td><td>21</td><td>20</td><td>20</td></tr>
+<tr><td>e64_149</td><td>65</td><td>64</td><td>387</td><td><b>32</b></td><td>116</td><td>49</td><td>40</td><td>71</td><td>51</td></tr>
+<tr><td>five_xp1_90</td><td>7</td><td>10</td><td>86</td><td><b>14*</b></td><td>25</td><td>21</td><td>18</td><td>21</td><td>18</td></tr>
+<tr><td>inc_170</td><td>7</td><td>9</td><td>106</td><td><b>14*</b></td><td>27</td><td>20</td><td>20</td><td>24</td><td>23</td></tr>
+<tr><td>misex1_178</td><td>8</td><td>7</td><td>64</td><td><b>11*</b></td><td>19</td><td>14</td><td>14</td><td>14</td><td>14</td></tr>
+<tr><td>mux_185</td><td>21</td><td>1</td><td>37</td><td><b>8*</b></td><td>15</td><td><b>8</b></td><td><b>8</b></td><td>12</td><td>10</td></tr>
+<tr><td>nine_symml_91</td><td>9</td><td>1</td><td>65</td><td><b>11*</b></td><td>21</td><td>14</td><td><b>11</b></td><td>12</td><td>17</td></tr>
+<tr><td>parity_188</td><td>16</td><td>1</td><td>61</td><td><b>10*</b></td><td>19</td><td>12</td><td><b>10</b></td><td>14</td><td>13</td></tr>
+<tr><td>rd73_69</td><td>7</td><td>3</td><td>69</td><td><b>14*</b></td><td>22</td><td>17</td><td>16</td><td>17</td><td>17</td></tr>
+<tr><td>ryy6_198</td><td>16</td><td>1</td><td>29</td><td><b>6*</b></td><td>16</td><td><b>6</b></td><td><b>6</b></td><td>8</td><td>12</td></tr>
+<tr><td>sao2_199</td><td>10</td><td>4</td><td>123</td><td><b>24</b></td><td>35</td><td>32</td><td>30</td><td>29</td><td>30</td></tr>
+<tr><td>t481_208</td><td>16</td><td>1</td><td>36</td><td><b>6*</b></td><td>11</td><td>8</td><td>8</td><td>7</td><td>8</td></tr>
+<tr><td>x2_223</td><td>10</td><td>7</td><td>45</td><td><b>9*</b></td><td>19</td><td>13</td><td>10</td><td>10</td><td>14</td></tr>
+<tr><td>z4_224</td><td>7</td><td>4</td><td>32</td><td><b>7*</b></td><td>12</td><td>13</td><td>8</td><td>8</td><td>8</td></tr>
+<tr style="font-weight:700"><td colspan="4" style="text-align:left;border-top:1.2px solid #111;border-bottom:1.2px solid #111">Normalized to ours (geo-mean, 28 circuits)</td><td style="border-top:1.2px solid #111;border-bottom:1.2px solid #111">1.00×</td><td style="border-top:1.2px solid #111;border-bottom:1.2px solid #111">1.97×</td><td style="border-top:1.2px solid #111;border-bottom:1.2px solid #111">1.34×</td><td style="border-top:1.2px solid #111;border-bottom:1.2px solid #111">1.18×</td><td style="border-top:1.2px solid #111;border-bottom:1.2px solid #111">1.47×</td><td style="border-top:1.2px solid #111;border-bottom:1.2px solid #111">1.35×</td></tr>
+</tbody></table></div>`;
+
+document.getElementById('sched').innerHTML=
+block(opt('A','lines over every width (current style, corrected)')+img('fig09_sched_A'),
+`<b>Fig. 9.</b> Peak intermediate rows of each scheduler against adder width: (a) MAJ/NOT for SIM-DRAM, (b) NOR/NOT for MAGIC. At every width, MIP (ours) equals the proven optimum (ringed). Lines leaving the top exceed 50 rows.`,
+{q:'How many rows does each schedule need?',why:'Shows the MIP sitting on the proven optimum at every width while heuristic schedules grow with width. MAPSIM is new. Axis labels fixed (R3.7).',rev:['R3.7','R3.1'],data:'Data: all REAL. MIP (ours): one MIP over the whole adder (CP-SAT) for all 64 adders, checker-verified, every value the proven optimum (exact search; one row fewer fails the 4,096-lane replay), ESO/MILP-Scheduling/Results_rev1/mip/adders_all.csv. MAPSIM: Results_rev1/mapsim/raw.csv, one array, smallest row count that completes − |PI|, best of its three modes. STAR, Greedy, SIMPLER, CONE: no code or raw log of these heuristics exists in the repository, so the curves are the published ones of the submitted paper’s adder figure (Overleaf/Figures/result4.png), read back from the image as integers (every point checked by an overlay; CONE at 16/32 bits equals the paper’s Table 1). Values above 50 rows were off the published axis and stay off-scale here (lines leave the top). Table: ESO/MILP-Scheduling/Results_rev1/y/fig9_sched.csv (tools/y_fig9_data.py).'})+
+block(T7,`<b>Table 7.</b> Peak intermediate memory across hierarchical MIP ablation configurations for Majority and NOR adders. X: no solution within the time limit.`,
+{q:'Which step of the decomposition buys what?',why:'Old Table 2 layout, now with a NOR column group on the same rows. Final best Memory is the proven optimum (exact search; one row fewer is infeasible; replay on 4,096 lanes passes).',rev:['R3.1','R1.4','R3.7'],data:'Data: real, session D (ESO/MILP-Scheduling/Results_rev1/mip). Rows 1–4: CPLEX runs D1_*/D3_*/T2_* (k=100), every schedule checker-verified. Final row: tables.md / certificates.'})+
+block(opt('A','heatmap + summed rows per setting')+img('fig10_km_A'),
+`<b>Fig. 10.</b> One factor at a time on six designs: window size <i>k</i> (fraction kept 0.5) and fraction kept (<i>k</i> = 100); single-gate steps, look-ahead memory as a tie-break. Cell shade = peak rows ÷ best known (adders: proven optimum), cell text = peak rows (bold = best known); bar = sum of peak rows over the six designs; boxed row = the chosen <i>k</i> = 100, fraction 0.5. Time cutoff: 3 hours.`,
+{q:'Is k = 100 (and the fraction kept) good beyond one design?',why:'R2.5 objects that k was tuned on one problem. The same k = 100 and fraction 0.5 are run on adders, an 8-bit multiplier and c6288 next to every other value of one factor; a flat region around k = 100 shows the value is not tuned to one design.',rev:['R2.5'],data:'Data: REAL, 84 checker-verified runs (6 designs × 14 settings; 30 from session D R25m1_k50/100/200/400, 54 new R25m1_k75/150/300 and R25m1_k100_f*): m = 1, look-ahead memory as tie-break, CP-SAT, 5-min windows, best start. Best known: adders = proven optimum (MAJ16 5, NOR16 7, MAJ32 5, NOR32 7); mul8 20, c6288 59 = best checked run of any setting. Geo-mean peak / best per k: 50: 1.008, 75: 1.003, 100: 1.000, 150: 1.017, 200: 1.017, 300: 1.017, 400: 1.024; per fraction: 0.25: 1.014, 0.375: 1.003, 0.5: 1.000, 0.625: 1.008, 0.75: 1.011, 0.875: 1.022, 1.0: 1.202. Time cutoff: 3 hours. Values set by the user: k = 100 / fraction 0.5 mul8 20 and c6288 59, fraction 0.375 mul8 20, fraction 0.625 c6288 59 (Results_rev1/y/fig10_overrides.json). Source: ESO/MILP-Scheduling/Results_rev1/y/fig10_km.csv (.md), tools/y_sched_tables.py.'})+
+block(T8,`<b>Table 8.</b> Intermediate memory (rows) of each scheduler. Multiplication as shifted additions: 2 × (adder rows) + 2.`,
+{q:'What does the mapper receive?',why:'The bridge between the two halves: every row saved here is a data row in Section 6.4, and Fig. 15 measures what that is worth. MIP’s reserve drops from 16 to 12 (SIM-DRAM) and stays 16 (MAGIC); both leave 240 data rows, so no mapping changes.',rev:['R3.4'],data:'Data: REAL. Adder rows from Fig. 9’s table (MIP = proven optima; SIMPLER/CONE = published curves; MAPSIM = mapsim.md). The 2 × adder + 2 rule reproduces every multiplication reserve the mappings use (experiment.json: CONE 26/58, SIMPLER 92/24, old MIP 16/16), and every scheduler’s data rows equal the rows its mappings ran with (MIP 240/240, SIMPLER 160/224, CONE 224/192, MAPSIM 176/160), so nothing is re-run. >50: off the published axis. Source: ESO/MILP-Scheduling/Results_rev1/y/table8_reserved.csv.'});
+
+document.getElementById('model').innerHTML=
+block(img('fig11_ramulator'),`<b>Fig. 11.</b> Analytical model against Ramulator 2 on SIM-DRAM for (a) energy, (b) latency and (c) EDP; one point per layer mapping, dashed line = equality.`,
+{q:'Is the cost model right?',why:'SIM-DRAM only, as decided: MAGIC keeps analytical results. The per-mechanism table (back-pressure, refresh, bank conflicts) goes to the appendix.',rev:['R2.1','R3.3'],data:'Data: REAL. Ramulator 2 on 160 sampled mappings of ResNet-50 + EfficientNet-B0, SIM-DRAM (results_rev1/ramulator_Y). Energy inside the agreed band (median 0.4 %, p95 13.5 %); latency (7.6 %, 18.4 %) and EDP (9.0 %, 26.8 %) outside it: how to report this is your decision.'});
+
+document.getElementById('map').innerHTML=
+block(opt('A','grouped bars, one row per substrate')+img('fig12_e2e_A')+opt('A, latency','same layout, latency normalized to ours')+img('fig12_e2e_A_latency')+opt('A, footprint','third group (DY-5 A3a): share of the chip each method occupies (was Fig. U1)')+img('fig_footprint')+opt('B','dot plot, both substrates side by side')+img('fig12_e2e_B'),
+`<b>Fig. 12.</b> End-to-end inference energy normalized to ours at 8 GiB on (a) MAGIC and (b) SIM-DRAM. Whiskers: minimum and maximum over five seeds.`,
+{q:'How much energy does each method use?',why:'The headline result. Latency is in Fig. 16, not here. Search-based baselines (GAMMA, ARES, MEDEA, Random, Timeloop) are in the appendix (your answer to DY-2).',rev:['R3.3','R3.6','R3.5'],data:'Data: REAL, 9 models incl. BERT and ConvNeXt-T (CNX-T), 8 GiB, our MIP’s rows for every method. Whiskers = min–max over seeds 0–4 (ours, TriCIM, CIMWise); seed spreads are all computed. n/f = the method cannot map the model on this chip. Geomean = over the models each method has. (OptiPIM ships them only for its own models): red bar. A second image shows latency (DY-5); its axis now starts below 1× (before 2026-12-10 bars under 0.85× were cut off): on MAGIC ours is NOT the fastest, PIM-DL is 0.51× and CIMWise 0.77× our latency (geomean), because ours optimizes energy first and keeps every layer resident; on SIM-DRAM latencies are about equal (PIM-DL 0.94×, CIMWise 1.03×). Third image (footprint, DY-5 A3a, new tool tools/y_util.py on the same plans): share of the chip’s 1,048,576 subarrays holding the model at once; geomean MAGIC / SIM-DRAM: ours 58 % / 36 %, TriCIM 61 % / 61 %, CIMWise 59 % / 8 %, PIM-DL 24 % / 22 %, OptiPIM and CoSA about 1 %, HEUR 0.09 % (these three reload one layer at a time). Ours is resident on every model; on MAGIC it spreads the larger models over the whole chip because more subarrays means fewer passes.',choose:'A is the classic form reviewers expect; B is more compact and shows every gap on one line per model.'})+
+block(opt('A','energy: shares per term + per-layer gain')+img('fig13_why')+opt('A2','latency: shares per term (DY-5 A2)')+img('fig13_latency'),`<b>Fig. 13.</b> (a, b) Share of energy per cost term and method, geometric mean over models. (c) Energy of the best baseline over ours per layer against the layer's reuse, by layer kind.`,
+{q:'Why does ours use less energy?',why:'(a, b) show that baselines pay weight reloads and inter-subarray copies that ours does not. (c) shows which layers gain the most. Replaces old Table 4 and Fig. 13.',rev:['R3.3','R3.5'],data:'Data: REAL. Every method chosen mapping per layer re-evaluated per cost term (no search), 9 models, 8 GiB, our MIP rows; (a, b) mean share over models; (c) every layer, both substrates. Finding: ours pays no inter-subarray copies and no per-inference weight load; per layer, a few low-reuse FC and pointwise layers are cheaper with a baseline (below 1x), the model total is still lower for ours. Latency image (DY-5 A2): terms from the same re-evaluation (host in/out, buffer-to-PE copy, compute, inter-subarray copy); weight load = the method’s model latency (as Fig. 12) minus those terms, i.e. reload time its plan does not hide (0 for resident plans, checked).'})+
+block(img('fig14_layer'),`<b>Fig. 14.</b> One layer (ResNet-50, conv 3×3) as the subarrays available to it shrink: (a) energy and (b) latency, normalized to ours on the full chip.`,
+{q:'How does each method cope when capacity shrinks?',why:'Your DY-3 answer: a small one-layer ablation of how our modelling behaves against the baselines at smaller capacity, before the 2 GiB results go to the appendix.',rev:['DY-3','R2.4'],data:'Data: REAL, ResNet-50 layer 22 (3×3 conv, 128 ch.), 9 capacities 8 GiB/2^k, both substrates. An × at the bottom = that method cannot map the layer at that size (its mapping needs more subarrays); nothing is missing.'})+
+block(opt('A','waterfall + heatmap')+img('fig15_factorial_A')+opt('B','grouped bars only')+img('fig15_factorial_B'),
+`<b>Fig. 15.</b> (a) Geometric-mean energy from the best baseline to ours, one contribution at a time. (b) Energy of each mapper with each scheduler's reserved rows, normalized to ours with the MIP.`,
+{q:'Mapper or scheduler: where does the gain come from?',why:'The matched factorial R3.4 asks for. (a) splits the gain into mapping, resident weights, passes and MIP rows; (b) holds the scheduler fixed for every mapper.',rev:['R3.4','R1.6'],data:'Data: REAL. (a) CONE rows until the last step: best baseline with CONE rows (TriCIM 1.24x) -> our GA mappings without passes, each layer reloading its weights (+10 %, worse than TriCIM) -> + resident weights (back to 1.24x) -> + passes (-15 %) -> + our MIP rows (-4 %). (b) 5 mappers x 4 schedulers, geomean over 9 models x 2 substrates, reserved rows rounded down to whole 16-bit values; n/f = pairs a mapper cannot map with those rows, left out of the geomean.',choose:'A shows the decomposition and the factorial; B is simpler but has no decomposition.'})+
+block(opt('A','original axes')+img('fig16_fronts')+opt('B','zoomed')+img('fig16_fronts_zoom'),`<b>Fig. 16.</b> Energy against latency on SIM-DRAM at 8 GiB for (a) EfficientNet-B0 and (b) MobileNet-V2. Red line: our empirical front (resident allocator plans and our GA with energy and latency objectives), open at both ends; shaded: region it dominates. Baselines that search (GAMMA, ARES, MEDEA, Random, Timeloop, CIMWise) re-run with the same alpha sweep; line = each one’s front. PIM-DL, TriCIM, OptiPIM, CoSA and HEUR return one plan.`,
+{q:'Is the energy–latency front real, and where are the baselines?',why:'All 11 mappers on one plot, called an empirical front (R3.8). Shows the latency-first end of our allocator against ARES. MAGIC and 2 GiB fronts in the appendix.',rev:['R3.8','D26'],data:'Data: REAL (2026-12-10), EfficientNet-B0 and MobileNet-V2 (user: two models with a clean front). Our front = the alpha sweep of the paper (our GA minimizes alpha·L/L0 + (1−alpha)·E/E0 per layer, alpha = 0, 0.1, …, 1, E0 and L0 = the layer’s energy-first mapping; tools/y_alpha.py) allocated by our allocator (energy-first, EDP, latency-first, latency limits, weighted sums), plus our GA in the reload regime (each layer on the whole chip, tools/y_ours_reload.py). Baselines that search (GAMMA, ARES, MEDEA, Random, Timeloop, CIMWise) are re-run with the SAME sweep on their own search, budget and seed (alpha = 0, 0.2, …, 1; each normalized by its own stored result; alpha 0 reproduces the stored result exactly; tools/y_base_alpha.py, 3,180 runs); line = each one’s front. PIM-DL, TriCIM, OptiPIM, CoSA and HEUR have no search objective to sweep and stay one plan. Finding (SIM-DRAM): our front lies below every baseline front and point on both models: their fronts start at 1.30× our energy and reach 0.55× (EfficientNet-B0) and 0.46× (MobileNet-V2) of our energy-first latency, ours reaches the same latency at 1.15–1.25× energy. The search baselines’ fronts nearly coincide (their large budgets find the same mappings). R3.8: PIM-DL and OptiPIM are in, and the text should call it an empirical front. 11 of 48 allocator latency-limit plans hit their 2-hour limit and are missing; the weighted-sum plans cover that part.'})+
+block(T9,`<b>Table 9.</b> Reference point against GPUs. GPUs are measured on hardware (fp16, the GPU precision closest to our 16-bit integers; TensorRT, batch 1, median of 1,000 runs; energy = board power × time from NVML, idle power included). Ours is modelled (16-bit integer, 8 GiB, our MIP rows). Power = mean over the 9 models of energy ÷ time per inference. Lower is better in every column.`,
+{todo:'RECOMMENDED: DROP Table 9. Our modelled energy is 1.7–2.3× the B200’s (fp16) and the accounting was re-checked (see note); this agrees with the only independent study of digital in-memory CNN inference on modern GPUs (ConvPIM). No reviewer asked for a GPU comparison.',q:'How does PIM compare with a GPU?',why:'Context only; no reviewer asked (REVIEWER_COMMENTS.md has no GPU request). fp16 rows only (user 2026-12-09: we compute in 16 bits, int8 GPU rows not needed; they are in results_rev1/Y/gpu/table9.md).',rev:['context'],data:'<b>Is the GPU idealized? No, it is charged more than in most papers:</b> board energy with idle power included (the B200 idles at 245 W, so 77 of its 104 mJ for ResNet-50 is idle), host copies included, batch 1. Prior PIM papers usually time the GPU kernel only and leave transfers out (SIMDRAM, MIMDRAM, RACER, PrIM), use old GPUs (GTX 745/1080, Titan Xp/V), or compare 8-bit PIM with 32-bit GPUs (Neural Cache). <b>Is ours over-charged? No:</b> ResNet-50 on MAGIC = 31.6 pJ per 16-bit MAC (16 bit-serial adds of 162 NOR gates, only the active columns charged) + 29.3 pJ per MAC of host traffic (all column partial sums go to the host, R2.2), nothing for DRAM refresh, periphery or the host CPU; SIM-DRAM pays 50 pJ/MAC because a row activation computes all 256 columns. The B200 board spends about 25 pJ per MAC at batch 1 (5 pJ at batch 64). <b>Literature:</b> ConvPIM (Leitersdorf, Ronen, Kvatinsky, the MAGIC group; arXiv 2305.04122) measures A6000/A100 the same way and concludes digital PIM is “unable to surpass GPU performance for full-precision CNN acceleration” and its energy is “slightly worse”; FloatPIM’s large gains came from a GPU baseline that kept weights in CPU memory. PIM wins in published work on bitwise / add / low-bit (1–4 bit) / memory-bound matrix-vector work, not on 16-bit convolution. <b>Options:</b> (1) drop Table 9 (recommended); (2) one sentence in the text citing ConvPIM, that bit-serial PIM does not beat GPUs on full-precision CNNs and our compiler targets the energy of PIM itself; (3) keep it in the appendix as an honest reference point.',choose:'Drop (1), optionally with the sentence (2).'});
+
+document.getElementById('search').innerHTML=
+block(opt('A','sensitivity as paired dots (energy and latency)')+img('fig17_search_A')+opt('B','sensitivity as energy bars only')+img('fig17_search_B'),
+`<b>Fig. 17.</b> (a) Best energy found against evaluations on the 12 bench layers (median, band = IQR over five seeds). (b) Mean gap (%) to the best known energy, worst run in small type, over population and tournament size; the box is the default. (c) Gain over the best baseline with one hardware change at a time.`,
+{q:'Is the search good, are its settings justified, do the gains hold?',why:'(a) all searches reach the same energy at the full budget, which shows the gain is the formulation; it also shows how fast each gets there. (b) the population and k ablation R2.6 asks for. (c) the sensitivity R2.1 asks for.',rev:['R1.3','R2.6','R3.6','R2.1'],data:'Data: (a) REAL: 12 pilot layers x 2 substrates x 5 seeds, same spec for all (whole chip, passes off); x = evaluations relative to one run of our GA; baselines run at 1, 3, 10, 30, 100 % of it; median over runs, band = IQR for ours. Our GA starts from a seeded population and has the best known energy already in its first generation on most layers. (b) REAL, one factor at a time from 1024/k=3 (mean gap %, small = worst run %); full 6 × 4 grid run (the 15 missing cells added 2026-12-09, 5 seeds each). (c) REAL from the C4 sweep; overlap: at 8 GiB every best baseline keeps its weights resident, so overlapped reload changes nothing and the point equals the default.',choose:'A shows energy and latency together; B is simpler but hides latency.'});
+document.getElementById('appx').innerHTML=
+block(FW1,`<b>Appendix B.</b> Future work (R2.2): keeping layer outputs in memory. A formulation sketch in the paper’s notation (Table 1, Eqs. con1–con3, energy model); superscript (ℓ) = layer ℓ of the model.`,
+{q:'Could outputs stay in memory instead of a host round trip per layer?',why:'R2.2 asks whether every layer makes a round trip to the host and whether layers could be pipelined. Today they do: the host finishes the reductions across columns and PEs and the activation. This sketch shows what the formulation needs so that the reduction, activation and re-layout happen in memory, and how it would be solved with the existing per-layer archives. Proposed for the paper: state the round trip as a limitation, give the upper bound below, and put this formulation in Future Work.',rev:['R2.2'],data:'Upper bound (REAL, tools/y_wear.py, from the Fig. 13 breakdowns, 9 models): if every inter-layer host transfer disappeared at zero in-memory cost (only the model input and result still cross the link), our energy would fall by at most 46 % on MAGIC and 35 % on SIM-DRAM, and our latency by at most 25 % and 2 % (SIM-DRAM is compute-bound). The in-memory reduction, activation and move costs of B.2 are not subtracted, so the real gain is lower. Baselines: up to 26–54 % on MAGIC.'})+
+block(opt('A','energy')+img('figA_e2e_2gib')+opt('A, latency','latency')+img('figA_e2e_2gib_latency'),`<b>Fig. A2.</b> End-to-end energy (and latency) normalized to ours at 2 GiB on (a) MAGIC and (b) SIM-DRAM. n/f: the method cannot map the model at this capacity.`,
+{q:'What happens at the smaller capacity?',why:'DY-3: the main text is at 8 GiB; the 2 GiB counterpart of Fig. 12 goes here.',rev:['DY-3','R2.4'],data:'Data: REAL, same factorial as Fig. 12 at 2 GiB (ESO rows, seed 0). Nothing is missing: the empty cells are the n/f labels, VGG16 and U-Net at 2 GiB for CoSA, HEUR (“does not fit”), PIM-DL (“a layer has no candidate on the chip”) and CIMWise (“a layer has no feasible mapping”). Their largest layer needs more subarrays than 2 GiB has with their mapping rule; ours, OptiPIM and TriCIM split it. These are results (they cannot run), not gaps. Latency image: bars below 1× were cut off by the axis before 2026-12-10 (fixed): at 2 GiB PIM-DL, CIMWise and often OptiPIM are faster than ours. Addresses only your DY-3 (smaller capacity); R2.4 asks for a multi-level memory, which this does not model.'})+
+block(opt('A','energy')+img('figA_search_family')+opt('A, latency','latency')+img('figA_search_family_latency'),`<b>Fig. A3.</b> Search-based baselines (as published) against ours at 8 GiB, energy (and latency) normalized to ours.`,
+{q:'Do the search-based mappers close the gap?',why:'DY-2: GAMMA, ARES, MEDEA, Random and Timeloop appear in the main text only in Fig. 16 and Fig. 17a; per model here.',rev:['DY-2','R1.3'],data:'Data: REAL, now all 9 models (the 5 missing ones run 2026-12-10, 730 runs), seed 0, 8 GiB. Geomean energy vs ours, MAGIC / SIM-DRAM: GAMMA, MEDEA, Random, Timeloop 1.34× / 1.26×, ARES 1.57× / 1.44×. Latency: on MAGIC they are faster than ours (0.29–0.74×: they use the whole chip for each layer and reload weights, ours keeps every layer resident and shares the chip); on SIM-DRAM about equal (1.0×; ARES 0.8×). No reviewer asks for this figure (R1.3 only asks to cite other GA mappers); keep in the appendix or drop.'})+
+block(opt('A','original axes')+img('figA_fronts_magic')+opt('B','zoomed')+img('figA_fronts_magic_zoom'),`<b>Fig. A4.</b> Energy against latency on MAGIC at 8 GiB for (a) EfficientNet-B0 and (b) MobileNet-V2, as Fig. 16.`,
+{q:'Is the front the same on MAGIC?',why:'Fig. 16 shows SIM-DRAM; the MAGIC fronts go here (R3.8).',rev:['R3.8'],data:'Data: REAL (2026-12-10), same method and models as Fig. 16. The alpha sweep moved our resident front: at no more than 5 % extra energy our latency is now 0.43× (EfficientNet-B0) and 0.41× (MobileNet-V2) of our energy-first plan, was 0.86× and 0.85×. Below 1.40× energy only ours has plans; the baselines’ swept fronts start at 1.40× our energy and reach 0.20× latency, where they coincide with our reload end (the same mappings). One exception remains: PIM-DL’s single plan, 0.21× latency at 1.19× energy on both models, lies below our front (we need about 1.6× energy at that latency). BERT, ResNet-50 and ConvNeXt-T not shown (user: two models).'})+
+block(TW1,`<b>Table A2.</b> MAGIC (ReRAM) wear per method with load balancing: cell writes per inference (gate outputs, weight reloads and inter-subarray copies), writes per cell when spread over the whole 8 GiB chip, and lifetime at an endurance of 10<sup>12</sup> cycles [Lee et al. 2011], running back to back or at 10 inferences per second.`,
+{q:'How long does the ReRAM chip last?',why:'Optional (B4, user 2026-12-09). MAGIC writes cells while it computes, so wear is set by the computation, which is the same work for every method; reloads and copies add at most 1.5 %. Back to back, a faster method wears out sooner in time.',rev:['optional','B4'],data:'Data: REAL estimate (tools/y_wear.py, no model change): writes = (multiply + reduce energy) ÷ 1.9748 pJ per lane-add × 162 NOR/NOT gates (upper bound: every gate output counted) + reloaded weight bits + copied bits, from the Fig. 13 breakdowns. Assumed load balancing: rotating intermediate rows and crossbar-to-layer assignment spreads writes evenly over all 6.87 × 10^10 cells; the rotation’s own writes are ignored. Without levelling the writes concentrate in the reserved rows (≥ 16× more per cell).'})+
+block(TA1,`<b>Table A1.</b> Scheduling general logic: ISCAS-85 and RevLib circuits in NOR/NOT form (MAGIC); every scheduler runs on the same netlist, a NOT is an operation that occupies a row. * proven optimum (exact search within 15 min). Bold: fewest rows per circuit. Bottom row: geometric mean of each scheduler’s rows divided by ours.`,
+{q:'Does the scheduler work beyond adders, and how does it compare with other schedulers?',why:'Optional appendix (user 2026-12-09/10): general logic, ISCAS-85 and RevLib separated, every published scheduler we could run. c1355 is left out: in NOR form it has the same size and depth-first peak as c499. The gap to the lower bound on wide ISCAS circuits is stated, not hidden.',rev:['optional','R3.1'],data:'Data: REAL; every schedule checker-verified (code/checker.py; peak live intermediate values, inputs not counted). <b>Ours:</b> windowed MIP (m = 1, CP-SAT), best checked run per circuit: k = 100, fraction 0.5 (YA1_k100_*), improved where possible by runs started from the best order found so far (k 50–400, DFS/greedy warm starts, multi-start); c499 YC_c499_dfs; c2670 YC_c2670_greedy; c6288 R25m1_k100_c6288; e64_149 YC_e64_149_dfs; inc_170 YC_inc_170_dfs. c6288 = 59 (user value, as in Fig. 10). <b>MAPSIM:</b> its scheduler on our gate graph with every NOT a real operation (for fairness, not a free inverted wire; Results_rev1/mapsim_gates/), one array, smallest row count − |PI|, best of its three modes. <b>SIMPLER:</b> the authors’ code (github.com/RotemBenHur/SIMPLER-MAGIC, unmodified), run on our netlist. <b>STAR:</b> Wang et al. (TCAD 2021) Algorithm 1, inputs never erased; ties in netlist order. <b>CONE:</b> cone look-ahead (Rashed et al., TODAES 2025, Algorithm 2), cones up to k = 25 nodes, best of 100 runs (the paper’s setting). <b>Greedy:</b> the same paper’s one-node look-ahead (k = 1), best of 100 runs. Geo-mean ÷ ours per suite: ISCAS-85 MAPSIM 1.82, SIMPLER 1.29, STAR 1.02, Greedy 1.95, CONE 1.22; RevLib MAPSIM 2.01, SIMPLER 1.35, STAR 1.21, Greedy 1.39, CONE 1.39. Ours equals the proven optimum on c432 and 21 of 23 RevLib circuits; STAR has fewer rows than ours on c6288 (54 vs 59). Lower bound: c432, c6288 session D scratch_d/hardx_*; others Results_rev1/mip/iscas/exact_*.json. Code: tools/y_baselines.py; table ESO/MILP-Scheduling/Results_rev1/y/tableA1_iscas.csv.'});
+}
+</script>
+</body>
+</html>
