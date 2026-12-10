@@ -1,0 +1,77 @@
+{
+ "add2_MAJ-NOT": {
+  "netlist": {
+   "netlist": "add2_MAJ-NOT",
+   "logic": "MAJ",
+   "inputs": 4,
+   "outputs": 3,
+   "gates": 16,
+   "nodes": 20,
+   "edges": 29,
+   "operand_refs": 29,
+   "sha1": "d4b42479d185f2694cb22cb74a6a8c8127967e27"
+  },
+  "trivial_lb": 3,
+  "exact": {
+   "optimum": 5,
+   "lower_bound": 5,
+   "steps": [
+    {
+     "B": 3,
+     "feasible": false,
+     "states": 14,
+     "seconds": 0.0
+    },
+    {
+     "B": 4,
+     "feasible": false,
+     "states": 27,
+     "seconds": 0.0
+    },
+    {
+     "B": 5,
+     "feasible": true,
+     "states": 13,
+     "seconds": 0.0
+    }
+   ],
+   "seconds": 0.000545501708984375,
+   "witness_checker_peak": 5,
+   "witness": [
+    9,
+    10,
+    14,
+    21,
+    6,
+    11,
+    12,
+    15,
+    17,
+    16,
+    18,
+    19,
+    13,
+    8,
+    20,
+    7
+   ]
+  },
+  "best_lower_bound": 5,
+  "replay": [
+   {
+    "schedule": "exact witness",
+    "peak": 5,
+    "replay_ok": true,
+    "wrong_lanes": 0,
+    "commands": 71,
+    "command_counts": {
+     "AAP": 56,
+     "AP": 12,
+     "COPY": 3
+    },
+    "fails_with_one_row_fewer": true,
+    "lanes": 4096
+   }
+  ]
+ }
+}

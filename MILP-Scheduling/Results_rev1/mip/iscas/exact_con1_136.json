@@ -1,0 +1,36 @@
+{
+ "net": "con1_136",
+ "netlist": {
+  "netlist": "con1_136",
+  "logic": "NOR",
+  "inputs": 7,
+  "outputs": 2,
+  "gates": 23,
+  "nodes": 30,
+  "edges": 40,
+  "operand_refs": 40,
+  "sha1": "302c8b0835944e8ab9ba9ccef4cca6880f81837a"
+ },
+ "dfs_peak": 5,
+ "dfs_ok": true,
+ "optimum": 5,
+ "lower_bound": 5,
+ "steps": [
+  [
+   4,
+   false,
+   23,
+   0.0
+  ],
+  [
+   5,
+   true,
+   23,
+   0.0
+  ]
+ ],
+ "seconds": 0.0,
+ "time_limit": 900.0,
+ "witness_checker_peak": 5,
+ "witness_ok": true
+}

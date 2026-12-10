@@ -1,0 +1,90 @@
+{
+ "adder_3bit": {
+  "netlist": {
+   "netlist": "adder_3bit",
+   "logic": "NOR",
+   "inputs": 7,
+   "outputs": 4,
+   "gates": 29,
+   "nodes": 36,
+   "edges": 55,
+   "operand_refs": 55,
+   "sha1": "5b83fa83a4b031a876ded1c7c0293f40202337d1"
+  },
+  "trivial_lb": 4,
+  "exact": {
+   "optimum": 6,
+   "lower_bound": 6,
+   "steps": [
+    {
+     "B": 4,
+     "feasible": false,
+     "states": 22,
+     "seconds": 0.0
+    },
+    {
+     "B": 5,
+     "feasible": false,
+     "states": 40,
+     "seconds": 0.0
+    },
+    {
+     "B": 6,
+     "feasible": true,
+     "states": 50,
+     "seconds": 0.0
+    }
+   ],
+   "seconds": 0.0010023117065429688,
+   "witness_checker_peak": 6,
+   "witness": [
+    17,
+    16,
+    18,
+    20,
+    19,
+    21,
+    23,
+    22,
+    24,
+    32,
+    33,
+    9,
+    25,
+    26,
+    27,
+    34,
+    35,
+    10,
+    14,
+    13,
+    15,
+    28,
+    29,
+    30,
+    36,
+    31,
+    12,
+    37,
+    11
+   ]
+  },
+  "best_lower_bound": 6,
+  "replay": [
+   {
+    "schedule": "exact witness",
+    "peak": 6,
+    "replay_ok": true,
+    "wrong_lanes": 0,
+    "commands": 62,
+    "command_counts": {
+     "INIT": 29,
+     "NOR": 29,
+     "COPY": 4
+    },
+    "fails_with_one_row_fewer": true,
+    "lanes": 4096
+   }
+  ]
+ }
+}

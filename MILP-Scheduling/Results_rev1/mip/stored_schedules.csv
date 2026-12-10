@@ -1,0 +1,53 @@
+log,netlist,target_M,time_limit_s,seconds,gates,scheduled,reported,checker_peak,verified,status
+test.sh.28443061.out,adder_3bit,30,3600,44.72,29,29,8.0,8,True,ok
+test.sh.28443318.out,add2_MAJ-NOT,30,,,,,,,,no schedule in log (run did not finish)
+test.sh.28462687.out,add2_MAJ-NOT,30,,,,,,,,no schedule in log (run did not finish)
+test.sh.28462744.out,add1_MAJ-NOT,30,,,,,,,,no schedule in log (run did not finish)
+test.sh.28462975.out,add1_MAJ-NOT,30,,,,,,,,no schedule in log (run did not finish)
+test.sh.28463080.out,add1_MAJ-NOT,30,,,,,,,,no schedule in log (run did not finish)
+test.sh.28463130.out,add1_MAJ-NOT,30,,,,,,,,no schedule in log (run did not finish)
+test.sh.28464359.out,add1_MAJ-NOT,30,,,,,,,,no schedule in log (run did not finish)
+test.sh.28471438.out,add1_MAJ-NOT,30,3600,0.05,4,4,3.0,3,True,ok
+test.sh.28471485.out,add16_MAJ-NOT,30,7200,137.3,168,0,0.0,0,False,"168 gates never computed (e.g. [51, 52, 53, 54, 55])"
+test.sh.28471660.out,add16_MAJ-NOT,30,7200,4576.49,168,168,8.0,8,True,ok
+test.sh.28471903.out,add5_MAJ-NOT,30,7200,77.35,49,49,5.000000003300009,5,True,ok
+test.sh.28471927.out,add3_MAJ-NOT,30,7200,21.86,27,27,5.0,5,True,ok
+test.sh.28521771.out,mul16_MAJ-NOT,30,,,,,,,,no schedule in log (run did not finish)
+test.sh.28522375.out,mul16_MAJ-NOT,30,3600,,,,,,,no schedule in log (run did not finish)
+test.sh.28522719.out,adder_16bit,30,21600,4352.31,162,162,7.0,7,True,ok
+test.sh.28523169.out,adder_16bit,30,21600,8998.38,162,162,7.0,7,True,ok
+test.sh.28639869.out,add16_MAJ-NOT,30,21600,21615.78,168,168,7.000000020299996,7,True,ok
+test.sh.29591809.out,add1_MAJ-NOT,-1,,0.26,4,4,3.0,3,True,ok
+test.sh.29592612.out,add1_MAJ-NOT,-1,,0.04,4,4,3.0,3,True,ok
+test.sh.29592613.out,add2_MAJ-NOT,-1,,0.98,16,16,5.000000001166667,5,True,ok
+test.sh.29592614.out,add3_MAJ-NOT,-1,,2.25,27,27,5.0,5,True,ok
+test.sh.29593276.out,add4_MAJ-NOT,-1,,8.59,38,38,5.0,5,True,ok
+test.sh.29593277.out,add5_MAJ-NOT,-1,,54.42,49,49,5.000000003300009,5,True,ok
+test.sh.29593278.out,add6_MAJ-NOT,-1,,319.35,60,60,5.000000543849058,5,True,ok
+test.sh.29593580.out,add7_MAJ-NOT,-1,,,,,,,,no schedule in log (run did not finish)
+test.sh.29593581.out,add8_MAJ-NOT,-1,,,,,,,,no schedule in log (run did not finish)
+test.sh.29594534.out,add9_MAJ-NOT,-1,,,,,,,,no schedule in log (run did not finish)
+test.sh.29594631_0.out,add1_MAJ-NOT,-1,,1.44,4,4,3.0,3,True,ok
+test.sh.29594631_1.out,add2_MAJ-NOT,-1,,1.89,16,16,5.000000001166667,5,True,ok
+test.sh.29594631_10.out,add11_MAJ-NOT,-1,,7215.24,113,113,6.000000000001002,6,True,ok
+test.sh.29594631_11.out,add12_MAJ-NOT,-1,,7206.95,124,124,6.000000003438537,6,True,ok
+test.sh.29594631_12.out,add13_MAJ-NOT,-1,,7209.35,135,135,7.0,7,True,ok
+test.sh.29594631_13.out,add14_MAJ-NOT,-1,,7210.24,146,146,6.0000000049819455,6,True,ok
+test.sh.29594631_14.out,add15_MAJ-NOT,-1,,7215.93,157,157,7.0,7,True,ok
+test.sh.29594631_15.out,add16_MAJ-NOT,-1,,7212.84,168,168,8.000000191256156,8,True,ok
+test.sh.29594631_2.out,add3_MAJ-NOT,-1,,4.78,27,27,5.0,5,True,ok
+test.sh.29594631_3.out,add4_MAJ-NOT,-1,,7.75,38,38,5.0,5,True,ok
+test.sh.29594631_4.out,add5_MAJ-NOT,-1,,55.37,49,49,5.000000003300009,5,True,ok
+test.sh.29594631_5.out,add6_MAJ-NOT,-1,,304.78,60,60,5.000000543849058,5,True,ok
+test.sh.29594631_6.out,add7_MAJ-NOT,-1,,428.85,69,69,5.0,5,True,ok
+test.sh.29594631_7.out,add8_MAJ-NOT,-1,,1084.9,80,80,5.0,5,True,ok
+test.sh.29594631_8.out,add9_MAJ-NOT,-1,,2680.66,89,89,5.0,5,True,ok
+test.sh.29594631_9.out,add10_MAJ-NOT,-1,,2325.01,102,102,5.0,5,True,ok
+test.sh.29597343_0.out,add32_MAJ-NOT,-1,,14564.45,344,344,163.0,163,True,ok
+test.sh.29597343_1.out,add31_MAJ-NOT,-1,,14514.86,333,333,165.0,165,True,ok
+test.sh.29597343_2.out,add30_MAJ-NOT,-1,,14543.85,322,322,166.0,166,True,ok
+test.sh.29597343_3.out,add25_MAJ-NOT,-1,,,,,,,,no schedule in log (run did not finish)
+test.sh.29597343_4.out,add18_MAJ-NOT,-1,,,,,,,,no schedule in log (run did not finish)
+test.sh.29609322_0.out,adder_32bit,-1,,,,,,,,no schedule in log (run did not finish)
+test.sh.29617661_0.out,add32_MAJ-NOT,-1,,,,,,,,no schedule in log (run did not finish)
+test.sh.29617661_1.out,add25_MAJ-NOT,-1,,27634.83,267,267,10.000000000000014,10,True,ok

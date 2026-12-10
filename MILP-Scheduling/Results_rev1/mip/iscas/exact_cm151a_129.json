@@ -1,0 +1,48 @@
+{
+ "net": "cm151a_129",
+ "netlist": {
+  "netlist": "cm151a_129",
+  "logic": "NOR",
+  "inputs": 19,
+  "outputs": 9,
+  "gates": 70,
+  "nodes": 89,
+  "edges": 122,
+  "operand_refs": 122,
+  "sha1": "86ba8d18f23b8982264d8269a276abdf2612575e"
+ },
+ "dfs_peak": 16,
+ "dfs_ok": true,
+ "optimum": 7,
+ "lower_bound": 7,
+ "steps": [
+  [
+   4,
+   false,
+   81,
+   0.0
+  ],
+  [
+   5,
+   false,
+   317,
+   0.0
+  ],
+  [
+   6,
+   false,
+   941,
+   0.0
+  ],
+  [
+   7,
+   true,
+   142,
+   0.0
+  ]
+ ],
+ "seconds": 0.0,
+ "time_limit": 900.0,
+ "witness_checker_peak": 7,
+ "witness_ok": true
+}

@@ -43,3 +43,8 @@ Baselines/OptiPIM/
 # Ramulator build for session C5 (rebuilt by tools/ramulator/build.sh)
 GA-Mapping/tools/ramulator/sim/
 GA-Mapping/results_rev1/ramulator/runs/
+
+MILP-Scheduling/scratch_d/
+MILP-Scheduling/Results_rev1/mip/runs/*_work/
+MILP-Scheduling/logs_rev1/
+MILP-Scheduling/.venv/

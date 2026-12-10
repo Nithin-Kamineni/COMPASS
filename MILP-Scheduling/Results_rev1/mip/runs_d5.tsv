@@ -1,0 +1,14 @@
+D5_mono_cpsat_noasap_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode monolithic --solver cpsat --no-asap-alap --window-time 10800
+D5_mono_cpsat_warmbest_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode monolithic --solver cpsat --warm best --window-time 10800
+D5_mono_cplex_warmbest_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode monolithic --warm best --window-time 10800
+D5_overlapped_cplex_warmbest_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode overlapped --k 100 --warm best --window-time 3600
+D5_overlapped_cpsat_warmbest_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode overlapped --k 100 --solver cpsat --warm best --window-time 3600
+D5_lookahead_secondary_cplex_warmbest_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode lookahead --k 100 --m 5 --coarse-memory secondary --warm best --window-time 3600
+D5_lookahead_secondary_cpsat_warmbest_add16_MAJ-NOT	new	--netlist add16_MAJ-NOT --mode lookahead --k 100 --m 5 --coarse-memory secondary --solver cpsat --warm best --window-time 3600
+D5_mono_cpsat_noasap_adder_16bit	new	--netlist adder_16bit --mode monolithic --solver cpsat --no-asap-alap --window-time 10800
+D5_mono_cpsat_warmbest_adder_16bit	new	--netlist adder_16bit --mode monolithic --solver cpsat --warm best --window-time 10800
+D5_mono_cplex_warmbest_adder_16bit	new	--netlist adder_16bit --mode monolithic --warm best --window-time 10800
+D5_overlapped_cplex_warmbest_adder_16bit	new	--netlist adder_16bit --mode overlapped --k 100 --warm best --window-time 3600
+D5_overlapped_cpsat_warmbest_adder_16bit	new	--netlist adder_16bit --mode overlapped --k 100 --solver cpsat --warm best --window-time 3600
+D5_lookahead_secondary_cplex_warmbest_adder_16bit	new	--netlist adder_16bit --mode lookahead --k 100 --m 5 --coarse-memory secondary --warm best --window-time 3600
+D5_lookahead_secondary_cpsat_warmbest_adder_16bit	new	--netlist adder_16bit --mode lookahead --k 100 --m 5 --coarse-memory secondary --solver cpsat --warm best --window-time 3600

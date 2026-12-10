@@ -1,0 +1,81 @@
+{
+ "fingerprint": "fa4939915bfdaf67",
+ "netlist": {
+  "netlist": "adder_2bit",
+  "logic": "NOR",
+  "inputs": 5,
+  "outputs": 3,
+  "gates": 20,
+  "nodes": 25,
+  "edges": 37,
+  "operand_refs": 37,
+  "sha1": "6c5d6822f4d5f7bcb4d384563c5e0c90245ea85a"
+ },
+ "config": {
+  "k": 100,
+  "frac": 0.5,
+  "m": 5,
+  "coarse_memory": "secondary",
+  "solver": "cpsat",
+  "window_time": 1800.0,
+  "threads": 4,
+  "asap_alap": true,
+  "warm": "best",
+  "z_binary": true,
+  "cplex_settings": [],
+  "seed": 0,
+  "chunk": 900.0,
+  "mode": "lookahead"
+ },
+ "fixed": [
+  10,
+  11,
+  13,
+  12,
+  14,
+  15,
+  16,
+  17,
+  18,
+  23,
+  24,
+  7,
+  19,
+  20,
+  21,
+  25,
+  26,
+  8,
+  22,
+  9
+ ],
+ "windows": [
+  {
+   "index": 0,
+   "left": 20,
+   "steps": 20,
+   "fine": 20,
+   "lookahead_gates": 20,
+   "fixed": 20,
+   "status": "optimal",
+   "obj": 6.0,
+   "bound": 6.0,
+   "M": 6,
+   "seconds": 1.59,
+   "restarts": 0,
+   "model": {
+    "vars": 413,
+    "binaries": 392,
+    "constraints": 1249
+   },
+   "prefix_peak": 6
+  }
+ ],
+ "current": null,
+ "done": true,
+ "started": "2026-12-08 20:29:52",
+ "peak": 6,
+ "verified": true,
+ "seconds": 1.59,
+ "finished": "2026-12-08 20:29:54"
+}

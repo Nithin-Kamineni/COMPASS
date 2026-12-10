@@ -1,0 +1,6 @@
+D5_mono_cplex_zcont_add8_MAJ-NOT	new	--netlist add8_MAJ-NOT --mode monolithic --z-continuous --window-time 7200
+D5_mono_cplex_noasap_add8_MAJ-NOT	new	--netlist add8_MAJ-NOT --mode monolithic --no-asap-alap --window-time 7200
+D5_mono_cplex_warmbest_add8_MAJ-NOT	new	--netlist add8_MAJ-NOT --mode monolithic --warm best --window-time 7200
+D5_mono_cplex_zcont_adder_8bit	new	--netlist adder_8bit --mode monolithic --z-continuous --window-time 7200
+D5_mono_cplex_noasap_adder_8bit	new	--netlist adder_8bit --mode monolithic --no-asap-alap --window-time 7200
+D5_mono_cplex_warmbest_adder_8bit	new	--netlist adder_8bit --mode monolithic --warm best --window-time 7200

@@ -1,0 +1,38 @@
+{
+ "fingerprint": "b478752563db125d",
+ "netlist": {
+  "netlist": "mul16_MAJ-NOT",
+  "logic": "MAJ",
+  "inputs": 32,
+  "outputs": 32,
+  "gates": 3187,
+  "nodes": 3219,
+  "edges": 6048,
+  "operand_refs": 6048,
+  "sha1": "edbe32f373d4e85dfa21df147563133537a75b73"
+ },
+ "config": {
+  "k": 100,
+  "frac": 0.5,
+  "m": 1,
+  "coarse_memory": "secondary",
+  "solver": "cpsat",
+  "window_time": 300.0,
+  "threads": 4,
+  "asap_alap": true,
+  "warm": "best",
+  "z_binary": true,
+  "cplex_settings": [],
+  "seed": 0,
+  "chunk": 900.0,
+  "k0": 100,
+  "k_min": 50,
+  "k_max": 400,
+  "mode": "lookahead"
+ },
+ "fixed": [],
+ "windows": [],
+ "current": null,
+ "done": false,
+ "started": "2026-12-09 18:37:49"
+}

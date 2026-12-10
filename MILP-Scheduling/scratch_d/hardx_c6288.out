@@ -1,0 +1,1 @@
+{"net": "c6288", "gates": 1970, "dfs_start_peak": 64, "optimum": null, "lower_bound": 9, "steps": [[4, false, 325, 0.2], [5, false, 4402, 0.3], [6, false, 35246, 4.2], [7, false, 129834, 34.0], [8, false, 1038984, 130.8], [9, null, 4145152, 730.9]], "seconds": 900.6}

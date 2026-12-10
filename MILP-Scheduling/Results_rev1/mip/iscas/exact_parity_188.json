@@ -1,0 +1,66 @@
+{
+ "net": "parity_188",
+ "netlist": {
+  "netlist": "parity_188",
+  "logic": "NOR",
+  "inputs": 16,
+  "outputs": 1,
+  "gates": 61,
+  "nodes": 77,
+  "edges": 120,
+  "operand_refs": 120,
+  "sha1": "62cbc0b979a7023787fba9719cd463ea439e68ef"
+ },
+ "dfs_peak": 12,
+ "dfs_ok": true,
+ "optimum": 10,
+ "lower_bound": 10,
+ "steps": [
+  [
+   4,
+   false,
+   476,
+   0.0
+  ],
+  [
+   5,
+   false,
+   1665,
+   0.0
+  ],
+  [
+   6,
+   false,
+   6037,
+   0.0
+  ],
+  [
+   7,
+   false,
+   13716,
+   0.1
+  ],
+  [
+   8,
+   false,
+   28337,
+   0.2
+  ],
+  [
+   9,
+   false,
+   46849,
+   0.3
+  ],
+  [
+   10,
+   true,
+   324,
+   0.0
+  ]
+ ],
+ "seconds": 0.7,
+ "time_limit": 900.0,
+ "witness_checker_peak": 10,
+ "witness_ok": true
+}

@@ -1,0 +1,10 @@
+T2_full_cplex_add32_MAJ-NOT	new	--netlist add32_MAJ-NOT --mode monolithic --window-time 14400
+T2_partitioned_add32_MAJ-NOT	new	--netlist add32_MAJ-NOT --mode partitioned --k 100 --window-time 3600
+T2_overlapped_add32_MAJ-NOT	new	--netlist add32_MAJ-NOT --mode overlapped --k 100 --window-time 3600
+T2_lookahead_add32_MAJ-NOT	new	--netlist add32_MAJ-NOT --mode lookahead --k 100 --m 5 --coarse-memory secondary --window-time 3600
+T2_dfsstart_add32_MAJ-NOT	new	--netlist add32_MAJ-NOT --mode lookahead --k 100 --m 5 --coarse-memory secondary --warm best --window-time 3600
+T2_full_cplex_adder_32bit	new	--netlist adder_32bit --mode monolithic --window-time 14400
+T2_partitioned_adder_32bit	new	--netlist adder_32bit --mode partitioned --k 100 --window-time 3600
+T2_overlapped_adder_32bit	new	--netlist adder_32bit --mode overlapped --k 100 --window-time 3600
+T2_lookahead_adder_32bit	new	--netlist adder_32bit --mode lookahead --k 100 --m 5 --coarse-memory secondary --window-time 3600
+T2_dfsstart_adder_32bit	new	--netlist adder_32bit --mode lookahead --k 100 --m 5 --coarse-memory secondary --warm best --window-time 3600

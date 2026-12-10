@@ -1,0 +1,72 @@
+{
+ "net": "nine_symml_91",
+ "netlist": {
+  "netlist": "nine_symml_91",
+  "logic": "NOR",
+  "inputs": 9,
+  "outputs": 1,
+  "gates": 65,
+  "nodes": 74,
+  "edges": 130,
+  "operand_refs": 130,
+  "sha1": "95f57af688971bcf1984f755bebad830450bbfe3"
+ },
+ "dfs_peak": 22,
+ "dfs_ok": true,
+ "optimum": 11,
+ "lower_bound": 11,
+ "steps": [
+  [
+   4,
+   false,
+   14,
+   0.0
+  ],
+  [
+   5,
+   false,
+   39,
+   0.0
+  ],
+  [
+   6,
+   false,
+   75,
+   0.0
+  ],
+  [
+   7,
+   false,
+   178,
+   0.0
+  ],
+  [
+   8,
+   false,
+   350,
+   0.0
+  ],
+  [
+   9,
+   false,
+   621,
+   0.0
+  ],
+  [
+   10,
+   false,
+   1163,
+   0.0
+  ],
+  [
+   11,
+   true,
+   267,
+   0.0
+  ]
+ ],
+ "seconds": 0.0,
+ "time_limit": 900.0,
+ "witness_checker_peak": 11,
+ "witness_ok": true
+}

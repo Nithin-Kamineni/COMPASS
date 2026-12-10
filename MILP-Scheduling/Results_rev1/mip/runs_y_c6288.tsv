@@ -1,0 +1,5 @@
+YC_c6288_star_k100	new	--netlist c6288 --mode lookahead --m 1 --coarse-memory secondary --solver cpsat --warm best --k 100 --frac 0.5 --window-time 600 --seed-run Results_rev1/y/baselines/seed_c6288_star.json
+YC_c6288_star_k200	new	--netlist c6288 --mode lookahead --m 1 --coarse-memory secondary --solver cpsat --warm best --k 200 --frac 0.5 --window-time 900 --seed-run Results_rev1/y/baselines/seed_c6288_star.json
+YC_c6288_star_k400	new	--netlist c6288 --mode lookahead --m 1 --coarse-memory secondary --solver cpsat --warm best --k 400 --frac 0.5 --window-time 900 --seed-run Results_rev1/y/baselines/seed_c6288_star.json
+YC_c6288_star_dfs	new	--netlist c6288 --mode lookahead --m 1 --coarse-memory secondary --solver cpsat --warm dfs --k 100 --frac 0.5 --window-time 600 --seed-run Results_rev1/y/baselines/seed_c6288_star.json
+YC_c6288_star_k150f025	new	--netlist c6288 --mode lookahead --m 1 --coarse-memory secondary --solver cpsat --warm best --k 150 --frac 0.25 --window-time 600 --seed-run Results_rev1/y/baselines/seed_c6288_star.json

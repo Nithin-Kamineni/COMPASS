@@ -1,0 +1,54 @@
+{
+ "net": "cm163a_133",
+ "netlist": {
+  "netlist": "cm163a_133",
+  "logic": "NOR",
+  "inputs": 16,
+  "outputs": 13,
+  "gates": 51,
+  "nodes": 67,
+  "edges": 85,
+  "operand_refs": 85,
+  "sha1": "f390068f303a9aedde10a9239ae070cf7f0b3225"
+ },
+ "dfs_peak": 10,
+ "dfs_ok": true,
+ "optimum": 8,
+ "lower_bound": 8,
+ "steps": [
+  [
+   4,
+   false,
+   151,
+   0.0
+  ],
+  [
+   5,
+   false,
+   379,
+   0.0
+  ],
+  [
+   6,
+   false,
+   791,
+   0.0
+  ],
+  [
+   7,
+   false,
+   1555,
+   0.0
+  ],
+  [
+   8,
+   true,
+   108,
+   0.0
+  ]
+ ],
+ "seconds": 0.0,
+ "time_limit": 900.0,
+ "witness_checker_peak": 8,
+ "witness_ok": true
+}

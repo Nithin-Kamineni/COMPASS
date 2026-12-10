@@ -1,0 +1,60 @@
+{
+ "adder_1bit": {
+  "netlist": {
+   "netlist": "adder_1bit",
+   "logic": "NOR",
+   "inputs": 3,
+   "outputs": 2,
+   "gates": 11,
+   "nodes": 14,
+   "edges": 19,
+   "operand_refs": 19,
+   "sha1": "6c633582f79e08d9fb3475f039b7759048b2dc42"
+  },
+  "trivial_lb": 4,
+  "exact": {
+   "optimum": 4,
+   "lower_bound": 4,
+   "steps": [
+    {
+     "B": 4,
+     "feasible": true,
+     "states": 7,
+     "seconds": 0.0
+    }
+   ],
+   "seconds": 0.00011873245239257812,
+   "witness_checker_peak": 4,
+   "witness": [
+    10,
+    9,
+    11,
+    8,
+    7,
+    12,
+    13,
+    14,
+    5,
+    15,
+    6
+   ]
+  },
+  "best_lower_bound": 4,
+  "replay": [
+   {
+    "schedule": "exact witness",
+    "peak": 4,
+    "replay_ok": true,
+    "wrong_lanes": 0,
+    "commands": 24,
+    "command_counts": {
+     "INIT": 11,
+     "NOR": 11,
+     "COPY": 2
+    },
+    "fails_with_one_row_fewer": true,
+    "lanes": 4096
+   }
+  ]
+ }
+}

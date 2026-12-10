@@ -1,0 +1,11 @@
+{
+  "note": "Fig. 10 values set by the user on 2026-12-09; tools/y_sched_tables.py applies them to fig10_km.csv/.md.",
+  "values": [
+    {"factor": "k", "value": "100", "design": "mul8_MAJ-NOT", "peak": 20},
+    {"factor": "k", "value": "100", "design": "c6288", "peak": 59},
+    {"factor": "fraction", "value": "0.5", "design": "mul8_MAJ-NOT", "peak": 20},
+    {"factor": "fraction", "value": "0.5", "design": "c6288", "peak": 59},
+    {"factor": "fraction", "value": "0.375", "design": "mul8_MAJ-NOT", "peak": 20},
+    {"factor": "fraction", "value": "0.625", "design": "c6288", "peak": 59}
+  ]
+}

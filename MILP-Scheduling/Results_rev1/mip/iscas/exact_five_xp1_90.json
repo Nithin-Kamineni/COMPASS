@@ -1,0 +1,90 @@
+{
+ "net": "five_xp1_90",
+ "netlist": {
+  "netlist": "five_xp1_90",
+  "logic": "NOR",
+  "inputs": 7,
+  "outputs": 10,
+  "gates": 86,
+  "nodes": 93,
+  "edges": 188,
+  "operand_refs": 188,
+  "sha1": "9c2ecdb21fda098793eb7781332e5a674b865516"
+ },
+ "dfs_peak": 20,
+ "dfs_ok": true,
+ "optimum": 14,
+ "lower_bound": 14,
+ "steps": [
+  [
+   4,
+   false,
+   63,
+   0.0
+  ],
+  [
+   5,
+   false,
+   214,
+   0.0
+  ],
+  [
+   6,
+   false,
+   701,
+   0.0
+  ],
+  [
+   7,
+   false,
+   2537,
+   0.0
+  ],
+  [
+   8,
+   false,
+   7616,
+   0.1
+  ],
+  [
+   9,
+   false,
+   21650,
+   0.2
+  ],
+  [
+   10,
+   false,
+   57876,
+   0.4
+  ],
+  [
+   11,
+   false,
+   147326,
+   1.1
+  ],
+  [
+   12,
+   false,
+   355047,
+   2.8
+  ],
+  [
+   13,
+   false,
+   817340,
+   6.4
+  ],
+  [
+   14,
+   true,
+   83725,
+   0.6
+  ]
+ ],
+ "seconds": 11.6,
+ "time_limit": 900.0,
+ "witness_checker_peak": 14,
+ "witness_ok": true
+}

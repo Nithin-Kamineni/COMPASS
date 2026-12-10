@@ -1,0 +1,54 @@
+{
+ "net": "dc1_142",
+ "netlist": {
+  "netlist": "dc1_142",
+  "logic": "NOR",
+  "inputs": 4,
+  "outputs": 7,
+  "gates": 37,
+  "nodes": 41,
+  "edges": 73,
+  "operand_refs": 73,
+  "sha1": "bb3315e9294217955c372e995eac9957fd60f1f5"
+ },
+ "dfs_peak": 11,
+ "dfs_ok": true,
+ "optimum": 8,
+ "lower_bound": 8,
+ "steps": [
+  [
+   4,
+   false,
+   31,
+   0.0
+  ],
+  [
+   5,
+   false,
+   81,
+   0.0
+  ],
+  [
+   6,
+   false,
+   177,
+   0.0
+  ],
+  [
+   7,
+   false,
+   429,
+   0.0
+  ],
+  [
+   8,
+   true,
+   291,
+   0.0
+  ]
+ ],
+ "seconds": 0.0,
+ "time_limit": 900.0,
+ "witness_checker_peak": 8,
+ "witness_ok": true
+}

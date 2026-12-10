@@ -1,0 +1,2 @@
+smoke_add4_maj	new	--netlist add4_MAJ-NOT --mode lookahead --k 20 --window-time 60
+smoke_add4_nor_legacy	legacy	--netlist adder_4bit --hours 0.02

@@ -1,0 +1,48 @@
+{
+ "net": "cu_141",
+ "netlist": {
+  "netlist": "cu_141",
+  "logic": "NOR",
+  "inputs": 14,
+  "outputs": 11,
+  "gates": 42,
+  "nodes": 56,
+  "edges": 83,
+  "operand_refs": 83,
+  "sha1": "551e76b14ecc5bd05605a6d8894e3ae6745c132c"
+ },
+ "dfs_peak": 9,
+ "dfs_ok": true,
+ "optimum": 7,
+ "lower_bound": 7,
+ "steps": [
+  [
+   4,
+   false,
+   76,
+   0.0
+  ],
+  [
+   5,
+   false,
+   227,
+   0.0
+  ],
+  [
+   6,
+   false,
+   649,
+   0.0
+  ],
+  [
+   7,
+   true,
+   39,
+   0.0
+  ]
+ ],
+ "seconds": 0.0,
+ "time_limit": 900.0,
+ "witness_checker_peak": 7,
+ "witness_ok": true
+}
