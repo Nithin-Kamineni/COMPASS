@@ -1,0 +1,40 @@
+{
+ "net": "c2670",
+ "netlist": {
+  "netlist": "c2670",
+  "logic": "NOR",
+  "inputs": 233,
+  "outputs": 50,
+  "gates": 669,
+  "nodes": 902,
+  "edges": 1310,
+  "operand_refs": 1310,
+  "sha1": "dc3058de028db4d008f506c4a8a89861ab761819"
+ },
+ "dfs_peak": 88,
+ "dfs_ok": true,
+ "optimum": null,
+ "lower_bound": 6,
+ "steps": [
+  [
+   4,
+   false,
+   72928,
+   9.6
+  ],
+  [
+   5,
+   false,
+   1222476,
+   134.7
+  ],
+  [
+   6,
+   null,
+   8196096,
+   755.8
+  ]
+ ],
+ "seconds": 900.1,
+ "time_limit": 900.0
+}

@@ -1,0 +1,6 @@
+circuit,inputs,outputs,gates,nodes,edges,depth_first,mapsim,mapsim_mode,ours,ours_status,ours_minutes,ours_checked,lower_bound,proven_optimum,sources
+c432,36,7,152,188,290,30,24,woia,25,done,0,True,25,True,ours Results_rev1/mip/runs/YA1_k100_c432.json; bound scratch_d/hardx_c432.out; MAPSIM Results_rev1/mip/iscas/mapsim_raw.csv
+c499,41,32,597,638,1213,74,38,woia,58,done,36,True,9,False,ours Results_rev1/mip/runs/YA1_k100_c499.json; bound Results_rev1/mip/iscas/exact_c499.json; MAPSIM Results_rev1/mip/iscas/mapsim_raw.csv
+c1908,33,25,460,493,985,93,59,l-level,65,done,30,True,13,False,ours Results_rev1/mip/runs/YA1_k100_c1908.json; bound Results_rev1/mip/iscas/exact_c1908.json; MAPSIM Results_rev1/mip/iscas/mapsim_raw.csv
+c2670,233,50,669,902,1310,88,62,woia (interface mismatch),60,done,42,True,6,False,ours Results_rev1/mip/runs/YA1_k100_c2670.json; bound Results_rev1/mip/iscas/exact_c2670.json; MAPSIM Results_rev1/mip/iscas/mapsim_raw.csv
+c6288,32,32,1970,2002,4712,64,83,l-level,61,done,78,True,9,False,ours Results_rev1/mip/runs/R25m1_k100_c6288.json; bound scratch_d/hardx_c6288.out; MAPSIM Results_rev1/mip/iscas/mapsim_raw.csv

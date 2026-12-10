@@ -1,0 +1,9 @@
+style,scheduler,16-bit add,16-bit add source,32-bit add,32-bit add source,16-bit mul,16-bit mul source,32-bit mul,32-bit mul source,data rows (16-bit mul reserve),reserve used by mappings (experiment.json),data rows used by mappings
+SIM-DRAM,MIP,5,fig9_sched.csv,5,fig9_sched.csv,12,2 x (16-bit adder peak) + 2,12,DD-3: 2 x (32-bit adder peak) + 2,240,16,240
+SIM-DRAM,SIMPLER,45,fig9_sched.csv,,fig9_sched.csv,92,2 x (16-bit adder peak) + 2,,DD-3: 2 x (32-bit adder peak) + 2,160,92,160
+SIM-DRAM,CONE,12,fig9_sched.csv,14,fig9_sched.csv,26,2 x (16-bit adder peak) + 2,30,DD-3: 2 x (32-bit adder peak) + 2,224,26,224
+SIM-DRAM,MAPSIM,42,fig9_sched.csv,37,fig9_sched.csv,67,Results_rev1/mapsim/raw.csv mul16_MAJ-NOT (one array),76,DD-3: 2 x (32-bit adder peak) + 2,176,67,176
+MAGIC,MIP,7,fig9_sched.csv,7,fig9_sched.csv,16,2 x (16-bit adder peak) + 2,16,DD-3: 2 x (32-bit adder peak) + 2,240,16,240
+MAGIC,SIMPLER,11,fig9_sched.csv,,fig9_sched.csv,24,2 x (16-bit adder peak) + 2,,DD-3: 2 x (32-bit adder peak) + 2,224,24,224
+MAGIC,CONE,28,fig9_sched.csv,42,fig9_sched.csv,58,2 x (16-bit adder peak) + 2,86,DD-3: 2 x (32-bit adder peak) + 2,192,58,192
+MAGIC,MAPSIM,56,fig9_sched.csv,60,fig9_sched.csv,83,c6288 one array (Results_rev1/mip/iscas/mapsim_raw.csv; experiment.json 83),122,DD-3: 2 x (32-bit adder peak) + 2,160,83,160

@@ -1,0 +1,58 @@
+{
+ "net": "c499",
+ "netlist": {
+  "netlist": "c499",
+  "logic": "NOR",
+  "inputs": 41,
+  "outputs": 32,
+  "gates": 597,
+  "nodes": 638,
+  "edges": 1213,
+  "operand_refs": 1213,
+  "sha1": "7d69aae28b19a7f5714f252ff449c92d82580e08"
+ },
+ "dfs_peak": 74,
+ "dfs_ok": true,
+ "optimum": null,
+ "lower_bound": 9,
+ "steps": [
+  [
+   4,
+   false,
+   2666,
+   0.0
+  ],
+  [
+   5,
+   false,
+   12018,
+   0.7
+  ],
+  [
+   6,
+   false,
+   95620,
+   3.5
+  ],
+  [
+   7,
+   false,
+   464115,
+   26.3
+  ],
+  [
+   8,
+   false,
+   2815814,
+   137.3
+  ],
+  [
+   9,
+   null,
+   12615680,
+   732.1
+  ]
+ ],
+ "seconds": 900.2,
+ "time_limit": 900.0
+}
