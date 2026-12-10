@@ -10,22 +10,14 @@ patch mode (images); use ’ (no straight apostrophes) in JS strings and run `no
 
 ## Rules that still hold
 - Do NOT touch Fig. 10 or its values (user 2026-12-09; fig10_overrides.json). Do not touch Table 7.
-- Table A1 c6288: shows the user's 59 unless a checked `YC_c6288_star_*` run beats STAR's 54
-  (user 2026-12-10); y_sched_tables.py already applies this rule.
+- Table A1 c6288 = the user's 59 (the improvement runs were cancelled; STAR has 54 on c6288).
 - MAPSIM in Table A1 = runs on our gate graph with NOT as a real operation (Results_rev1/mapsim_gates/);
   Fig. 9 / Table 8 keep the free-NOT MAPSIM values.
 
-## Jobs (check with sacct)
-| Job | What | Notes |
-|---|---|---|
-| 54984486 | round 2 improvement runs (YC_<c>_*) for c499/c1908/c2670/e64/inc/sao2 | 5 h limit |
-| 54984487 | report: y_fig9_data, y_sched_tables (Fig. 10 / A1 / Table 8 CSVs), real_sched.py, copies Fig. 9 png only | after round 2 |
-| 54992372 | c6288 runs seeded with STAR's order (Results_rev1/mip/runs_y_c6288.tsv) | 6 h limit |
-| 54997257 | automatic resume of the same 5 c6288 runs from their checkpoints | after 54992372 |
-| 54997709 | second report job | after 54997257 |
-If any c6288 run is still unfinished after 54997257, resubmit:
-`sbatch --qos=rewetz-b --time=06:00:00 --array=1-5 tools/mip_runs.sbatch Results_rev1/mip/runs_y_c6288.tsv`
-(finished runs exit at once), then rerun `.venv/bin/python -u tools/y_sched_tables.py` in a Slurm job.
+## Jobs
+All finished (2026-12-10 04:14): round 2 (54984486) and the report (54984487) completed; tables in
+Results_rev1/y/ are final. The c6288 runs (54992372, 54997257, 54997709) were cancelled by the user:
+c6288 stays at the user's 59 in Table A1. Nothing needs to run before the page update.
 
 ## What to do
 1. Check Results_rev1/y/tableA1_iscas.csv: every `ours_checked` True; columns ours, lower_bound,
@@ -49,6 +41,6 @@ If any c6288 run is still unfinished after 54997257, resubmit:
 
 ## Known facts for the write-up
 - Snapshot at 04:10: ours c432 25 (optimum), c499 56, c1908 65, c2670 44, c6288 59 (user), RevLib = exact
-  optimum on 18/23. Geomean baseline/ours (all): MAPSIM 1.97, SIMPLER 1.34, STAR 1.18, Greedy 1.47, CONE 1.35.
+  optimum on 21/23 (e64_149 32, sao2_199 24). Geomean baseline/ours (all): MAPSIM 1.97, SIMPLER 1.34, STAR 1.18, Greedy 1.47, CONE 1.35.
 - Published adder curves differ: our CONE is lower than the old figure (k = 25 vs probably small k);
   STAR depends on ties. Old Fig. 9 values are untouched (digitized published curves).
