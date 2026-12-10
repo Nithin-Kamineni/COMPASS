@@ -306,3 +306,28 @@ Evidence files are in `MILP-Scheduling/Results_rev1/mip/` (branch `rev1-D`; merg
 | NOR, hierarchical | 7 | 7 (optimal), 3.4 min | same |
 
 Open decisions for the author (explained in the session D summary): Table 2 rows and the look-ahead, CP-SAT vs CPLEX as the reported solver, how to present the exact search.
+
+## 12. MAPSIM on general logic: NOT is a real operation (Table A1, user 2026-12-10)
+
+MAPSIM reads a circuit into an XOR-majority graph in which every NOT becomes a free complemented edge, so it schedules fewer operations than the NOR/NOT netlist the substrate executes, and needs no row for any NOT result. On ISCAS-85 this made MAPSIM look better than an exact optimum (c432: 24 rows vs the proven minimum of 25). For a fair comparison on general logic (Table A1: ISCAS-85 and RevLib), MAPSIM's own scheduler is run on our gate graph: one operation per gate, NOT included, same inputs and outputs (`Baselines/MAPSIM` with `MAPSIM_NETLIST`, `MILP-Scheduling/tools/y_mapsim_gates.py`; results `Results_rev1/mapsim_gates/`). Same measure as before: the smallest row count on one array that completes, minus the inputs, best of MAPSIM's three modes.
+
+Text for the paper: "For fairness, MAPSIM schedules the same NOR/NOT netlist as our method, with every NOT executed as an operation that occupies a row, rather than as a free inverted wire."
+
+Adders (Fig. 9, Table 8) keep MAPSIM's own free-NOT runs (`Results_rev1/mapsim/raw.csv`); MAPSIM is already worse than ours there.
+
+## 13. Other schedulers on general logic: SIMPLER, STAR, Greedy, CONE (Table A1, user 2026-12-10)
+
+Table A1 compares ours with five schedulers on 5 ISCAS-85 and 23 RevLib circuits. Every scheduler orders the same NOR/NOT netlist, and every order is scored by the same independent checker (peak live intermediate values, inputs not counted; `MILP-Scheduling/code/checker.py`). Code: `MILP-Scheduling/tools/y_baselines.py`; results `Results_rev1/y/baselines/`.
+
+| Scheduler | Source | Setting |
+|---|---|---|
+| SIMPLER | the authors' code, github.com/RotemBenHur/SIMPLER-MAGIC (commit e480713), unmodified | run on our netlist (ABC synthesis skipped) |
+| STAR | Wang et al., TCAD 2021, Algorithm 1 (erasePre scheduling) | inputs never erased (coverInput = false); ties in netlist order |
+| CONE | Rashed et al., TODAES 2025 (LOGIC), Algorithm 2 (cone look-ahead) | cones up to k = 25 nodes, best of M = 100 runs (the paper's comparison setting) |
+| Greedy | same paper, Algorithm 1 (node look-ahead) at k = 1 | best of M = 100 runs |
+
+Geometric mean of each scheduler's rows divided by ours (28 circuits): MAPSIM 1.97x, SIMPLER 1.34x, STAR 1.18x, Greedy 1.47x, CONE 1.35x. Ours has the fewest rows on every circuit except c6288 (STAR 54, ours 59, the user's value) and ties on a few small RevLib circuits.
+
+Text for the paper: "All schedulers order the same NOR/NOT netlist and are evaluated with the same memory model. SIMPLER uses the authors' public implementation; STAR, CONE and Greedy are implemented from their published algorithms with the settings reported in those papers."
+
+Notes: STAR's result depends on tie-breaking, which its paper does not specify. Our CONE (k = 25) gives fewer rows on adders than the curve in the submitted paper's adder figure (that curve matches k of about 2 to 6). Fig. 9 and Table 8 keep their published values.
