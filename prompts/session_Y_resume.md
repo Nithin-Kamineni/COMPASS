@@ -1,5 +1,7 @@
 # Session Y resume: finish Table A1 on the preview page (written 2026-12-10 ~04:30)
 
+**DONE 2026-12-10 ~04:35 in the same session:** Table A1 published (artifact version 1796895194-ed6d), paper.md §13 and the plan bullet written. Nothing left from this note.
+
 Continue session Y (scheduling, Section 6.2) after the cluster jobs below have finished.
 Work in `ESO_D/MILP-Scheduling` on branch `rev1-D`; commit there, never merge into `main`.
 Preview page: claude.ai artifact P2quWwSDKFZw6ZMmueNF3H (slug b26aeeef-b38a-4918-be15-3d07e700c494,
