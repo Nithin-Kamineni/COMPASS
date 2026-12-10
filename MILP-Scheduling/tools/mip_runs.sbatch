@@ -13,7 +13,7 @@
 #SBATCH --signal=B:TERM@300
 #SBATCH --output=logs_rev1/%x.%A_%a.out
 set -euo pipefail
-HERE=/blue/rewetz/vkamineni/Projects/ESO_D/MILP-Scheduling
+HERE=/blue/rewetz/vkamineni/Projects/ESO/MILP-Scheduling
 RUNS=${1:?runs file}
 LINE=$(sed -n "${SLURM_ARRAY_TASK_ID}p" "$RUNS")
 NAME=$(cut -f1 <<<"$LINE"); KIND=$(cut -f2 <<<"$LINE"); ARGS=$(cut -f3 <<<"$LINE")

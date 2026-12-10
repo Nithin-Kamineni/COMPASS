@@ -10,7 +10,7 @@
 #SBATCH --output=logs_rev1/%x.%A_%a.out
 set -euo pipefail
 log() { echo "[$(date '+%F %T')] $*" >&2; }
-HERE=/blue/rewetz/vkamineni/Projects/ESO_D/MILP-Scheduling; cd "$HERE"
+HERE=/blue/rewetz/vkamineni/Projects/ESO/MILP-Scheduling; cd "$HERE"
 LIMIT=${LIMIT:-900}; OUT=${OUT:-Results_rev1/mip/iscas}
 mkdir -p "$OUT"
 C=(c499 c1908 c2670)

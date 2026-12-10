@@ -7,5 +7,5 @@
 #SBATCH --time=00:20:00
 #SBATCH --output=logs_rev1/%x.%j.out
 set -euo pipefail
-cd /blue/rewetz/vkamineni/Projects/ESO_D/MILP-Scheduling
+cd /blue/rewetz/vkamineni/Projects/ESO/MILP-Scheduling
 .venv/bin/python -u tools/y_round2.py

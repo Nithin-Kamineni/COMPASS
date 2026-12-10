@@ -10,7 +10,7 @@
 #SBATCH --output=logs_rev1/%x.%j.out
 set -euo pipefail
 log() { echo "[$(date '+%F %T')] $*" >&2; }
-HERE=/blue/rewetz/vkamineni/Projects/ESO_D/MILP-Scheduling; cd "$HERE"
+HERE=/blue/rewetz/vkamineni/Projects/ESO/MILP-Scheduling; cd "$HERE"
 PREV=/blue/rewetz/vkamineni/Projects/ESO/docs/phaseY_figure_preview
 log "fig9 data"; .venv/bin/python -u tools/y_fig9_data.py
 log "fig10 / table A1 / table 8 data (checker on every schedule)"; .venv/bin/python -u tools/y_sched_tables.py

@@ -10,7 +10,7 @@
 #SBATCH --output=logs_rev1/%x.%A_%a.out
 set -euo pipefail
 log() { echo "[$(date '+%F %T')] $*" >&2; }
-cd /blue/rewetz/vkamineni/Projects/ESO_D/MILP-Scheduling
+cd /blue/rewetz/vkamineni/Projects/ESO/MILP-Scheduling
 module load python/3.11
 T=${SLURM_ARRAY_TASK_ID:-0}
 log "shard $T/8 on $(hostname), git $(git rev-parse --short HEAD)"
